@@ -1,0 +1,28 @@
+# .gitignore — workspace root
+# backend/ and frontend/ are independent git repositories (care, care_fe). Never track them here.
+/backend/
+/frontend/
+
+# OpenCode skill packs: absolute symlinks, machine-local. Each dev runs `skills-pack on ...`
+/.opencode/skills/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+db.sqlite3
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# OS / editor
+.DS_Store
+*.swp
