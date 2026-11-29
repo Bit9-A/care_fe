@@ -244,6 +244,7 @@ export const DispenseLotSelector = ({
                   );
                   const isRestricted = isProductRestrictedFromDispensing(
                     inv.product.expiration_date,
+                    inv.product.product_knowledge.product_type,
                   );
 
                   return (

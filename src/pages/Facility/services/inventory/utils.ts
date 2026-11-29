@@ -1,17 +1,10 @@
-import careConfig from "@careConfig";
-import { addMonths, endOfMonth } from "date-fns";
+import { startOfDay } from "date-fns";
 
 /**
  * Gets the expiration date threshold for dispensing products. Products with an
- * expiration date after this threshold is only allowed to be dispensed.
+ * expiration date from today onwards are allowed to be dispensed, while products
+ * expiring soon remain visible with warning badges under FEFO.
  */
 export const getExpirationDateThresholdForDispensing = () => {
-  const offset = careConfig.inventory.expiryMonthOffset;
-  let date = new Date();
-
-  if (offset) {
-    date = addMonths(date, offset);
-  }
-
-  return endOfMonth(date);
+  return startOfDay(new Date());
 };
