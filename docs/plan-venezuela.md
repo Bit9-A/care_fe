@@ -96,11 +96,13 @@ existen. Es el insumo de todo lo demás.
 
 ### RV-03 · M3 Farmacia e inventario
 
-- [ ] ¿Cómo se da de alta un medicamento y con qué datos?
-- [ ] **¿Existe lote y fecha de vencimiento?** Si no, ¿qué hace hoy el sistema al dispensar?
-- [ ] ¿Cómo se registra una existencia y cómo se descuenta al dispensar?
-- [ ] ¿Hay alertas de vencimiento próximo o de stock bajo?
-- [ ] ¿Se registran devoluciones?
+Informe completado en [`rv-03-farmacia.md`](./rv-03-farmacia.md):
+
+- [x] ¿Cómo se da de alta un medicamento y con qué datos? (`AddSupplyDeliveryForm.tsx` + `Product` con lote y vencimiento)
+- [x] **¿Existe lote y fecha de vencimiento?** Sí existen (`Product.batch.lot_number` y `Product.expiration_date`, con selector FEFO en `DispenseLotSelector.tsx`); falta validación estricta en backend.
+- [x] ¿Cómo se registra una existencia y cómo se descuenta al dispensar? (`InventoryItem` + recálculo agregado en `sync_inventory_item.py` bajo `InventoryLock`)
+- [x] ¿Hay alertas de vencimiento próximo o de stock bajo? (Existen en `InventoryList.tsx`, pero `REACT_INVENTORY_EXPIRY_MONTH_OFFSET` viene en `null` y stock bajo está fijo en `< 10`)
+- [x] ¿Se registran devoluciones? (Sí en backend vía `DeliveryOrder` de paciente + `generate_return_invoice`; pendiente validar flujo completo en UI)
 
 ### RV-04 · M4 Facturación
 
@@ -155,7 +157,7 @@ Estos huecos están confirmados en el código y se pueden comprometer desde ya:
 
 | Módulo | Hueco confirmado |
 | --- | --- |
-| M3 | No existen lote ni vencimiento: el inventario no los modela |
+| M3 | Lote y vencimiento ya existen en modelo y UI; falta validación de vencimiento en backend, activar `REACT_INVENTORY_EXPIRY_MONTH_OFFSET`, stock mínimo configurable y psicotrópicos (ver [`rv-03-farmacia.md`](./rv-03-farmacia.md)) |
 | M4 | No existe ningún impuesto: la factura solo tiene neto y bruto |
 | M1 | La cédula no es identificador de primera clase |
 | M6 | No hay reportes de morbilidad ni de agenda |
