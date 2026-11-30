@@ -1,3 +1,4 @@
+import careConfig from "@careConfig";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
@@ -40,11 +41,14 @@ export default function BillMedicationsShell({ facilityId, mode }: Props) {
 
   const { unbilledPrescriptionsFor } = mode.pageOptions;
 
+  const isFreePublic = careConfig.inventory.freePublicHealth;
+  const pageTitle = isFreePublic ? t("dispense_medications") : t("bill_medications");
+
   return (
-    <Page title={t("bill_medications")} hideTitleOnPage={true}>
+    <Page title={pageTitle} hideTitleOnPage={true}>
       <div className="flex flex-col gap-3">
         <div>
-          <h4 className="font-semibold text-xl">{t("bill_medications")}</h4>
+          <h4 className="font-semibold text-xl">{pageTitle}</h4>
         </div>
 
         <div className="bg-white rounded-md border border-gray-200 p-4">
@@ -85,9 +89,13 @@ export default function BillMedicationsShell({ facilityId, mode }: Props) {
               aria-hidden="true"
             />
           </div>
-          <DialogTitle>{t("preparing_your_bill")}</DialogTitle>
+          <DialogTitle>
+            {isFreePublic ? t("dispensing") : t("preparing_your_bill")}
+          </DialogTitle>
           <DialogDescription>
-            {t("preparing_your_bill_description")}
+            {isFreePublic
+              ? "Registrando entrega de medicamentos..."
+              : t("preparing_your_bill_description")}
           </DialogDescription>
         </DialogContent>
       </Dialog>

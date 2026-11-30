@@ -1,3 +1,4 @@
+import careConfig from "@careConfig";
 import BackButton from "@/components/Common/BackButton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -62,19 +63,21 @@ export const BillMedicationsFooter = ({
       )}
       <div className="flex justify-between items-center">
         <div className="w-full max-w-2xl">
-          <div className="flex flex-col gap-0.5">
-            <div className="text-gray-700">
-              <span>{t("estimated_total")}</span>
+          {!careConfig.inventory.freePublicHealth && (
+            <div className="flex flex-col gap-0.5">
+              <div className="text-gray-700">
+                <span>{t("estimated_total")}</span>
+              </div>
+              <div className="flex gap-2 items-center">
+                <span className="text-xl font-semibold text-black tabular-nums">
+                  <MonetaryDisplay amount={grandTotal} />
+                </span>
+                <span className="text-base font-medium text-red-600 italic">
+                  ({t("final_amount_is_calculated_after_invoice_generation")})
+                </span>
+              </div>
             </div>
-            <div className="flex gap-2 items-center">
-              <span className="text-xl font-semibold text-black tabular-nums">
-                <MonetaryDisplay amount={grandTotal} />
-              </span>
-              <span className="text-base font-medium text-red-600 italic">
-                ({t("final_amount_is_calculated_after_invoice_generation")})
-              </span>
-            </div>
-          </div>
+          )}
         </div>
         <div className="flex gap-6">
           <BackButton
@@ -92,7 +95,13 @@ export const BillMedicationsFooter = ({
             {isBillingMedications && (
               <Loader2 className="size-4 animate-spin" />
             )}
-            {isBillingMedications ? t("billing") : t("bill_selected")}
+            {careConfig.inventory.freePublicHealth
+              ? isBillingMedications
+                ? t("dispensing")
+                : t("dispense")
+              : isBillingMedications
+                ? t("billing")
+                : t("bill_selected")}
             {!isBillingMedications && <ArrowRightIcon className="size-4" />}
             <ShortcutBadge actionId="enter-action" />
           </Button>

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import careConfig from "@careConfig";
 import { formatDate, parseISO } from "date-fns";
 import { Edit, EllipsisVertical, History } from "lucide-react";
 import { Link } from "raviger";
@@ -325,31 +326,39 @@ export function SupplyDeliveryTable({
             {isRequester ? t("received_date") : t("dispatched_date")}
           </TableHead>
           {extensionHeadsAfter("date")}
-          <TableHead
-            colSpan={1 + informationalCodes.length}
-            className="text-center border-b"
-          >
-            {t("sale")}
-          </TableHead>
-          {extensionHeadsAfter("sale")}
-          {!internal && (
-            <TableHead colSpan={2} className="text-center border-b">
-              {t("purchase")}
-            </TableHead>
+          {!careConfig.inventory.freePublicHealth && (
+            <>
+              <TableHead
+                colSpan={1 + informationalCodes.length}
+                className="text-center border-b"
+              >
+                {t("sale")}
+              </TableHead>
+              {extensionHeadsAfter("sale")}
+              {!internal && (
+                <TableHead colSpan={2} className="text-center border-b">
+                  {t("purchase")}
+                </TableHead>
+              )}
+              {extensionHeadsAfter("purchase")}
+              <TableHead rowSpan={2}>{t("tax")}</TableHead>
+              {extensionHeadsAfter("tax")}
+              <TableHead rowSpan={2}>{t("disc")}</TableHead>
+              {extensionHeadsAfter("discount")}
+            </>
           )}
-          {extensionHeadsAfter("purchase")}
-          <TableHead rowSpan={2}>{t("tax")}</TableHead>
-          {extensionHeadsAfter("tax")}
-          <TableHead rowSpan={2}>{t("disc")}</TableHead>
-          {extensionHeadsAfter("discount")}
-          <TableHead rowSpan={2}>{t("status")}</TableHead>
+          <TableHead rowSpan={careConfig.inventory.freePublicHealth ? 1 : 2}>
+            {t("status")}
+          </TableHead>
           {extensionHeadsAfter("status")}
-          <TableHead rowSpan={2}>{t("condition")}</TableHead>
+          <TableHead rowSpan={careConfig.inventory.freePublicHealth ? 1 : 2}>
+            {t("condition")}
+          </TableHead>
           {extensionHeadsAfter("condition")}
           {renderExtensionHeads(extensionColumns.trailing)}
           {showActionsColumn && (
             <TableHead
-              rowSpan={2}
+              rowSpan={careConfig.inventory.freePublicHealth ? 1 : 2}
               className={cn(
                 onEditDelivery &&
                   "sm:sticky sm:right-0 z-10 bg-gray-100 border-l",
@@ -359,16 +368,20 @@ export function SupplyDeliveryTable({
             </TableHead>
           )}
         </TableRow>
-        <TableRow>
-          <TableHead>{t("item_price")}</TableHead>
-          {informationalCodes.map((code) => (
-            <TableHead key={code.code} className="border border-r">
-              {code.display}
-            </TableHead>
-          ))}
-          {!internal && <TableHead>{t("pr")}</TableHead>}
-          {!internal && <TableHead className="border-r">{t("tpr")}</TableHead>}
-        </TableRow>
+        {!careConfig.inventory.freePublicHealth && (
+          <TableRow>
+            <TableHead>{t("item_price")}</TableHead>
+            {informationalCodes.map((code) => (
+              <TableHead key={code.code} className="border border-r">
+                {code.display}
+              </TableHead>
+            ))}
+            {!internal && <TableHead>{t("pr")}</TableHead>}
+            {!internal && (
+              <TableHead className="border-r">{t("tpr")}</TableHead>
+            )}
+          </TableRow>
+        )}
       </TableHeader>
       <TableBody className="text-sm">
         {deliveries.map((delivery) => {
@@ -475,81 +488,87 @@ export function SupplyDeliveryTable({
                   formatDate(new Date(delivery.created_date), "dd/MM/yyyy")}
               </TableCell>
               {extensionValuesAfter(delivery, "date")}
-              <TableCell>
-                <MonetaryDisplay
-                  amount={
-                    delivery.supplied_inventory_item?.product.charge_item_definition?.price_components.filter(
-                      (c) =>
-                        c.monetary_component_type ===
-                        MonetaryComponentType.base,
-                    )[0]?.amount
-                  }
-                />
-              </TableCell>
-              {informationalCodes.map((code) => {
-                const informationalComponent =
-                  delivery.supplied_inventory_item?.product.charge_item_definition?.price_components.find(
-                    (c) =>
-                      c.monetary_component_type ===
-                        MonetaryComponentType.informational &&
-                      c.code?.code === code.code,
-                  );
-                return (
-                  <TableCell key={code.code}>
-                    {informationalComponent?.amount && (
-                      <MonetaryDisplay amount={informationalComponent.amount} />
-                    )}
+              {!careConfig.inventory.freePublicHealth && (
+                <>
+                  <TableCell>
+                    <MonetaryDisplay
+                      amount={
+                        delivery.supplied_inventory_item?.product.charge_item_definition?.price_components.filter(
+                          (c) =>
+                            c.monetary_component_type ===
+                            MonetaryComponentType.base,
+                        )[0]?.amount
+                      }
+                    />
                   </TableCell>
-                );
-              })}
-              {extensionValuesAfter(delivery, "sale")}
-              {!internal && (
-                <TableCell>
-                  <MonetaryDisplay
-                    amount={delivery.supplied_item?.purchase_price}
-                  />
-                </TableCell>
-              )}
-              {!internal && (
-                <TableCell>
-                  <MonetaryDisplay amount={delivery.total_purchase_price} />
-                </TableCell>
-              )}
-              {extensionValuesAfter(delivery, "purchase")}
-              <TableCell>
-                <MonetaryDisplay
-                  factor={add(
-                    ...(
-                      delivery.supplied_inventory_item?.product
-                        .charge_item_definition?.price_components || []
-                    )
-                      .filter(
+                  {informationalCodes.map((code) => {
+                    const informationalComponent =
+                      delivery.supplied_inventory_item?.product.charge_item_definition?.price_components.find(
                         (c) =>
                           c.monetary_component_type ===
-                          MonetaryComponentType.tax,
-                      )
-                      .map((c) => c.factor || "0"),
-                  )}
-                />
-              </TableCell>
-              {extensionValuesAfter(delivery, "tax")}
-              <TableCell>
-                {(() => {
-                  const discountComponents =
-                    delivery.supplied_inventory_item?.product.charge_item_definition?.price_components?.filter(
-                      (c) =>
-                        c.monetary_component_type ===
-                        MonetaryComponentType.discount,
+                            MonetaryComponentType.informational &&
+                          c.code?.code === code.code,
+                      );
+                    return (
+                      <TableCell key={code.code}>
+                        {informationalComponent?.amount && (
+                          <MonetaryDisplay
+                            amount={informationalComponent.amount}
+                          />
+                        )}
+                      </TableCell>
                     );
+                  })}
+                  {extensionValuesAfter(delivery, "sale")}
+                  {!internal && (
+                    <TableCell>
+                      <MonetaryDisplay
+                        amount={delivery.supplied_item?.purchase_price}
+                      />
+                    </TableCell>
+                  )}
+                  {!internal && (
+                    <TableCell>
+                      <MonetaryDisplay amount={delivery.total_purchase_price} />
+                    </TableCell>
+                  )}
+                  {extensionValuesAfter(delivery, "purchase")}
+                  <TableCell>
+                    <MonetaryDisplay
+                      factor={add(
+                        ...(
+                          delivery.supplied_inventory_item?.product
+                            .charge_item_definition?.price_components || []
+                        )
+                          .filter(
+                            (c) =>
+                              c.monetary_component_type ===
+                              MonetaryComponentType.tax,
+                          )
+                          .map((c) => c.factor || "0"),
+                      )}
+                    />
+                  </TableCell>
+                  {extensionValuesAfter(delivery, "tax")}
+                  <TableCell>
+                    {(() => {
+                      const discountComponents =
+                        delivery.supplied_inventory_item?.product.charge_item_definition?.price_components?.filter(
+                          (c) =>
+                            c.monetary_component_type ===
+                            MonetaryComponentType.discount,
+                        );
 
-                  return discountComponents?.map((component, index) => (
-                    <div key={index}>
-                      <MonetaryDisplay {...component} />
-                    </div>
-                  ));
-                })()}
-              </TableCell>
-              {extensionValuesAfter(delivery, "discount")}
+                      return discountComponents?.map((component, index) => (
+                        <div key={index}>
+                          <MonetaryDisplay {...component} />
+                        </div>
+                      ));
+                    })()}
+                  </TableCell>
+                  {extensionValuesAfter(delivery, "discount")}
+                </>
+              )}
               <TableCell>
                 <Badge variant={SUPPLY_DELIVERY_STATUS_COLORS[delivery.status]}>
                   {t(delivery.status)}

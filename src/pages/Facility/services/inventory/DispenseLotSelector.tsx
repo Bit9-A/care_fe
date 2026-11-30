@@ -35,6 +35,7 @@ import {
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
 import { useQuery } from "@tanstack/react-query";
+import careConfig from "@careConfig";
 
 interface Props {
   facilityId: string;
@@ -226,9 +227,11 @@ export const DispenseLotSelector = ({
                   <th className="p-2 text-left text-sm font-medium text-gray-600">
                     {t("lot_batch")}
                   </th>
-                  <th className="p-2 text-left text-sm font-medium text-gray-600">
-                    {t("unit_price")}
-                  </th>
+                  {!careConfig.inventory.freePublicHealth && (
+                    <th className="p-2 text-left text-sm font-medium text-gray-600">
+                      {t("unit_price")}
+                    </th>
+                  )}
                   <th className="p-2 text-right text-sm font-medium text-gray-600">
                     {t("available_stock")}
                   </th>
@@ -275,18 +278,20 @@ export const DispenseLotSelector = ({
                           #{inv.product.batch?.lot_number || t("unknown")}
                         </span>
                       </td>
-                      <td className="p-2">
-                        <MonetaryDisplay
-                          amount={
-                            inv.product.charge_item_definition?.price_components?.find(
-                              (c) =>
-                                c.monetary_component_type ===
-                                MonetaryComponentType.base,
-                            )?.amount
-                          }
-                          className="text-sm font-medium"
-                        />
-                      </td>
+                      {!careConfig.inventory.freePublicHealth && (
+                        <td className="p-2">
+                          <MonetaryDisplay
+                            amount={
+                              inv.product.charge_item_definition?.price_components?.find(
+                                (c) =>
+                                  c.monetary_component_type ===
+                                  MonetaryComponentType.base,
+                              )?.amount
+                            }
+                            className="text-sm font-medium"
+                          />
+                        </td>
+                      )}
                       <td className="p-2 text-end">
                         <Badge
                           variant={

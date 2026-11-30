@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import careConfig from "@careConfig";
 import { formatDate } from "date-fns";
 import { useTranslation } from "react-i18next";
 
@@ -88,7 +89,9 @@ export function DispensedItemsSheet({
                     <TableHead>{t("lot_number")}</TableHead>
                     <TableHead>{t("dispensed_on")}</TableHead>
                     <TableHead>{t("status")}</TableHead>
-                    <TableHead>{t("total_price")}</TableHead>
+                    {!careConfig.inventory.freePublicHealth && (
+                      <TableHead>{t("total_price")}</TableHead>
+                    )}
                     <TableHead>{t("actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -100,7 +103,7 @@ export function DispensedItemsSheet({
                           {item.item.product.product_knowledge.name}
                         </TableCell>
                         <TableCell>
-                          {round(item.charge_item?.quantity || "0")}{" "}
+                          {round(item.quantity ?? item.charge_item?.quantity ?? "0")}{" "}
                           {/* Unit label from first instruction (unit is consistent across instructions) */}
                           {
                             item.dosage_instruction?.find(
@@ -126,11 +129,13 @@ export function DispensedItemsSheet({
                             {t(item.status)}
                           </Badge>
                         </TableCell>
-                        <TableCell>
-                          <MonetaryDisplay
-                            amount={item?.charge_item?.total_price}
-                          />
-                        </TableCell>
+                        {!careConfig.inventory.freePublicHealth && (
+                          <TableCell>
+                            <MonetaryDisplay
+                              amount={item?.charge_item?.total_price}
+                            />
+                          </TableCell>
+                        )}
                         <TableCell>
                           <Link
                             href={`/medication_dispense/order/${item.order.id}`}

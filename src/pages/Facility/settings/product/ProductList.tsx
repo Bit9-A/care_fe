@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import careConfig from "@careConfig";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 
@@ -201,7 +202,9 @@ export default function ProductList({ facilityId }: { facilityId: string }) {
                       <TableHead>{t("lot_number")}</TableHead>
                       <TableHead>{t("pack_size")}</TableHead>
                       <TableHead>{t("expires")}</TableHead>
-                      <TableHead>{t("base_price")}</TableHead>
+                      {!careConfig.inventory.freePublicHealth && (
+                        <TableHead>{t("base_price")}</TableHead>
+                      )}
                       <TableHead>{t("actions")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -236,13 +239,15 @@ export default function ProductList({ facilityId }: { facilityId: string }) {
                               ? format(new Date(product.expiration_date), "PPP")
                               : "-"}
                           </TableCell>
-                          <TableCell>
-                            {basePrice ? (
-                              <MonetaryDisplay amount={basePrice} />
-                            ) : (
-                              "-"
-                            )}
-                          </TableCell>
+                          {!careConfig.inventory.freePublicHealth && (
+                            <TableCell>
+                              {basePrice ? (
+                                <MonetaryDisplay amount={basePrice} />
+                              ) : (
+                                "-"
+                              )}
+                            </TableCell>
+                          )}
                           <TableCell>
                             <div className="flex gap-2">
                               <ProductActions
