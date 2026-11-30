@@ -515,7 +515,9 @@ export default function FacilityForm({
                     <MultiSelect
                       options={FACILITY_FEATURE_TYPES.map((obj) => ({
                         value: obj.id.toString(),
-                        label: obj.name,
+                        label: t(obj.translationKey, {
+                          defaultValue: obj.name,
+                        }),
                         icon: obj.icon,
                       }))}
                       onValueChange={handleFeatureChange}

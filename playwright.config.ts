@@ -42,6 +42,21 @@ export default defineConfig({
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
     baseURL: "http://localhost:4000",
+    /* The app ships with Spanish as its default language (fallbackLng: "es"
+     * in src/i18n.ts), but this suite asserts the English copy it inherited
+     * from upstream. Seed i18next's detector cache with English so every
+     * context starts in the canonical test locale. Specs that override
+     * `storageState` with a signed-in state inherit it from the setup
+     * project, which runs under this default. */
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: "http://localhost:4000",
+          localStorage: [{ name: "i18nextLng", value: "en" }],
+        },
+      ],
+    },
     video: "on-first-retry",
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
