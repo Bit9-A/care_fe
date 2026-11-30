@@ -110,6 +110,13 @@ const createFormSchema = (
         if (!data) return true; // definitional is optional
         return data.dosage_form && data.dosage_form.code; // if definitional exists, dosage_form is required
       }),
+    min_stock: z
+      .number()
+      .int()
+      .min(0, { message: t("min_stock_non_negative") })
+      .max(2147483647)
+      .nullable()
+      .optional(),
   });
 };
 
@@ -206,6 +213,7 @@ function ProductKnowledgeFormContent({
         category: existingData.category?.slug,
         code: existingData.code?.code ? existingData.code : null,
         base_unit: existingData.base_unit,
+        min_stock: existingData.min_stock ?? null,
         names: existingData.names || [],
         storage_guidelines: existingData.storage_guidelines || [],
         definitional:
@@ -222,6 +230,7 @@ function ProductKnowledgeFormContent({
       storage_guidelines: [],
       code: null,
       base_unit: undefined,
+      min_stock: null,
       definitional: null,
       status: ProductKnowledgeStatus.active,
       category: categorySlug,
@@ -302,6 +311,7 @@ function ProductKnowledgeFormContent({
     const formattedData = {
       ...data,
       code: data.code || undefined,
+      min_stock: data.min_stock ?? null,
       definitional: data.definitional || null,
     };
 
@@ -569,6 +579,42 @@ function ProductKnowledgeFormContent({
                         <FormControl>
                           <Input {...field} />
                         </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="min_stock"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>{t("min_stock")}</FormLabel>
+                        <FormControl>
+                          <Input
+                            ref={field.ref}
+                            name={field.name}
+                            onBlur={field.onBlur}
+                            type="number"
+                            min={0}
+                            step={1}
+                            placeholder="10"
+                            value={field.value ?? ""}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === "") {
+                                field.onChange(null);
+                                return;
+                              }
+                              const parsed = Number(raw);
+                              if (!Number.isNaN(parsed)) {
+                                field.onChange(parsed);
+                              }
+                            }}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          {t("pk_form_min_stock_description", { default: 10 })}
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

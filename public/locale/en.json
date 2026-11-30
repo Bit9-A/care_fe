@@ -7000,5 +7000,9 @@
   "your_request_order_list": "Your Request Order List",
   "zoom_in": "Zoom In",
   "zoom_out": "Zoom Out",
-  "℞": "℞"
+  "℞": "℞",
+  "min_stock": "Minimum stock",
+  "pk_form_min_stock_description": "Minimum threshold for low stock alerts in the base unit (defaults to {{default}} if left empty).",
+  "min_stock_non_negative": "Minimum stock must be greater than or equal to 0",
+  "low_stock_only": "Low stock only"
 }

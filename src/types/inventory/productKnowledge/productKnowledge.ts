@@ -84,6 +84,7 @@ export interface ProductKnowledgeBase {
   storage_guidelines: StorageGuideline[];
   definitional?: ProductDefinition;
   base_unit: Code;
+  min_stock?: number | null;
   category: ResourceCategoryRead;
   slug_config: SlugConfig;
   is_instance_level: boolean;

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import Page from "@/components/Common/Page";
@@ -48,6 +49,8 @@ import { INVENTORY_STATUS_COLORS } from "@/types/inventory/product/inventory";
 import inventoryApi from "@/types/inventory/product/inventoryApi";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
 import { ProductKnowledgeSelect } from "./ProductKnowledgeSelect";
+
+const DEFAULT_MIN_STOCK = 10;
 
 const SORT_OPTIONS = {
   net_content: "sort_by_lowest_net_content",
@@ -136,10 +139,13 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
         product_knowledge: qParams.product_knowledge_id,
         product_expiration_date_after: qParams.product_expiration_date_after,
         product_expiration_date_before: qParams.product_expiration_date_before,
+        low_stock: qParams.low_stock === "true" ? true : undefined,
         ordering: qParams.ordering,
       },
     }),
   });
+
+  const isLowStockFilter = qParams.low_stock === "true";
 
   return (
     <Page title={t("inventory")}>
@@ -168,6 +174,24 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
             clearAllButtonClassName="self-start"
             facilityId={facilityId}
           />
+          <Button
+            type="button"
+            variant={isLowStockFilter ? "default" : "outline"}
+            size="sm"
+            onClick={() =>
+              updateQuery({
+                low_stock: isLowStockFilter ? undefined : "true",
+              })
+            }
+            className={cn(
+              "h-9 gap-1.5 whitespace-nowrap",
+              isLowStockFilter &&
+                "bg-yellow-500 hover:bg-yellow-600 text-slate-950 border-yellow-600",
+            )}
+          >
+            <TriangleAlertIcon className="size-3.5" />
+            <span>{t("low_stock_only")}</span>
+          </Button>
         </div>
         <div className="w-full sm:w-fit">
           <Select
@@ -212,72 +236,90 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data?.results?.map((inventory) => (
-                <TableRow key={inventory.id}>
-                  <TableCell className="font-semibold">
-                    <Link
-                      href={`/facility/${facilityId}/settings/product/${inventory.product.id}`}
-                      basePath="/"
-                      className="flex items-center gap-2"
-                    >
-                      {inventory.product.product_knowledge.name}
-                      <CareIcon
-                        icon="l-external-link-alt"
-                        className="size-4 text-gray-500"
-                      />
-                    </Link>
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      "font-medium space-x-1",
-                      isLessThan(inventory.net_content, 10) &&
-                        "text-yellow-600",
-                    )}
-                  >
-                    <span>{round(inventory.net_content)}</span>
-                    <span className="text-sm self-center">
-                      {inventory.product.product_knowledge.base_unit.display}
-                    </span>
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    <Badge variant={INVENTORY_STATUS_COLORS[inventory.status]}>
-                      {t(inventory.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {inventory.product.expiration_date ? (
-                      <div className="flex items-center gap-2">
-                        <span>
-                          {new Date(
-                            inventory.product.expiration_date,
-                          ).toLocaleDateString()}
-                        </span>
-                        <ExpiryStatusBadge
-                          expirationDate={inventory.product.expiration_date}
+              {data?.results?.map((inventory) => {
+                const minStock =
+                  inventory.product.product_knowledge.min_stock ??
+                  DEFAULT_MIN_STOCK;
+                const isLowStock = isLessThan(inventory.net_content, minStock);
+                return (
+                  <TableRow key={inventory.id}>
+                    <TableCell className="font-semibold">
+                      <Link
+                        href={`/facility/${facilityId}/settings/product/${inventory.product.id}`}
+                        basePath="/"
+                        className="flex items-center gap-2"
+                      >
+                        {inventory.product.product_knowledge.name}
+                        <CareIcon
+                          icon="l-external-link-alt"
+                          className="size-4 text-gray-500"
                         />
+                      </Link>
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "font-medium",
+                        isLowStock && "text-yellow-600",
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{round(inventory.net_content)}</span>
+                        <span className="text-sm self-center">
+                          {
+                            inventory.product.product_knowledge.base_unit
+                              .display
+                          }
+                        </span>
+                        {isLowStock && (
+                          <Badge variant="yellow" className="whitespace-nowrap">
+                            <TriangleAlertIcon className="size-3.5" />
+                            {t("low_stock")}
+                          </Badge>
+                        )}
                       </div>
-                    ) : (
-                      "-"
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {inventory.product.batch?.lot_number || "-"}
-                  </TableCell>
-                  <TableCell>
-                    {inventory.product.charge_item_definition && (
-                      <MonetaryDisplay
-                        amount={
-                          inventory.product.charge_item_definition.price_components.find(
-                            (c) =>
-                              c.monetary_component_type ===
-                              MonetaryComponentType.base,
-                          )?.amount
-                        }
-                      />
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      <Badge
+                        variant={INVENTORY_STATUS_COLORS[inventory.status]}
+                      >
+                        {t(inventory.status)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {inventory.product.expiration_date ? (
+                        <div className="flex items-center gap-2">
+                          <span>
+                            {new Date(
+                              inventory.product.expiration_date,
+                            ).toLocaleDateString()}
+                          </span>
+                          <ExpiryStatusBadge
+                            expirationDate={inventory.product.expiration_date}
+                          />
+                        </div>
+                      ) : (
+                        "-"
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {inventory.product.batch?.lot_number || "-"}
+                    </TableCell>
+                    <TableCell>
+                      {inventory.product.charge_item_definition && (
+                        <MonetaryDisplay
+                          amount={
+                            inventory.product.charge_item_definition.price_components.find(
+                              (c) =>
+                                c.monetary_component_type ===
+                                MonetaryComponentType.base,
+                            )?.amount
+                          }
+                        />
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
