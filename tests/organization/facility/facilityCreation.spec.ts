@@ -54,6 +54,7 @@ test.describe("Facility Creation", () => {
   let locationName: string;
   let description: string;
   let phoneNumber: string;
+  let email: string;
   let pinCode: string;
   let address: string;
 
@@ -73,6 +74,7 @@ test.describe("Facility Creation", () => {
     await page
       .getByRole("textbox", { name: "Phone Number *" })
       .fill(phoneNumber);
+    await page.getByRole("textbox", { name: /^Email/ }).fill(email);
     await page.getByRole("spinbutton", { name: "PIN Code *" }).fill(pinCode);
 
     // Select the State in the government organization selector
@@ -100,6 +102,7 @@ test.describe("Facility Creation", () => {
       /(\d{5})(\d{5})/,
       "$1 $2",
     );
+    email = faker.internet.email().toLowerCase();
     pinCode = `67${faker.string.numeric(4)}`;
     address = faker.location.streetAddress();
 
@@ -137,6 +140,7 @@ test.describe("Facility Creation", () => {
     await page
       .getByRole("textbox", { name: "Phone Number *" })
       .fill(phoneNumber);
+    await page.getByRole("textbox", { name: /^Email/ }).fill(email);
     await page.getByRole("spinbutton", { name: "PIN Code *" }).fill(pinCode);
 
     // Select the State in the government organization selector
@@ -183,6 +187,9 @@ test.describe("Facility Creation", () => {
     await expect(
       page.getByRole("link", { name: `Call +91 ${phoneNumber}` }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: `Email ${email}` }),
+    ).toBeVisible();
     await expect(page.getByRole("link", { name: "Show on Map" })).toBeVisible();
 
     // Verify facility features are displayed
@@ -216,6 +223,11 @@ test.describe("Facility Creation", () => {
     await expect(
       editDialog.getByRole("textbox", { name: "Phone Number" }),
     ).toHaveValue(`+91 ${phoneNumber}`);
+
+    // Verify email
+    await expect(
+      editDialog.getByRole("textbox", { name: "Email" }),
+    ).toHaveValue(email);
 
     // Verify PIN code
     await expect(
@@ -334,6 +346,7 @@ test.describe("Facility Creation", () => {
     await validateRequiredField("Facility Type", "Facility type is required");
     await validateRequiredField("Facility Name", "Name is required");
     await validateRequiredField("Phone Number", "This field is required");
+    await validateRequiredField("Email", "This field is required");
     await validateRequiredField("PIN Code", "Required");
     await validateRequiredField("Address", "Address is required");
 
@@ -369,6 +382,7 @@ test.describe("Facility Creation", () => {
     await editDialog
       .getByRole("textbox", { name: "Phone Number" })
       .fill(phoneNumber);
+    await editDialog.getByRole("textbox", { name: "Email" }).fill(email);
     await editDialog
       .getByRole("spinbutton", { name: "PIN Code" })
       .fill(pinCode);
@@ -402,11 +416,106 @@ test.describe("Facility Creation", () => {
       editDialog.getByRole("textbox", { name: "Phone Number" }),
     ).toHaveValue(`+91 ${phoneNumber}`);
     await expect(
+      editDialog.getByRole("textbox", { name: "Email" }),
+    ).toHaveValue(email);
+    await expect(
       editDialog.getByRole("spinbutton", { name: "PIN Code" }),
     ).toHaveValue(pinCode);
     await expect(
       editDialog.getByRole("textbox", { name: "Address" }),
     ).toHaveValue(address);
+  });
+
+  test("Create a facility with mixed working hours and verify they persist", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Add Facility" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add New Facility" });
+    await expect(dialog).toBeVisible();
+
+    await dialog
+      .getByRole("combobox")
+      .filter({ hasText: "Select Facility Type" })
+      .click();
+    await dialog.getByPlaceholder("Search facility type").fill(facilityType);
+    await dialog
+      .getByRole("option", { name: facilityType, exact: true })
+      .click();
+    await dialog
+      .getByRole("textbox", { name: "Facility Name *" })
+      .fill(facilityName);
+    await dialog
+      .getByRole("textbox", { name: "Phone Number *" })
+      .fill(phoneNumber);
+    await dialog.getByRole("textbox", { name: /^Email/ }).fill(email);
+    await dialog.getByRole("spinbutton", { name: "PIN Code *" }).fill(pinCode);
+
+    await dialog.getByRole("combobox").filter({ hasText: "Select..." }).click();
+    await dialog.getByRole("option").first().click();
+    await dialog.getByRole("textbox", { name: "Address *" }).fill(address);
+
+    // Monday: custom range
+    await dialog
+      .getByRole("radiogroup", { name: /Monday/ })
+      .getByRole("radio", { name: "Custom hours" })
+      .click();
+    await dialog.getByLabel("Opening time Monday").fill("08:00");
+    await dialog.getByLabel("Closing time Monday").fill("17:00");
+
+    // Saturday: 24 hours, the rest stay closed
+    await dialog
+      .getByRole("radiogroup", { name: /Saturday/ })
+      .getByRole("radio", { name: "24 hours" })
+      .click();
+
+    await dialog.getByRole("button", { name: "Create Facility" }).click();
+    await expect(page.getByText("Facility created successfully")).toBeVisible();
+
+    await page
+      .getByRole("textbox", { name: "Search by facility name" })
+      .fill(facilityName);
+    await page.getByRole("link", { name: "View Facility" }).click();
+
+    const expectHoursOnDetails = async () => {
+      await expect(page.getByText("08:00–17:00")).toBeVisible();
+      await expect(page.getByText("24 hours", { exact: true })).toBeVisible();
+      await expect(
+        page.getByText("Closed", { exact: true }).first(),
+      ).toBeVisible();
+      await expect(page.getByText("Not reported")).not.toBeVisible();
+    };
+
+    await expectHoursOnDetails();
+
+    // Values survive a reload
+    await page.reload();
+    await expectHoursOnDetails();
+
+    // And load back into the edit form
+    await page.getByRole("button", { name: "Edit Facility Details" }).click();
+    const editDialog = page.getByRole("dialog", { name: "Edit Facility" });
+    await expect(editDialog).toBeVisible();
+    await expect(
+      editDialog
+        .getByRole("radiogroup", { name: /Monday/ })
+        .getByRole("radio", { name: "Custom hours" }),
+    ).toBeChecked();
+    await expect(editDialog.getByLabel("Opening time Monday")).toHaveValue(
+      "08:00",
+    );
+    await expect(editDialog.getByLabel("Closing time Monday")).toHaveValue(
+      "17:00",
+    );
+    await expect(
+      editDialog
+        .getByRole("radiogroup", { name: /Saturday/ })
+        .getByRole("radio", { name: "24 hours" }),
+    ).toBeChecked();
+    await expect(
+      editDialog
+        .getByRole("radiogroup", { name: /Sunday/ })
+        .getByRole("radio", { name: "Closed" }),
+    ).toBeChecked();
   });
 
   test("Verify phone number link redirects to calling app from facility details page", async ({
