@@ -1,5 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import careConfig from "@careConfig";
+import { format } from "date-fns";
 import { navigate, useQueryParams } from "raviger";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
@@ -25,6 +27,7 @@ import {
 } from "@/types/inventory/deliveryOrder/deliveryOrder";
 import deliveryOrderApi from "@/types/inventory/deliveryOrder/deliveryOrderApi";
 import requestOrderApi from "@/types/inventory/requestOrder/requestOrderApi";
+import organizationApi from "@/types/organization/organizationApi";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { ExtensionContexts } from "@/Utils/schema/types";
@@ -102,10 +105,29 @@ export default function DeliveryOrderForm({
   );
 
   type FormValues = z.infer<typeof formSchema>;
+  const { data: defaultSuppliers } = useQuery({
+    queryKey: ["default-spns-supplier"],
+    queryFn: query(organizationApi.list, {
+      queryParams: { org_type: "product_supplier", name: "SEFAR", limit: 1 },
+    }),
+    enabled:
+      !isEditMode &&
+      !internal &&
+      !supplyOrderId &&
+      careConfig.inventory.freePublicHealth,
+    staleTime: 10 * 60 * 1000,
+  });
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      name: "",
+      name:
+        !isEditMode &&
+        !internal &&
+        !supplyOrderId &&
+        careConfig.inventory.freePublicHealth
+          ? `Dotación ${format(new Date(), "dd/MM/yyyy")}`
+          : "",
       note: "",
       supplier: undefined,
       origin: internal ? locationId : undefined,
@@ -114,6 +136,19 @@ export default function DeliveryOrderForm({
       extensions: ext.defaults,
     },
   });
+
+  useEffect(() => {
+    if (
+      !isEditMode &&
+      !internal &&
+      !supplyOrderId &&
+      careConfig.inventory.freePublicHealth &&
+      !form.getValues("supplier") &&
+      defaultSuppliers?.results?.[0]?.id
+    ) {
+      form.setValue("supplier", defaultSuppliers.results[0].id);
+    }
+  }, [defaultSuppliers, form, isEditMode, internal, supplyOrderId]);
 
   const extensions = useEntityExtensions({
     entityType: ExtensionEntityType.supply_delivery_order,

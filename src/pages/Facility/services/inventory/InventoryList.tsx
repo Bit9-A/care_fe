@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import careConfig from "@careConfig";
-import { TriangleAlertIcon } from "lucide-react";
+import { Plus, TriangleAlertIcon } from "lucide-react";
 import { Link } from "raviger";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -147,9 +147,20 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
   });
 
   const isLowStockFilter = qParams.low_stock === "true";
+  const newDeliveryUrl = `/facility/${facilityId}/locations/${locationId}/inventory/external/deliveries/incoming/new`;
 
   return (
-    <Page title={t("inventory")}>
+    <Page
+      title={careConfig.inventory.freePublicHealth ? "Existencias" : t("inventory")}
+      options={
+        <Button asChild variant="primary" size="sm" className="gap-1.5">
+          <Link href={newDeliveryUrl} basePath="/">
+            <Plus className="size-4" />
+            Ingresar medicamentos
+          </Link>
+        </Button>
+      }
+    >
       <div className="mt-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         <div className="flex flex-col sm:flex-row items-start gap-2 w-full sm:w-auto">
           <ProductKnowledgeSelect
@@ -223,6 +234,14 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
             icon={<CareIcon icon="l-box" className="text-primary size-6" />}
             title={t("no_inventory")}
             description={t("no_inventory_description")}
+            action={
+              <Button asChild variant="primary" size="sm" className="gap-1.5">
+                <Link href={newDeliveryUrl} basePath="/">
+                  <Plus className="size-4" />
+                  Ingresar medicamentos
+                </Link>
+              </Button>
+            }
           />
         ) : (
           <Table>

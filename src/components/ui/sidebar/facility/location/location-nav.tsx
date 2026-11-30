@@ -1,3 +1,4 @@
+import careConfig from "@careConfig";
 import { useTranslation } from "react-i18next";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
@@ -15,6 +16,7 @@ export function LocationNav() {
   const { locationId } = useCurrentLocation();
 
   const baseUrl = `/facility/${facilityId}/locations/${locationId}`;
+  const isFreePublic = careConfig.inventory.freePublicHealth;
 
   return (
     <NavMain
@@ -41,15 +43,19 @@ export function LocationNav() {
           icon: <CareIcon icon="l-medical-drip" />,
           children: [
             {
-              name: t("prescription_queue"),
+              name: isFreePublic
+                ? "Récipes pendientes"
+                : t("prescription_queue"),
               url: `${baseUrl}/medication_requests`,
             },
             {
-              name: "℞ " + t("dispense"),
+              name: isFreePublic
+                ? "℞ Entregar a paciente"
+                : "℞ " + t("dispense"),
               url: `${baseUrl}/medication_dispense`,
             },
             {
-              name: t("medication_return"),
+              name: isFreePublic ? "Devoluciones" : t("medication_return"),
               url: `${baseUrl}/medication_return`,
             },
           ],
@@ -58,30 +64,55 @@ export function LocationNav() {
           name: t("inventory"),
           url: `${baseUrl}/inventory/summary`,
           icon: <CareIcon icon="l-shop" />,
-          children: [
-            {
-              name: t("items"),
-              url: `${baseUrl}/inventory/summary`,
-            },
-            {
-              header: t("internal_transfers"),
-              name: t("to_receive"),
-              url: `${baseUrl}/inventory/internal/receive/`,
-            },
-            {
-              name: t("to_dispatch"),
-              url: `${baseUrl}/inventory/internal/dispatch/`,
-            },
-            {
-              header: t("external_supply"),
-              name: t("purchase_orders"),
-              url: `${baseUrl}/inventory/external/orders/outgoing`,
-            },
-            {
-              name: t("purchase_deliveries"),
-              url: `${baseUrl}/inventory/external/deliveries/incoming`,
-            },
-          ],
+          children: isFreePublic
+            ? [
+                {
+                  name: "Existencias",
+                  url: `${baseUrl}/inventory/summary`,
+                },
+                {
+                  header: "Dotación externa (MPPS / SEFAR)",
+                  name: "Recibir dotación / Ingresar lotes",
+                  url: `${baseUrl}/inventory/external/deliveries/incoming`,
+                },
+                {
+                  name: "Solicitudes de dotación",
+                  url: `${baseUrl}/inventory/external/orders/outgoing`,
+                },
+                {
+                  header: "Traslados internos",
+                  name: "Recibir de otro almacén",
+                  url: `${baseUrl}/inventory/internal/receive/`,
+                },
+                {
+                  name: "Despachar a otra área",
+                  url: `${baseUrl}/inventory/internal/dispatch/`,
+                },
+              ]
+            : [
+                {
+                  name: t("items"),
+                  url: `${baseUrl}/inventory/summary`,
+                },
+                {
+                  header: t("internal_transfers"),
+                  name: t("to_receive"),
+                  url: `${baseUrl}/inventory/internal/receive/`,
+                },
+                {
+                  name: t("to_dispatch"),
+                  url: `${baseUrl}/inventory/internal/dispatch/`,
+                },
+                {
+                  header: t("external_supply"),
+                  name: t("purchase_orders"),
+                  url: `${baseUrl}/inventory/external/orders/outgoing`,
+                },
+                {
+                  name: t("purchase_deliveries"),
+                  url: `${baseUrl}/inventory/external/deliveries/incoming`,
+                },
+              ],
         },
         {
           name: t("schedule"),
