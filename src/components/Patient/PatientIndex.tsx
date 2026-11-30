@@ -40,6 +40,7 @@ import { GENDER_TYPES } from "@/common/constants";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { PLUGIN_Component } from "@/PluginEngine";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { usePermissions } from "@/context/PermissionContext";
@@ -170,6 +171,43 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
     }),
     enabled: !!(identifierSearch.config && normalizedSearchValue),
   });
+
+  const { data: cedulaLookup, isFetching: isFetchingCedulaLookup } = useQuery({
+    queryKey: ["patient-cedula-lookup", cedulaNat, cedulaDigits],
+    queryFn: () =>
+      mutate(patientApi.cedulaLookup, { silent: true })({
+        nacionalidad: cedulaNat,
+        cedula: cedulaDigits,
+      }),
+    enabled:
+      searchMode === SEARCH_MODE_IDENTIFIER &&
+      canCreatePatient &&
+      isCedulaSelected &&
+      cedulaDigits.length >= 5 &&
+      cedulaDigits.length <= 9 &&
+      !isFetching &&
+      !!patientList &&
+      patientList.results.length === 0,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const resolvedPrefill =
+    cedulaLookup?.lookup_status === "found_external" &&
+    cedulaLookup.prefill?.name
+      ? {
+          name: cedulaLookup.prefill.name,
+          date_of_birth: cedulaLookup.prefill.date_of_birth,
+        }
+      : undefined;
+
+  const resolvedIdentifierSearch = {
+    config: identifierSearch.config || selectedIdentifierConfig?.id,
+    value:
+      (cedulaLookup?.lookup_status === "found_external"
+        ? cedulaLookup.normalized_cedula
+        : undefined) || normalizedSearchValue,
+  };
 
   const { data: encounterList, isFetching: isFetchingEncounters } = useQuery({
     queryKey: ["patient-encounter-search", facilityId, encounterSearch],
@@ -302,7 +340,8 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
             <AddPatientButton
               facilityId={facilityId}
               identifierConfigs={allIdentifierConfigs}
-              identifierSearch={identifierSearch}
+              identifierSearch={resolvedIdentifierSearch}
+              prefill={resolvedPrefill}
             />
           </div>
         )}
@@ -411,7 +450,6 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                           type="text"
                           inputMode="numeric"
                           autoFocus
-                          maxLength={9}
                           placeholder="Número de cédula"
                           value={cedulaDigits}
                           onChange={(e) => {
@@ -421,7 +459,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                             } else if (raw.startsWith("V")) {
                               setCedulaNat("V");
                             }
-                            const digits = raw.replace(/\D/g, "");
+                            const digits = raw.replace(/\D/g, "").slice(0, 9);
                             const targetConfig =
                               identifierSearch.config ||
                               selectedIdentifierConfig?.id;
@@ -488,8 +526,85 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                   !!identifierSearch.config &&
                   !!identifierSearch.value && (
                     <>
-                      {isFetching || !patientList ? (
+                      {isFetching || !patientList || isFetchingCedulaLookup ? (
                         <TableSkeleton count={5} />
+                      ) : !patientList.results.length && resolvedPrefill ? (
+                        <div className="rounded-lg border border-gray-200">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead className="w-[340px]">
+                                  {t("patient_name")}
+                                </TableHead>
+                                <TableHead>
+                                  {selectedIdentifierConfig?.config.display ||
+                                    "Cédula de Identidad"}
+                                </TableHead>
+                                {canCreatePatient && (
+                                  <TableHead className="w-[260px] text-right">
+                                    {t("actions")}
+                                  </TableHead>
+                                )}
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              <TableRow
+                                className={
+                                  canCreatePatient ? "cursor-pointer" : undefined
+                                }
+                                onClick={
+                                  canCreatePatient
+                                    ? () =>
+                                        navigate(
+                                          `/facility/${facilityId}/patient/create`,
+                                          {
+                                            query: {
+                                              cedula:
+                                                resolvedIdentifierSearch.value,
+                                              name: resolvedPrefill.name,
+                                              ...(resolvedPrefill.date_of_birth
+                                                ? {
+                                                    date_of_birth:
+                                                      resolvedPrefill.date_of_birth,
+                                                  }
+                                                : {}),
+                                            },
+                                          },
+                                        )
+                                    : undefined
+                                }
+                              >
+                                <TableCell className="font-medium">
+                                  {resolvedPrefill.name}
+                                  <p className="text-xs text-gray-500">
+                                    Sin registro en este centro
+                                  </p>
+                                </TableCell>
+                                <TableCell className="text-gray-700">
+                                  {resolvedIdentifierSearch.value}
+                                </TableCell>
+                                {canCreatePatient && (
+                                  <TableCell
+                                    className="text-right"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <div className="flex justify-end">
+                                      <AddPatientButton
+                                        facilityId={facilityId}
+                                        outline
+                                        identifierConfigs={allIdentifierConfigs}
+                                        identifierSearch={
+                                          resolvedIdentifierSearch
+                                        }
+                                        prefill={resolvedPrefill}
+                                      />
+                                    </div>
+                                  </TableCell>
+                                )}
+                              </TableRow>
+                            </TableBody>
+                          </Table>
+                        </div>
                       ) : !patientList.results.length ? (
                         <div>
                           <div className="flex flex-col items-center justify-center py-10 text-center">
@@ -511,12 +626,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                               facilityId={facilityId}
                               outline
                               identifierConfigs={allIdentifierConfigs}
-                              identifierSearch={{
-                                config:
-                                  identifierSearch.config ||
-                                  selectedIdentifierConfig?.id,
-                                value: normalizedSearchValue,
-                              }}
+                              identifierSearch={resolvedIdentifierSearch}
                             />
                           </div>
                         </div>
@@ -922,11 +1032,13 @@ function AddPatientButton({
   outline,
   identifierConfigs,
   identifierSearch,
+  prefill,
 }: {
   facilityId: string;
   outline?: boolean;
   identifierConfigs: PatientIdentifierConfig[];
   identifierSearch?: { config?: string; value?: string };
+  prefill?: { name?: string; date_of_birth?: string | null };
 }) {
   const { t } = useTranslation();
 
@@ -947,6 +1059,8 @@ function AddPatientButton({
   const queryParams = {
     ...(phoneNumber ? { phone_number: phoneNumber } : {}),
     ...(cedulaValue ? { cedula: cedulaValue } : {}),
+    ...(prefill?.name ? { name: prefill.name } : {}),
+    ...(prefill?.date_of_birth ? { date_of_birth: prefill.date_of_birth } : {}),
   };
 
   return (

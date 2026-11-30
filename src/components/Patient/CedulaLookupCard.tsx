@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Search, UserCheck } from "lucide-react";
 import { navigate, useQueryParams } from "raviger";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -31,13 +31,25 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
   const [nacionalidad, setNacionalidad] = useState<"V" | "E">("V");
   const [cedulaDigits, setCedulaDigits] = useState("");
   const [sinCedula, setSinCedula] = useState(false);
+  const sinCedulaRef = useRef(false);
+  const initializedFromParamsRef = useRef(false);
 
   const setIdentifierValue = (value: string) => {
     if (!facility) return;
-    const reqIdx = facility.patient_instance_identifier_configs
-      .filter((c) => !c.config.auto_maintained && c.config.required)
-      .findIndex((c) => c.config.system === CEDULA_SYSTEM);
+    const reqConfigs = facility.patient_instance_identifier_configs.filter(
+      (c) =>
+        !c.config.auto_maintained &&
+        !c.config.default_value &&
+        c.config.required,
+    );
+    const reqIdx = reqConfigs.findIndex(
+      (c) => c.config.system === CEDULA_SYSTEM,
+    );
     if (reqIdx >= 0) {
+      form.setValue(
+        `required_identifiers.${reqIdx}.config`,
+        reqConfigs[reqIdx].id,
+      );
       form.setValue(`required_identifiers.${reqIdx}.value`, value, {
         shouldDirty: true,
         shouldValidate: true,
@@ -45,10 +57,20 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
       return;
     }
 
-    const optIdx = facility.patient_instance_identifier_configs
-      .filter((c) => !c.config.auto_maintained && !c.config.required)
-      .findIndex((c) => c.config.system === CEDULA_SYSTEM);
+    const optConfigs = facility.patient_instance_identifier_configs.filter(
+      (c) =>
+        !c.config.auto_maintained &&
+        !c.config.default_value &&
+        !c.config.required,
+    );
+    const optIdx = optConfigs.findIndex(
+      (c) => c.config.system === CEDULA_SYSTEM,
+    );
     if (optIdx >= 0) {
+      form.setValue(
+        `optional_identifiers.${optIdx}.config`,
+        optConfigs[optIdx].id,
+      );
       form.setValue(`optional_identifiers.${optIdx}.value`, value, {
         shouldDirty: true,
       });
@@ -62,6 +84,8 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
   >({
     mutationFn: (body) => mutate(patientApi.cedulaLookup)(body),
     onSuccess: (res) => {
+      if (sinCedulaRef.current) return;
+
       if (res.normalized_cedula) {
         setIdentifierValue(res.normalized_cedula);
       }
@@ -89,20 +113,43 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
   });
 
   useEffect(() => {
-    if (!facility || !qParams.cedula) return;
-    const raw = String(qParams.cedula).trim().toUpperCase();
-    const nat = raw.startsWith("E") ? "E" : "V";
-    const digits = raw.replace(/\D/g, "");
-    if (digits) {
-      setNacionalidad(nat);
-      setCedulaDigits(digits);
-      setIdentifierValue(`${nat}-${digits}`);
-      if (digits.length >= 5 && digits.length <= 9 && !form.getValues("name")) {
-        lookupMutation.mutate({ nacionalidad: nat, cedula: digits });
+    if (!facility || initializedFromParamsRef.current) return;
+    if (!qParams.cedula && !qParams.name && !qParams.date_of_birth) return;
+
+    initializedFromParamsRef.current = true;
+
+    let digits = "";
+    let nat: "V" | "E" = "V";
+    if (qParams.cedula) {
+      const raw = String(qParams.cedula).trim().toUpperCase();
+      nat = raw.startsWith("E") ? "E" : "V";
+      digits = raw.replace(/\D/g, "").slice(0, 9);
+      if (digits) {
+        setNacionalidad(nat);
+        setCedulaDigits(digits);
+        setIdentifierValue(`${nat}-${digits}`);
       }
     }
+
+    if (qParams.name) {
+      form.setValue("name", String(qParams.name), {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+
+    if (qParams.date_of_birth) {
+      form.setValue("age_or_dob", "dob", { shouldDirty: true });
+      form.setValue("date_of_birth", String(qParams.date_of_birth), {
+        shouldDirty: true,
+      });
+    }
+
+    if (!qParams.name && digits.length >= 5 && digits.length <= 9) {
+      lookupMutation.mutate({ nacionalidad: nat, cedula: digits });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facility, qParams.cedula]);
+  }, [facility, qParams.cedula, qParams.name, qParams.date_of_birth]);
 
   const handleLookup = () => {
     const clean = cedulaDigits.replace(/\D/g, "");
@@ -114,8 +161,9 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
   };
 
   const syncDigits = (nat: "V" | "E", digits: string) => {
-    setCedulaDigits(digits);
-    setIdentifierValue(digits ? `${nat}-${digits}` : "");
+    const bounded = digits.slice(0, 9);
+    setCedulaDigits(bounded);
+    setIdentifierValue(bounded ? `${nat}-${bounded}` : "");
   };
 
   const result = lookupMutation.data;
@@ -132,6 +180,7 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
             checked={sinCedula}
             onCheckedChange={(checked) => {
               const next = !!checked;
+              sinCedulaRef.current = next;
               setSinCedula(next);
               if (next) {
                 setCedulaDigits("");
@@ -198,7 +247,6 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
                 }
               }}
               className="flex-1"
-              maxLength={9}
             />
           </div>
 
