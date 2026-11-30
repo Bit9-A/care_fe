@@ -1,5 +1,6 @@
 import { BLOOD_GROUP_CHOICES, GENDER_TYPES, GENDERS } from "@/common/constants";
 import BackButton from "@/components/Common/BackButton";
+import { CedulaLookupCard } from "@/components/Patient/CedulaLookupCard";
 import { DateTimeInput } from "@/components/Common/DateTimeInput";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
@@ -398,6 +399,9 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
+            {!patientId && (
+              <CedulaLookupCard form={form} facilityId={facilityId} />
+            )}
             <Accordion
               type="multiple"
               className="flex flex-col gap-6"

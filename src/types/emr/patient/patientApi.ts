@@ -10,6 +10,55 @@ import {
   PatientUpdate,
 } from "./patient";
 
+export interface CedulaLookupRequest {
+  nacionalidad?: "V" | "E";
+  cedula: string;
+}
+
+export interface CedulaLookupResponse {
+  lookup_status:
+    | "found_local"
+    | "found_external"
+    | "not_found"
+    | "external_unavailable";
+  source: string;
+  cached: boolean;
+  exists_locally: boolean;
+  fallback_required: boolean;
+  normalized_cedula: string;
+  nacionalidad: "V" | "E";
+  cedula_number: string;
+  identifier: {
+    config_id: string | null;
+    system: string;
+    value: string;
+  };
+  existing_patient: {
+    id: string | null;
+    partial_id: string;
+    name: string;
+    gender: string;
+    year_of_birth: number | null;
+    phone_number_masked: string | null;
+    can_open_directly: boolean;
+  } | null;
+  prefill: {
+    name: string;
+    primer_nombre: string;
+    segundo_nombre: string;
+    primer_apellido: string;
+    segundo_apellido: string;
+    date_of_birth: string | null;
+    rif: string | null;
+    gender: string | null;
+    phone_number: string | null;
+    address: string | null;
+  } | null;
+  missing_required_fields: string[];
+  warnings: string[];
+  message: string;
+}
+
 export default {
   create: {
     path: "/api/v1/patient/",
@@ -92,5 +141,13 @@ export default {
     method: HttpMethod.POST,
     TBody: Type<{ tags: string[]; facility: string | null }>(),
     TRes: Type<PatientRead>(),
+  },
+
+  // Venezuelan Cedula Lookup (M1)
+  cedulaLookup: {
+    path: "/api/v1/patient/cedula_lookup/",
+    method: HttpMethod.POST,
+    TBody: Type<CedulaLookupRequest>(),
+    TRes: Type<CedulaLookupResponse>(),
   },
 } as const;
