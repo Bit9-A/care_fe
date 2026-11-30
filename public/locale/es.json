@@ -6984,5 +6984,9 @@
  "structured_q__charge_item": "Cargo",
  "structured_q__appointment": "Cita",
  "sus_login_hero_subtitle": "Ingrese con el usuario y la contraseña asignados por su unidad de salud.",
- "sus_tachira": "Sistema Unificado de Salud del Táchira"
+ "sus_tachira": "Sistema Unificado de Salud del Táchira",
+ "min_stock": "Stock mínimo",
+ "pk_form_min_stock_description": "Umbral mínimo para alerta de stock crítico en la unidad base (si se deja vacío, se usa {{default}}).",
+ "min_stock_non_negative": "El stock mínimo debe ser mayor o igual a 0",
+ "low_stock_only": "Solo stock crítico"
 }
