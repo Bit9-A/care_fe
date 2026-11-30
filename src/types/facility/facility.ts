@@ -98,102 +98,119 @@ export interface FacilityCreate extends Omit<FacilityBase, "id"> {
 export const FACILITY_FEATURE_TYPES: {
   id: number;
   name: string;
+  translationKey: string;
   icon: IconName;
   variant: VariantProps<typeof badgeVariants>["variant"];
 }[] = [
   {
     id: 1,
     name: "CT Scan",
+    translationKey: "facility_feature_ct_scan",
     icon: "l-compact-disc",
     variant: "blue",
   },
   {
     id: 2,
     name: "Maternity Care",
+    translationKey: "facility_feature_maternity_care",
     icon: "l-baby-carriage",
     variant: "pink",
   },
   {
     id: 3,
     name: "X-Ray",
+    translationKey: "facility_feature_x_ray",
     icon: "l-clipboard-alt",
     variant: "blue",
   },
   {
     id: 4,
     name: "Neonatal Care",
+    translationKey: "facility_feature_neonatal_care",
     icon: "l-baby-carriage",
     variant: "pink",
   },
   {
     id: 5,
     name: "Operation Theater",
+    translationKey: "facility_feature_operation_theater",
     icon: "l-syringe",
     variant: "orange",
   },
   {
     id: 6,
     name: "Blood Bank",
+    translationKey: "facility_feature_blood_bank",
     icon: "l-medical-drip",
     variant: "purple",
   },
   {
     id: 7,
     name: "Emergency Services",
+    translationKey: "facility_feature_emergency_services",
     icon: "l-ambulance",
     variant: "destructive",
   },
   {
     id: 8,
     name: "Inpatient Services",
+    translationKey: "facility_feature_inpatient_services",
     icon: "l-hospital",
     variant: "orange",
   },
   {
     id: 9,
     name: "Outpatient Services",
+    translationKey: "facility_feature_outpatient_services",
     icon: "l-hospital",
     variant: "indigo",
   },
   {
     id: 10,
     name: "Intensive Care Units (ICU)",
+    translationKey: "facility_feature_icu",
     icon: "l-hospital",
     variant: "destructive",
   },
   {
     id: 11,
     name: "Pharmacy",
+    translationKey: "facility_feature_pharmacy",
     icon: "l-hospital",
     variant: "indigo",
   },
   {
     id: 12,
     name: "Rehabilitation Services",
+    translationKey: "facility_feature_rehabilitation_services",
     icon: "l-hospital",
     variant: "teal",
   },
   {
     id: 13,
     name: "Home Care Services",
+    translationKey: "facility_feature_home_care_services",
     icon: "l-hospital",
     variant: "teal",
   },
   {
     id: 14,
     name: "Psychosocial Support",
+    translationKey: "facility_feature_psychosocial_support",
     icon: "l-hospital",
     variant: "purple",
   },
   {
     id: 15,
     name: "Respite Care",
+    translationKey: "facility_feature_respite_care",
     icon: "l-hospital",
     variant: "destructive",
   },
   {
     id: 16,
     name: "Daycare Programs",
+    translationKey: "facility_feature_daycare_programs",
     icon: "l-hospital",
     variant: "yellow",
   },
