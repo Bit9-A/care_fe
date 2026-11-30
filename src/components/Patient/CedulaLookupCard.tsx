@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Search, UserCheck } from "lucide-react";
-import { navigate } from "raviger";
-import { useState } from "react";
+import { navigate, useQueryParams } from "raviger";
+import { useEffect, useState } from "react";
 import { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -34,9 +34,31 @@ interface CedulaLookupCardProps {
 
 export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
   const { facility } = useCurrentFacility();
+  const [qParams] = useQueryParams();
   const [nacionalidad, setNacionalidad] = useState<"V" | "E">("V");
   const [cedulaDigits, setCedulaDigits] = useState("");
   const [sinCedula, setSinCedula] = useState(false);
+
+  useEffect(() => {
+    if (!facility) return;
+    if (qParams.cedula) {
+      const raw = String(qParams.cedula).trim().toUpperCase();
+      const nat = raw.startsWith("E") ? "E" : "V";
+      const digits = raw.replace(/\D/g, "");
+      if (digits) {
+        setNacionalidad(nat);
+        setCedulaDigits(digits);
+        setIdentifierValue(`${nat}-${digits}`);
+      }
+    }
+    if (qParams.name && !form.getValues("name")) {
+      form.setValue("name", String(qParams.name), {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facility, qParams.cedula, qParams.name]);
 
   const setIdentifierValue = (value: string) => {
     if (!facility) return;
