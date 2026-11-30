@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { navigate, useQueryParams } from "raviger";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,13 +23,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -374,33 +367,130 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
               </div>
 
               {searchMode === SEARCH_MODE_IDENTIFIER && (
-                <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-                  {isCedulaSelected && (
-                    <Select
-                      value={cedulaNat}
-                      onValueChange={(v) => setCedulaNat(v as "V" | "E")}
-                    >
-                      <SelectTrigger className="w-full sm:w-24 bg-white">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="V">V-</SelectItem>
-                        <SelectItem value="E">E-</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                  <SearchInput
-                    key={SEARCH_MODE_IDENTIFIER}
-                    options={getSearchOptions(
+                <div className="space-y-3">
+                  {/* Search type pills separated above the input */}
+                  <div className="flex flex-wrap gap-2">
+                    {getSearchOptions(
                       t,
                       identifierSearch,
                       allIdentifierConfigs,
-                    )}
-                    onSearch={handleSearch}
-                    className="w-full flex-1"
-                    autoFocus
-                    hideSearchButton
-                  />
+                    ).map((option) => {
+                      const active =
+                        (identifierSearch.config ||
+                          selectedIdentifierConfig?.id) === option.key;
+                      return (
+                        <Button
+                          key={option.key}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setIdentifierSearch({
+                              config: option.key,
+                              value: "",
+                            });
+                          }}
+                          className={cn(
+                            active
+                              ? "bg-primary-100 text-primary-700 hover:bg-primary-200 border-primary-400"
+                              : "bg-white text-gray-700 hover:bg-gray-100",
+                          )}
+                        >
+                          {t(option.display)}
+                        </Button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Single aligned row: separated [V | E] + [Cedula input] */}
+                  {isCedulaSelected ? (
+                    <div className="flex items-center gap-2">
+                      <div
+                        role="group"
+                        aria-label="Nacionalidad"
+                        className="inline-flex h-10 shrink-0 items-center rounded-md border border-gray-300 bg-white p-0.5 shadow-xs"
+                      >
+                        {(["V", "E"] as const).map((nat) => (
+                          <button
+                            key={nat}
+                            type="button"
+                            onClick={() => setCedulaNat(nat)}
+                            className={cn(
+                              "h-full px-3 rounded-sm text-sm font-semibold transition-colors",
+                              cedulaNat === nat
+                                ? "bg-primary-600 text-white"
+                                : "text-gray-600 hover:bg-gray-100",
+                            )}
+                          >
+                            {nat}-
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="relative flex-1">
+                        <Search className="size-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Input
+                          type="text"
+                          inputMode="numeric"
+                          autoFocus
+                          maxLength={9}
+                          placeholder="Ej: 31060856"
+                          value={cedulaDigits}
+                          onChange={(e) => {
+                            const raw = e.target.value.trim().toUpperCase();
+                            if (raw.startsWith("E")) {
+                              setCedulaNat("E");
+                            } else if (raw.startsWith("V")) {
+                              setCedulaNat("V");
+                            }
+                            const digits = raw.replace(/\D/g, "");
+                            const targetConfig =
+                              identifierSearch.config ||
+                              selectedIdentifierConfig?.id;
+                            if (targetConfig) {
+                              handleSearch(targetConfig, digits);
+                            }
+                          }}
+                          className="h-10 pl-9 pr-9 bg-white"
+                        />
+                        {cedulaDigits.length > 0 && (
+                          <button
+                            type="button"
+                            aria-label={t("clear_search")}
+                            onClick={() => {
+                              const targetConfig =
+                                identifierSearch.config ||
+                                selectedIdentifierConfig?.id;
+                              if (targetConfig) {
+                                handleSearch(targetConfig, "");
+                              }
+                            }}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                          >
+                            <X className="size-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <SearchInput
+                      key={`single-${selectedIdentifierConfig?.id || "default"}`}
+                      options={getSearchOptions(
+                        t,
+                        identifierSearch,
+                        allIdentifierConfigs,
+                      ).filter(
+                        (opt) =>
+                          opt.key ===
+                          (identifierSearch.config ||
+                            selectedIdentifierConfig?.id),
+                      )}
+                      onSearch={handleSearch}
+                      className="w-full"
+                      autoFocus
+                      hideSearchButton
+                    />
+                  )}
                 </div>
               )}
 
@@ -478,6 +568,13 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                 externalCedulaResult?.lookup_status ===
                                 "found_external"
                                   ? externalCedulaResult.prefill?.name
+                                  : undefined
+                              }
+                              prefillDob={
+                                externalCedulaResult?.lookup_status ===
+                                "found_external"
+                                  ? externalCedulaResult.prefill
+                                      ?.date_of_birth ?? undefined
                                   : undefined
                               }
                             />
@@ -886,12 +983,14 @@ function AddPatientButton({
   identifierConfigs,
   identifierSearch,
   prefillName,
+  prefillDob,
 }: {
   facilityId: string;
   outline?: boolean;
   identifierConfigs: PatientIdentifierConfig[];
   identifierSearch?: { config?: string; value?: string };
   prefillName?: string;
+  prefillDob?: string;
 }) {
   const { t } = useTranslation();
 
@@ -913,6 +1012,7 @@ function AddPatientButton({
     ...(phoneNumber ? { phone_number: phoneNumber } : {}),
     ...(cedulaValue ? { cedula: cedulaValue } : {}),
     ...(prefillName ? { name: prefillName } : {}),
+    ...(prefillDob ? { dob: prefillDob } : {}),
   };
 
   return (

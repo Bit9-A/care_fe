@@ -399,9 +399,6 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
-            {!patientId && (
-              <CedulaLookupCard form={form} facilityId={facilityId} />
-            )}
             <Accordion
               type="multiple"
               className="flex flex-col gap-6"
@@ -508,6 +505,7 @@ const PatientBasicsContent = ({
 
   return (
     <>
+      {isCreate && <CedulaLookupCard form={form} facilityId={facilityId} />}
       <FormField
         control={form.control}
         name="name"
@@ -665,18 +663,18 @@ const PatientBasicsContent = ({
                               inputMode="numeric"
                               pattern="[0-9]*"
                               placeholder={t("age")}
-                              min={1}
+                              min={0}
                               max={120}
                               value={field.value ?? ""}
                               onChange={(e) => {
                                 field.onChange(
-                                  e.target.value
+                                  e.target.value !== ""
                                     ? Number(e.target.value)
                                     : null,
                                 );
                               }}
                             />
-                            {field.value && (
+                            {field.value != null && (
                               <span className="text-xs text-gray-500 absolute right-9 top-3.25 md:top-2.5">
                                 {t("year_of_birth")}:{" "}
                                 {new Date().getFullYear() - Number(field.value)}
@@ -726,7 +724,8 @@ const PatientBasicsContent = ({
       </div>
 
       {facility &&
-        getRequiredIdentifierConfigs(facility).map(({ id, config }, idx) => (
+        getRequiredIdentifierConfigs(facility).map(({ id, config }, idx) =>
+          isCreate && config.system === "system.care.ohc.network/ve-cedula" ? null : (
           <FormField
             key={id}
             control={form.control}
@@ -746,7 +745,8 @@ const PatientBasicsContent = ({
               </FormItem>
             )}
           />
-        ))}
+          ),
+        )}
 
       {/* Tag Selector (only for create) */}
       {isCreate && (
@@ -858,32 +858,34 @@ const AdditionalDetailsContent = ({
         />
       )}
 
-      <FormField
-        control={form.control}
-        name="pincode"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("pincode")}</FormLabel>
-            <FormControl>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                placeholder={t("enter_pincode")}
-                onChange={(e) => {
-                  const value = e.target.value
-                    ? Number(e.target.value)
-                    : undefined;
-                  field.onChange(value);
-                }}
-                type="number"
-                inputMode="numeric"
-                pattern="[0-9]*"
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+      {careConfig.defaultCountry.code !== "VE" && (
+        <FormField
+          control={form.control}
+          name="pincode"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("pincode")}</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  value={field.value ?? ""}
+                  placeholder={t("enter_pincode")}
+                  onChange={(e) => {
+                    const value = e.target.value
+                      ? Number(e.target.value)
+                      : undefined;
+                    field.onChange(value);
+                  }}
+                  type="number"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <FormField
@@ -921,7 +923,8 @@ const AdditionalDetailsContent = ({
       </div>
 
       {facility &&
-        getOptionalIdentifierConfigs(facility).map(({ id, config }, idx) => (
+        getOptionalIdentifierConfigs(facility).map(({ id, config }, idx) =>
+          config.system === "system.care.ohc.network/ve-cedula" ? null : (
           <FormField
             key={id}
             control={form.control}
@@ -941,7 +944,8 @@ const AdditionalDetailsContent = ({
               </FormItem>
             )}
           />
-        ))}
+          ),
+        )}
 
       <div className="flex items-center mb-4 bg-red-50 p-4 rounded-md border border-red-200">
         <div className="flex flex-col gap-2">
@@ -1155,7 +1159,7 @@ const getFormSchema = (
           path: ["age_or_dob"],
         });
       }
-      if (data.age_or_dob === "age" && !data.age) {
+      if (data.age_or_dob === "age" && data.age == null) {
         ctx.addIssue({
           code: "custom",
           message: t("field_required"),

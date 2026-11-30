@@ -9,13 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 import mutate from "@/Utils/request/mutate";
 import useCurrentFacility from "@/pages/Facility/utils/useCurrentFacility";
@@ -39,27 +33,6 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
   const [cedulaDigits, setCedulaDigits] = useState("");
   const [sinCedula, setSinCedula] = useState(false);
 
-  useEffect(() => {
-    if (!facility) return;
-    if (qParams.cedula) {
-      const raw = String(qParams.cedula).trim().toUpperCase();
-      const nat = raw.startsWith("E") ? "E" : "V";
-      const digits = raw.replace(/\D/g, "");
-      if (digits) {
-        setNacionalidad(nat);
-        setCedulaDigits(digits);
-        setIdentifierValue(`${nat}-${digits}`);
-      }
-    }
-    if (qParams.name && !form.getValues("name")) {
-      form.setValue("name", String(qParams.name), {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facility, qParams.cedula, qParams.name]);
-
   const setIdentifierValue = (value: string) => {
     if (!facility) return;
     const reqIdx = facility.patient_instance_identifier_configs
@@ -82,6 +55,33 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
       });
     }
   };
+
+  useEffect(() => {
+    if (!facility) return;
+    if (qParams.cedula) {
+      const raw = String(qParams.cedula).trim().toUpperCase();
+      const nat = raw.startsWith("E") ? "E" : "V";
+      const digits = raw.replace(/\D/g, "");
+      if (digits) {
+        setNacionalidad(nat);
+        setCedulaDigits(digits);
+        setIdentifierValue(`${nat}-${digits}`);
+      }
+    }
+    if (qParams.name && !form.getValues("name")) {
+      form.setValue("name", String(qParams.name), {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+    if (qParams.dob && !form.getValues("date_of_birth")) {
+      form.setValue("age_or_dob", "dob", { shouldDirty: true });
+      form.setValue("date_of_birth", String(qParams.dob), {
+        shouldDirty: true,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facility, qParams.cedula, qParams.name, qParams.dob]);
 
   const lookupMutation = useMutation<
     CedulaLookupResponse,
@@ -128,17 +128,22 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
     lookupMutation.mutate({ nacionalidad, cedula: clean });
   };
 
+  const syncDigits = (nat: "V" | "E", digits: string) => {
+    setCedulaDigits(digits);
+    setIdentifierValue(digits ? `${nat}-${digits}` : "");
+  };
+
   const result = lookupMutation.data;
 
   return (
-    <div className="bg-white p-5 shadow rounded-md border border-blue-100 mb-6 space-y-4">
+    <div className="rounded-md border border-blue-100 bg-blue-50/40 p-4 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h5 className="text-base font-semibold text-gray-900">
-            Consulta rápida por Cédula Venezolana
-          </h5>
+          <label className="text-sm font-semibold text-gray-900">
+            Cédula de Identidad
+          </label>
           <p className="text-xs text-gray-500">
-            Verifica si el paciente ya existe y autocompleta nombres desde el padrón nacional.
+            Consulta el padrón nacional para autocompletar nombres y evitar duplicados.
           </p>
         </div>
 
@@ -160,44 +165,72 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
       </div>
 
       {!sinCedula && (
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Select
-            value={nacionalidad}
-            onValueChange={(v) => setNacionalidad(v as "V" | "E")}
-          >
-            <SelectTrigger className="w-full sm:w-24">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="V">V-</SelectItem>
-              <SelectItem value="E">E-</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+          <div className="flex flex-1 items-center gap-2">
+            <div
+              role="group"
+              aria-label="Nacionalidad"
+              className="inline-flex h-10 shrink-0 items-center rounded-md border border-gray-300 bg-white p-0.5 shadow-xs"
+            >
+              {(["V", "E"] as const).map((nat) => (
+                <button
+                  key={nat}
+                  type="button"
+                  onClick={() => {
+                    setNacionalidad(nat);
+                    if (cedulaDigits) {
+                      setIdentifierValue(`${nat}-${cedulaDigits}`);
+                    }
+                  }}
+                  className={cn(
+                    "h-full px-3 rounded-sm text-sm font-semibold transition-colors",
+                    nacionalidad === nat
+                      ? "bg-primary-600 text-white"
+                      : "text-gray-600 hover:bg-gray-100",
+                  )}
+                >
+                  {nat}-
+                </button>
+              ))}
+            </div>
 
-          <Input
-            type="text"
-            inputMode="numeric"
-            placeholder="Ej: 31060856"
-            value={cedulaDigits}
-            onChange={(e) => setCedulaDigits(e.target.value.replace(/\D/g, ""))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleLookup();
-              }
-            }}
-            className="flex-1"
-            maxLength={9}
-          />
+            <Input
+              type="text"
+              inputMode="numeric"
+              placeholder="Ej: 31060856"
+              value={cedulaDigits}
+              onChange={(e) => {
+                const raw = e.target.value.trim().toUpperCase();
+                let nextNat = nacionalidad;
+                if (raw.startsWith("E")) {
+                  nextNat = "E";
+                  setNacionalidad("E");
+                } else if (raw.startsWith("V")) {
+                  nextNat = "V";
+                  setNacionalidad("V");
+                }
+                syncDigits(nextNat, raw.replace(/\D/g, ""));
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleLookup();
+                }
+              }}
+              className="h-10 flex-1 bg-white"
+              maxLength={9}
+            />
+          </div>
 
           <Button
             type="button"
+            variant="outline"
             onClick={handleLookup}
             disabled={lookupMutation.isPending}
-            className="gap-1.5"
+            className="h-10 gap-1.5 bg-white"
           >
             <Search className="size-4" />
-            {lookupMutation.isPending ? "Consultando..." : "Consultar Cédula"}
+            {lookupMutation.isPending ? "Consultando..." : "Consultar Padrón"}
           </Button>
         </div>
       )}
@@ -265,7 +298,7 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
       {result &&
         (result.lookup_status === "not_found" ||
           result.lookup_status === "external_unavailable") && (
-          <div className="rounded-md border border-gray-200 bg-gray-50 p-3 flex items-start gap-2.5">
+          <div className="rounded-md border border-gray-200 bg-white p-3 flex items-start gap-2.5">
             <AlertTriangle className="size-4 text-gray-600 shrink-0 mt-0.5" />
             <p className="text-xs text-gray-700">
               {result.message} Puede continuar llenando el formulario manualmente.

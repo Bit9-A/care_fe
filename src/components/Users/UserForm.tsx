@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import { UserCedulaLookupField } from "@/components/Users/UserCedulaLookupField";
 import {
   ValidationHelper,
   validateRule,
@@ -48,8 +49,9 @@ import validators from "@/Utils/validators";
 import GovtOrganizationPicker from "@/components/Organization/GovtOrganizationPicker";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
-import { UserCreate, UserReadMinimal, UserUpdate } from "@/types/user/user";
+import { UserCreate, UserReadMinimal, UserType, UserUpdate } from "@/types/user/user";
 import userApi from "@/types/user/userApi";
+import careConfig from "@careConfig";
 
 interface Props {
   onSubmitSuccess?: (
@@ -106,6 +108,25 @@ export default function UserForm({
       prefix: z.string().optional(),
       suffix: z.string().optional(),
       geo_organization: z.string().optional(),
+      user_type: z
+        .enum([
+          "doctor",
+          "nurse",
+          "pharmacist",
+          "staff",
+          "volunteer",
+          "administrator",
+        ])
+        .optional(),
+      cedula:
+        !isEditMode && !isServiceAccount
+          ? z
+              .string()
+              .regex(/^(V|E)-[1-9][0-9]{4,8}$/, "Ingrese una cédula válida (V- o E-)")
+          : z.string().optional(),
+      mpps_code: z.string().optional(),
+      doctor_medical_council_registration: z.string().optional(),
+      qualification: z.string().optional(),
       // role_orgs only used in create mode
       role_orgs: isEditMode
         ? z.array(roleOrgSchema).optional()
@@ -176,6 +197,30 @@ export default function UserForm({
         message: t("each_role_organization_must_be_unique"),
         path: ["role_orgs"],
       },
+    )
+    .refine(
+      (data) => {
+        if (data.user_type === "doctor") {
+          return Boolean(data.mpps_code?.trim());
+        }
+        return true;
+      },
+      {
+        message: "El registro MPPS es obligatorio para médicos",
+        path: ["mpps_code"],
+      },
+    )
+    .refine(
+      (data) => {
+        if (data.user_type === "doctor") {
+          return Boolean(data.doctor_medical_council_registration?.trim());
+        }
+        return true;
+      },
+      {
+        message: "El N° de Colegio de Médicos es obligatorio para médicos",
+        path: ["doctor_medical_council_registration"],
+      },
     );
 
   type UserFormValues = z.infer<typeof userFormSchema>;
@@ -192,6 +237,11 @@ export default function UserForm({
       phone_number: "",
       prefix: "",
       suffix: "",
+      user_type: "staff" as UserType,
+      cedula: "",
+      mpps_code: "",
+      doctor_medical_council_registration: "",
+      qualification: "",
       password_setup_method: "immediate",
       role_orgs: [],
     },
@@ -213,6 +263,12 @@ export default function UserForm({
         gender: userData.gender || undefined,
         prefix: userData.prefix || "",
         suffix: userData.suffix || "",
+        user_type: userData.user_type || "staff",
+        cedula: userData.cedula || "",
+        mpps_code: userData.mpps_code || "",
+        doctor_medical_council_registration:
+          userData.doctor_medical_council_registration || "",
+        qualification: userData.qualification || "",
         geo_organization: userData.geo_organization?.id,
       };
       form.reset(formData);
@@ -316,6 +372,11 @@ export default function UserForm({
         suffix: data.suffix || "",
         gender: data.gender,
         geo_organization: data.geo_organization || undefined,
+        user_type: data.user_type,
+        mpps_code: data.mpps_code || undefined,
+        doctor_medical_council_registration:
+          data.doctor_medical_council_registration || undefined,
+        qualification: data.qualification || undefined,
       };
 
       try {
@@ -347,6 +408,15 @@ export default function UserForm({
         gender: data.gender,
         geo_organization: data.geo_organization || undefined,
         is_service_account: isServiceAccount,
+        user_type: isServiceAccount ? undefined : data.user_type,
+        cedula: isServiceAccount ? undefined : data.cedula || undefined,
+        mpps_code: isServiceAccount ? undefined : data.mpps_code || undefined,
+        doctor_medical_council_registration: isServiceAccount
+          ? undefined
+          : data.doctor_medical_council_registration || undefined,
+        qualification: isServiceAccount
+          ? undefined
+          : data.qualification || undefined,
         role_orgs: roleOrganizations,
       };
 
@@ -409,11 +479,22 @@ export default function UserForm({
   }, [form, isEditMode, org]);
 
   const isSubmitting = updatePending || createPending;
+  const selectedUserType = form.watch("user_type");
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-start">
+        {!isEditMode && !isServiceAccount && (
+          <UserCedulaLookupField form={form} />
+        )}
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-2 items-start",
+            careConfig.defaultCountry.code === "VE"
+              ? "md:grid-cols-3"
+              : "md:grid-cols-4",
+          )}
+        >
           <FormField
             control={form.control}
             name="prefix"
@@ -464,19 +545,113 @@ export default function UserForm({
               </FormItem>
             )}
           />
-          <FormField
-            control={form.control}
-            name="suffix"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("suffix")}</FormLabel>
-                <Input placeholder={t("suffix")} {...field} />
+          {careConfig.defaultCountry.code !== "VE" && (
+            <FormField
+              control={form.control}
+              name="suffix"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("suffix")}</FormLabel>
+                  <Input placeholder={t("suffix")} {...field} />
 
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
         </div>
+
+        {!isServiceAccount && (
+          <div className="rounded-md border border-gray-200 bg-gray-50/60 p-4 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="user_type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Tipo de personal</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value || "staff"}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Seleccione tipo" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="doctor">Médico</SelectItem>
+                        <SelectItem value="nurse">Enfermero/a</SelectItem>
+                        <SelectItem value="pharmacist">Farmacéutico/a</SelectItem>
+                        <SelectItem value="staff">Personal administrativo</SelectItem>
+                        <SelectItem value="volunteer">Voluntario</SelectItem>
+                        <SelectItem value="administrator">Administrador</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="qualification"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Título / Especialidad</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Ej: Médico Cirujano / Pediatra"
+                        {...field}
+                        value={field.value ?? ""}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {selectedUserType === "doctor" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="mpps_code"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel aria-required>Registro MPPS</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Ej: MPPS-123456"
+                          {...field}
+                          value={field.value ?? ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="doctor_medical_council_registration"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel aria-required>N° Colegio de Médicos</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Ej: CMT-9876"
+                          {...field}
+                          value={field.value ?? ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {!isEditMode && (
           <>

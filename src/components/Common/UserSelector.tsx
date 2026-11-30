@@ -109,7 +109,7 @@ function UserCommandContent({
           {usersList?.map((user: UserReadMinimal, i) => (
             <CommandItem
               key={user.id}
-              value={`${formatName(user)} ${user.username ?? ""}`}
+              value={`${formatName(user)} ${user.username ?? ""} ${user.cedula_masked ?? ""} ${user.mpps_code ?? ""}`}
               onSelect={() => {
                 onChange(user);
                 setOpen(false);
@@ -132,6 +132,8 @@ function UserCommandContent({
                   </span>
                   <span className="text-xs text-gray-500 truncate">
                     {user.username}
+                    {user.cedula_masked ? ` · ${user.cedula_masked}` : ""}
+                    {user.mpps_code ? ` · MPPS ${user.mpps_code}` : ""}
                   </span>
                 </div>
                 {selected?.id === user.id && <CheckIcon className="ml-auto" />}

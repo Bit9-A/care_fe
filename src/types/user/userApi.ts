@@ -9,6 +9,49 @@ import {
 } from "@/types/user/user";
 import { UserPreferenceRequest } from "@/types/user/userPreferences";
 
+export interface UserCedulaLookupRequest {
+  nacionalidad?: "V" | "E";
+  cedula: string;
+}
+
+export interface UserCedulaLookupResponse {
+  lookup_status:
+    | "found_local"
+    | "found_deleted_local"
+    | "found_external"
+    | "not_found"
+    | "external_unavailable";
+  source: string;
+  cached: boolean;
+  exists_locally: boolean;
+  can_create: boolean;
+  normalized_cedula: string;
+  nacionalidad: "V" | "E";
+  cedula_number: string;
+  existing_user: {
+    id: string;
+    username: string;
+    first_name: string;
+    last_name: string;
+    user_type: string | null;
+    mpps_code: string | null;
+    doctor_medical_council_registration: string | null;
+    is_active: boolean;
+  } | null;
+  prefill: {
+    first_name: string;
+    last_name: string;
+    primer_nombre: string;
+    segundo_nombre: string;
+    primer_apellido: string;
+    segundo_apellido: string;
+    date_of_birth: string | null;
+    rif: string | null;
+  } | null;
+  warnings: string[];
+  message: string;
+}
+
 export default {
   list: {
     path: "/api/v1/users/",
@@ -75,5 +118,11 @@ export default {
     method: HttpMethod.POST,
     TRes: Type<CurrentUserRead>(),
     TBody: Type<UserPreferenceRequest>(),
+  },
+  cedulaLookup: {
+    path: "/api/v1/users/cedula_lookup/",
+    method: HttpMethod.POST,
+    TRes: Type<UserCedulaLookupResponse>(),
+    TBody: Type<UserCedulaLookupRequest>(),
   },
 } as const;

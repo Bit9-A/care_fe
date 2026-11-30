@@ -38,6 +38,7 @@ export default function FacilityUsers(props: { facilityId: string }) {
       pathParams: { facilityId },
       queryParams: {
         username: qParams.username,
+        search_text: qParams.search_text,
         limit: resultsPerPage,
         offset: ((qParams.page || 1) - 1) * resultsPerPage,
       },
@@ -88,6 +89,13 @@ export default function FacilityUsers(props: { facilityId: string }) {
         <SearchInput
           options={[
             {
+              key: "search_text",
+              type: "text",
+              placeholder: "Buscar por Cédula (V/E), Nombre o MPPS...",
+              value: qParams.search_text || "",
+              display: "Cédula / Nombre",
+            },
+            {
               key: "username",
               type: "text",
               placeholder: t("search_by_username"),
@@ -97,10 +105,11 @@ export default function FacilityUsers(props: { facilityId: string }) {
           ]}
           onSearch={(key, value) =>
             updateQuery({
-              [key]: value || undefined,
+              search_text: key === "search_text" ? value || undefined : undefined,
+              username: key === "username" ? value || undefined : undefined,
             })
           }
-          className="w-full max-w-sm"
+          className="w-full max-w-md"
         />
         <Tabs
           value={activeTab}

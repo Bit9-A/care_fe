@@ -5,7 +5,12 @@ import { FacilityBareMinimum } from "@/types/facility/facility";
 import { Organization } from "@/types/organization/organization";
 
 export type UserType =
-  "doctor" | "nurse" | "staff" | "volunteer" | "administrator";
+  | "doctor"
+  | "nurse"
+  | "pharmacist"
+  | "staff"
+  | "volunteer"
+  | "administrator";
 
 export interface UserBase {
   id: string;
@@ -17,6 +22,11 @@ export interface UserBase {
   suffix?: string | null;
   user_type: UserType;
   gender: (typeof GENDER_TYPES)[number]["id"];
+  cedula?: string | null;
+  cedula_masked?: string | null;
+  mpps_code?: string | null;
+  doctor_medical_council_registration?: string | null;
+  qualification?: string | null;
 }
 
 export interface UserReadMinimal extends UserBase {
@@ -72,6 +82,11 @@ export interface UserUpdate {
   suffix?: string | null;
   gender: (typeof GENDER_TYPES)[number]["id"];
   geo_organization?: string;
+  user_type?: UserType;
+  cedula?: string | null;
+  mpps_code?: string | null;
+  doctor_medical_council_registration?: string | null;
+  qualification?: string | null;
 }
 
 export interface UserCreate extends UserUpdate {
