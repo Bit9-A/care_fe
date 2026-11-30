@@ -26,7 +26,6 @@ import {
   isProductRestrictedFromDispensing,
 } from "@/Utils/inventory";
 import query from "@/Utils/request/query";
-import careConfig from "@careConfig";
 
 export interface SelectedLot {
   selectedInventoryId: string;
@@ -256,13 +255,14 @@ export default function StockLotSelector({
         <div className="max-h-60 overflow-auto">
           {!dontRestrictExpired &&
             filteredInventories?.some((inv) =>
-              isProductRestrictedFromDispensing(inv.product.expiration_date),
+              isProductRestrictedFromDispensing(
+                inv.product.expiration_date,
+                inv.product.product_knowledge.product_type,
+              ),
             ) && (
               <div className="px-2 py-1 bg-red-50 border-b border-red-100">
                 <span className="text-xs text-red-600">
-                  {careConfig.inventory.expiryMonthOffset != null
-                    ? t("expired_or_soon_to_expire_product_cannot_be_dispensed")
-                    : t("expired_product_cannot_be_dispensed")}
+                  {t("expired_product_cannot_be_dispensed")}
                 </span>
               </div>
             )}
@@ -273,6 +273,7 @@ export default function StockLotSelector({
               );
               const isRestricted = isProductRestrictedFromDispensing(
                 inv.product.expiration_date,
+                inv.product.product_knowledge.product_type,
               );
               const isDisabled = !dontRestrictExpired && isRestricted;
 

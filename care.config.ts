@@ -359,14 +359,17 @@ const careConfig = {
       false,
     ),
     /**
-     * Number of months offset for expiry restriction.
-     * 0 = current month, 1 = next month, etc.
-     * Products expiring before the end of (current month + offset) will be restricted.
-     * Set to null (default) to disable expiry restriction entirely.
+     * Number of months offset for expiry warning alerts ("expiring_soon").
+     * 0 = current month, 1 = next month (default), etc.
+     * Set to "null" or "none" to disable "expiring_soon" alerts.
      */
-    expiryMonthOffset: env.REACT_INVENTORY_EXPIRY_MONTH_OFFSET
-      ? parseInt(env.REACT_INVENTORY_EXPIRY_MONTH_OFFSET, 10)
-      : null,
+    expiryMonthOffset: ((): number | null => {
+      const raw = env.REACT_INVENTORY_EXPIRY_MONTH_OFFSET?.trim().toLowerCase();
+      if (!raw) return 1;
+      if (raw === "null" || raw === "none") return null;
+      const parsed = Number(raw);
+      return Number.isInteger(parsed) && parsed >= 0 ? parsed : 1;
+    })(),
   },
 
   /**
