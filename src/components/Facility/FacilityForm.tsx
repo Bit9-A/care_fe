@@ -25,6 +25,11 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { Textarea } from "@/components/ui/textarea";
 
 import LocationPicker from "@/components/Common/GeoLocationPicker";
+import {
+  FacilityWorkingHoursField,
+  createDefaultWorkingHours,
+  normalizeWorkingHours,
+} from "@/components/Facility/FacilityWorkingHoursField";
 import GovtOrganizationPicker from "@/components/Organization/GovtOrganizationPicker";
 
 import mutate from "@/Utils/request/mutate";
@@ -86,6 +91,22 @@ export default function FacilityForm({
       geo_organization: z.string().min(1, t("field_required")),
       address: z.string().trim().min(1, t("address_is_required")),
       phone_number: validators().phoneNumber.required,
+      email: z
+        .string()
+        .trim()
+        .min(1, t("field_required"))
+        .pipe(z.email(t("invalid_email"))),
+      working_hours: z
+        .array(
+          z.object({
+            day_of_week: z.number().int().min(0).max(6),
+            is_closed: z.boolean(),
+            is_24_hours: z.boolean(),
+            open_time: z.string().nullable(),
+            close_time: z.string().nullable(),
+          }),
+        )
+        .optional(),
       latitude: validators()
         .coordinates.latitude.transform((val) =>
           val ? Number(val) : undefined,
@@ -109,6 +130,60 @@ export default function FacilityForm({
           path: ["classification"],
         });
       }
+
+      values.working_hours?.forEach((entry, index) => {
+        // Closed and 24 hour days must not carry times.
+        if (entry.is_closed || entry.is_24_hours) {
+          if (entry.open_time || entry.close_time) {
+            ctx.addIssue({
+              code: "custom",
+              message: t("invalid_value"),
+              path: ["working_hours", index],
+            });
+          }
+          return;
+        }
+
+        if (!entry.open_time || !entry.close_time) {
+          ctx.addIssue({
+            code: "custom",
+            message: t("working_hours_times_required"),
+            path: ["working_hours", index],
+          });
+          return;
+        }
+
+        if (entry.open_time >= entry.close_time) {
+          ctx.addIssue({
+            code: "custom",
+            message: t("working_hours_invalid_range"),
+            path: ["working_hours", index],
+          });
+        }
+      });
+
+      if (values.working_hours) {
+        // The API requires one row per weekday and rejects duplicates.
+        if (values.working_hours.length !== 7) {
+          ctx.addIssue({
+            code: "custom",
+            message: t("working_hours_invalid_week"),
+            path: ["working_hours"],
+          });
+        }
+
+        const seenDays = new Set<number>();
+        values.working_hours.forEach((entry, index) => {
+          if (seenDays.has(entry.day_of_week)) {
+            ctx.addIssue({
+              code: "custom",
+              message: t("working_hours_invalid_week"),
+              path: ["working_hours", index],
+            });
+          }
+          seenDays.add(entry.day_of_week);
+        });
+      }
     });
 
   type FacilityFormValues = z.infer<typeof facilityFormSchema>;
@@ -126,6 +201,8 @@ export default function FacilityForm({
       geo_organization: organizationId || "",
       address: "",
       phone_number: "",
+      email: "",
+      working_hours: createDefaultWorkingHours(),
       latitude: undefined,
       longitude: undefined,
       is_public: true,
@@ -135,6 +212,24 @@ export default function FacilityForm({
   const watchedFacilityType = form.watch("facility_type");
   const isClassifiedFacilityType =
     isClassifiedFacilityTypeText(watchedFacilityType);
+  // Read during render so react-hook-form keeps dirtyFields updated.
+  const { dirtyFields } = form.formState;
+
+  // zod reports per-day issues as nested paths, keyed by row index.
+  const workingHoursErrors = useMemo(() => {
+    const result: Partial<Record<number, string>> = {};
+    const rawErrors = form.formState.errors.working_hours as unknown as
+      Record<string, { message?: string }> | undefined;
+    if (rawErrors && typeof rawErrors === "object") {
+      Object.entries(rawErrors).forEach(([key, error]) => {
+        const dayOfWeek = Number(key);
+        if (Number.isInteger(dayOfWeek) && error?.message) {
+          result[dayOfWeek] = error.message;
+        }
+      });
+    }
+    return result;
+  }, [form.formState.errors.working_hours]);
 
   // Clear classification when the selected facility type does not carry one
   useEffect(() => {
@@ -239,8 +334,13 @@ export default function FacilityForm({
   const onSubmit: (data: FacilityFormValues) => void = (
     data: FacilityFormValues,
   ) => {
+    const { working_hours, ...rest } = data;
+    // Only send hours when the user actually edited them: omitting the key
+    // leaves the stored rows untouched (a [] would clear them).
+    const hasDirtyWorkingHours = !!dirtyFields.working_hours;
     const payload = {
-      ...data,
+      ...rest,
+      ...(hasDirtyWorkingHours ? { working_hours } : {}),
       classification:
         isClassifiedFacilityType && data.classification
           ? data.classification
@@ -303,6 +403,8 @@ export default function FacilityForm({
         geo_organization: facilityData.geo_organization.id,
         address: facilityData.address,
         phone_number: facilityData.phone_number,
+        email: facilityData.email ?? "",
+        working_hours: normalizeWorkingHours(facilityData.working_hours),
         latitude: facilityData.latitude
           ? Number(facilityData.latitude)
           : undefined,
@@ -483,6 +585,26 @@ export default function FacilityForm({
 
             <FormField
               control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel aria-required>{t("email")}</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder={t("eg_mail_example_com")}
+                      type="email"
+                      autoComplete="email"
+                      maxLength={254}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
               name="pincode"
               render={({ field }) => (
                 <FormItem>
@@ -548,6 +670,37 @@ export default function FacilityForm({
                 <FormControl>
                   <Textarea {...field} placeholder={t("enter_address")} />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        {/* Working Hours */}
+        <div className="space-y-4 rounded-lg border border-gray-200 p-4">
+          <div>
+            <h3
+              id="facility-working-hours-label"
+              className="text-lg font-medium"
+            >
+              {t("working_hours")}
+            </h3>
+            <p className="text-sm text-gray-500">
+              {t("working_hours_description")}
+            </p>
+          </div>
+          <FormField
+            control={form.control}
+            name="working_hours"
+            render={({ field }) => (
+              <FormItem>
+                <FacilityWorkingHoursField
+                  value={field.value ?? []}
+                  onChange={field.onChange}
+                  errors={workingHoursErrors}
+                  labelledBy="facility-working-hours-label"
+                  disabled={isPending || isUpdatePending}
+                />
                 <FormMessage />
               </FormItem>
             )}

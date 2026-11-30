@@ -20,10 +20,21 @@ export interface FacilityBareMinimum {
   name: string;
 }
 
+export type FacilityWorkingHours = {
+  // 0 = Monday .. 6 = Sunday (ISO weekday)
+  day_of_week: number;
+  is_closed: boolean;
+  is_24_hours: boolean;
+  open_time: string | null;
+  close_time: string | null;
+};
+
 export interface FacilityBase extends FacilityBareMinimum {
   description: string;
   address: string;
   phone_number: string;
+  email?: string;
+  working_hours?: FacilityWorkingHours[];
   facility_type: string;
   is_public: boolean;
   latitude?: string;
@@ -34,6 +45,8 @@ export interface FacilityBase extends FacilityBareMinimum {
 
 export interface FacilityPublicRead extends FacilityBase {
   features: number[];
+  // Exposed on the public retrieve route only; the public list payload has no hours.
+  working_hours?: FacilityWorkingHours[];
   read_cover_image_url?: string;
   cover_image_url?: string;
   geo_organization: Organization;
@@ -41,6 +54,7 @@ export interface FacilityPublicRead extends FacilityBase {
 
 export interface FacilityRead extends FacilityBase, FacilityPermissions {
   classification: string | null;
+  working_hours: FacilityWorkingHours[];
   read_cover_image_url?: string;
   cover_image_url?: string;
   created_date?: string;
@@ -71,6 +85,8 @@ export type FacilityListRead = Omit<
 >;
 
 export interface FacilityCreate extends Omit<FacilityBase, "id"> {
+  email?: string;
+  working_hours?: FacilityWorkingHours[];
   classification?: string | null;
   geo_organization: string;
   features: number[];
