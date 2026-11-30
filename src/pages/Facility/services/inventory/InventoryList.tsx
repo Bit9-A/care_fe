@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import careConfig from "@careConfig";
 import { TriangleAlertIcon } from "lucide-react";
 import { Link } from "raviger";
 import { useEffect, useMemo, useState } from "react";
@@ -232,7 +233,9 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                 <TableHead>{t("status")}</TableHead>
                 <TableHead>{t("expiration_date")}</TableHead>
                 <TableHead>{t("batch")}</TableHead>
-                <TableHead>{t("base_price")}</TableHead>
+                {!careConfig.inventory.freePublicHealth && (
+                  <TableHead>{t("base_price")}</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -304,19 +307,21 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                     <TableCell>
                       {inventory.product.batch?.lot_number || "-"}
                     </TableCell>
-                    <TableCell>
-                      {inventory.product.charge_item_definition && (
-                        <MonetaryDisplay
-                          amount={
-                            inventory.product.charge_item_definition.price_components.find(
-                              (c) =>
-                                c.monetary_component_type ===
-                                MonetaryComponentType.base,
-                            )?.amount
-                          }
-                        />
-                      )}
-                    </TableCell>
+                    {!careConfig.inventory.freePublicHealth && (
+                      <TableCell>
+                        {inventory.product.charge_item_definition && (
+                          <MonetaryDisplay
+                            amount={
+                              inventory.product.charge_item_definition.price_components.find(
+                                (c) =>
+                                  c.monetary_component_type ===
+                                  MonetaryComponentType.base,
+                              )?.amount
+                            }
+                          />
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}

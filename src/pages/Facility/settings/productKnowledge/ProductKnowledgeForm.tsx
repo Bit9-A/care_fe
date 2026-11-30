@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, PlusCircle, X } from "lucide-react";
+import { CheckIcon, ChevronDown, ChevronUp, PlusCircle, X } from "lucide-react";
 import { Link, navigate } from "raviger";
 import React from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -201,6 +201,7 @@ function ProductKnowledgeFormContent({
   };
 
   const formSchema = createFormSchema(t);
+  const [showAdvanced, setShowAdvanced] = React.useState(false);
 
   const getDefaultValues = () => {
     if (isEditMode && existingData) {
@@ -360,7 +361,13 @@ function ProductKnowledgeFormContent({
                   </p>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div
+                  className={
+                    isEditMode || showAdvanced
+                      ? "grid gap-4 md:grid-cols-2"
+                      : "grid gap-4"
+                  }
+                >
                   <FormField
                     control={form.control}
                     name="name"
@@ -389,33 +396,35 @@ function ProductKnowledgeFormContent({
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="slug_value"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel aria-required>{t("slug")}</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            onChange={(e) => {
-                              const sanitizedValue = e.target.value
-                                .toLowerCase()
-                                .replace(/[^a-z0-9_-]/g, "");
-                              form.setValue("slug_value", sanitizedValue, {
-                                shouldValidate: true,
-                                shouldDirty: true,
-                              });
-                            }}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t("slug_format_message")}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {(isEditMode || showAdvanced) && (
+                    <FormField
+                      control={form.control}
+                      name="slug_value"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel aria-required>{t("slug")}</FormLabel>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              onChange={(e) => {
+                                const sanitizedValue = e.target.value
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9_-]/g, "");
+                                form.setValue("slug_value", sanitizedValue, {
+                                  shouldValidate: true,
+                                  shouldDirty: true,
+                                });
+                              }}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            {t("slug_format_message")}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
@@ -478,32 +487,6 @@ function ProductKnowledgeFormContent({
                 <div className="grid gap-4 md:grid-cols-2">
                   <FormField
                     control={form.control}
-                    name="code"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>{t("code")}</FormLabel>
-                        <FormControl>
-                          <ValueSetSelect
-                            {...field}
-                            system="system-medication"
-                            placeholder={t("search_for_product_codes")}
-                            onSelect={(code) => {
-                              field.onChange({
-                                code: code.code,
-                                display: code.display,
-                                system: code.system,
-                              });
-                            }}
-                            showCode={true}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
                     name="base_unit"
                     render={({ field }) => (
                       <FormItem className="flex flex-col">
@@ -536,53 +519,7 @@ function ProductKnowledgeFormContent({
                       </FormItem>
                     )}
                   />
-                </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
-                  <FormField
-                    control={form.control}
-                    name="status"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>{t("status")}</FormLabel>
-                        <Select
-                          value={field.value}
-                          onValueChange={field.onChange}
-                        >
-                          <FormControl>
-                            <SelectTrigger ref={field.ref}>
-                              <SelectValue placeholder={t("status")} />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {Object.values(ProductKnowledgeStatus).map(
-                              (status) => (
-                                <SelectItem key={status} value={status}>
-                                  {t(status)}
-                                </SelectItem>
-                              ),
-                            )}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="alternate_identifier"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>
-                          {t("product_knowledge_alternate_identifier")}
-                        </FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
                   <FormField
                     control={form.control}
                     name="min_stock"
@@ -620,8 +557,104 @@ function ProductKnowledgeFormContent({
                     )}
                   />
                 </div>
+
+                {(isEditMode || showAdvanced) && (
+                  <div className="grid gap-4 md:grid-cols-2 pt-2 border-t border-gray-100">
+                    <FormField
+                      control={form.control}
+                      name="status"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>{t("status")}</FormLabel>
+                          <Select
+                            value={field.value}
+                            onValueChange={field.onChange}
+                          >
+                            <FormControl>
+                              <SelectTrigger ref={field.ref}>
+                                <SelectValue placeholder={t("status")} />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {Object.values(ProductKnowledgeStatus).map(
+                                (status) => (
+                                  <SelectItem key={status} value={status}>
+                                    {t(status)}
+                                  </SelectItem>
+                                ),
+                              )}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="code"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>{t("code")}</FormLabel>
+                          <FormControl>
+                            <ValueSetSelect
+                              {...field}
+                              system="system-medication"
+                              placeholder={t("search_for_product_codes")}
+                              onSelect={(code) => {
+                                field.onChange({
+                                  code: code.code,
+                                  display: code.display,
+                                  system: code.system,
+                                });
+                              }}
+                              showCode={true}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="alternate_identifier"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>
+                            {t("product_knowledge_alternate_identifier")}
+                          </FormLabel>
+                          <FormControl>
+                            <Input {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                )}
               </div>
             </div>
+
+            <div className="flex justify-start">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAdvanced((prev) => !prev)}
+                className="gap-1.5"
+              >
+                {showAdvanced ? (
+                  <ChevronUp className="size-4" />
+                ) : (
+                  <ChevronDown className="size-4" />
+                )}
+                {showAdvanced
+                  ? "Ocultar opciones avanzadas"
+                  : "Opciones avanzadas (códigos, nombres comerciales, almacenamiento)"}
+              </Button>
+            </div>
+
+            {showAdvanced && (
+              <div className="space-y-4">
 
             {/* Alternative Names Section */}
             <div className="rounded-lg border border-gray-200 bg-white p-4">
@@ -1067,6 +1100,8 @@ function ProductKnowledgeFormContent({
                 )}
               </div>
             </div>
+              </div>
+            )}
 
             <div className="mt-6 flex justify-end space-x-4">
               <Button type="button" variant="outline" asChild>

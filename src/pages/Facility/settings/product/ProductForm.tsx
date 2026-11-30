@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import careConfig from "@careConfig";
 import { format } from "date-fns";
 import { navigate } from "raviger";
 import { useImperativeHandle, useState } from "react";
@@ -312,33 +313,35 @@ export function ProductFormContent({
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <div className={containerClassName}>
           <div className="space-y-4">
-            <FormField
-              control={form.control}
-              name="status"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("status")}</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                  >
-                    <FormControl>
-                      <SelectTrigger ref={field.ref}>
-                        <SelectValue placeholder={t("select_status")} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {Object.values(ProductStatusOptions).map((status) => (
-                        <SelectItem key={status} value={status}>
-                          {t(status)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {(isEditMode || !careConfig.inventory.freePublicHealth) && (
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("status")}</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger ref={field.ref}>
+                          <SelectValue placeholder={t("select_status")} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {Object.values(ProductStatusOptions).map((status) => (
+                          <SelectItem key={status} value={status}>
+                            {t(status)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             {!isEditMode && !existingProductKnowledge && (
               <FormField
                 control={form.control}
@@ -435,27 +438,30 @@ export function ProductFormContent({
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="purchase_price"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("purchase_price")}</FormLabel>
-                  <FormControl>
-                    <MonetaryAmountInput
-                      {...field}
-                      value={field.value || ""}
-                      onChange={(e) => field.onChange(e.target.value || null)}
-                      placeholder={t("enter_purchase_price")}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!careConfig.inventory.freePublicHealth && (
+              <FormField
+                control={form.control}
+                name="purchase_price"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("purchase_price")}</FormLabel>
+                    <FormControl>
+                      <MonetaryAmountInput
+                        {...field}
+                        value={field.value || ""}
+                        onChange={(e) => field.onChange(e.target.value || null)}
+                        placeholder={t("enter_purchase_price")}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
           </div>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-6">
+        {!careConfig.inventory.freePublicHealth && (
+          <div className="rounded-lg border border-gray-200 bg-white p-6">
           <div className="mb-4">
             <h2 className="text-lg font-medium text-gray-900">
               {t("billing_information")}
@@ -551,6 +557,7 @@ export function ProductFormContent({
             />
           </div>
         </div>
+        )}
         {!disableButtons && (
           <div className="flex justify-end gap-4">
             <Button type="button" variant="outline" onClick={onCancel}>

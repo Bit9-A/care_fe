@@ -1,6 +1,7 @@
 import { format, parseISO } from "date-fns";
 import { ChevronDown, Plus, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
+import careConfig from "@careConfig";
 import { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
@@ -405,39 +406,43 @@ export function SmartExternalDeliveryRow({
       {extensionCellsAfter("expiry")}
 
       {/* Category */}
-      <TableCell className="align-top p-2 text-center">
-        {needsCategorySelection ? (
-          <ResourceCategoryPicker
-            facilityId={facilityId}
-            resourceType={ResourceCategoryResourceType.charge_item_definition}
-            value={chargeItemCategory}
-            onValueChange={(category) => {
-              setField("charge_item_category", category?.slug || "");
+      {!careConfig.inventory.freePublicHealth && (
+        <>
+          <TableCell className="align-top p-2 text-center">
+            {needsCategorySelection ? (
+              <ResourceCategoryPicker
+                facilityId={facilityId}
+                resourceType={ResourceCategoryResourceType.charge_item_definition}
+                value={chargeItemCategory}
+                onValueChange={(category) => {
+                  setField("charge_item_category", category?.slug || "");
 
-              // Auto-apply configured monetary components from category
-              if (category?.configured_monetary_components) {
-                const taxes = category.configured_monetary_components.filter(
-                  (c): c is MonetaryComponent =>
-                    c.monetary_component_type === MonetaryComponentType.tax,
-                );
-                setField("tax_components", taxes);
-              } else {
-                // Clear components when category is cleared
-                setField("tax_components", []);
-              }
-              markAsEdited(true);
-            }}
-            placeholder={t("select_category")}
-            className="w-full min-w-[140px]"
-          />
-        ) : (
-          <span className="text-sm text-gray-500">
-            {suppliedItem?.charge_item_definition?.category?.title || "-"}
-          </span>
-        )}
-      </TableCell>
+                  // Auto-apply configured monetary components from category
+                  if (category?.configured_monetary_components) {
+                    const taxes = category.configured_monetary_components.filter(
+                      (c): c is MonetaryComponent =>
+                        c.monetary_component_type === MonetaryComponentType.tax,
+                    );
+                    setField("tax_components", taxes);
+                  } else {
+                    // Clear components when category is cleared
+                    setField("tax_components", []);
+                  }
+                  markAsEdited(true);
+                }}
+                placeholder={t("select_category")}
+                className="w-full min-w-[140px]"
+              />
+            ) : (
+              <span className="text-sm text-gray-500">
+                {suppliedItem?.charge_item_definition?.category?.title || "-"}
+              </span>
+            )}
+          </TableCell>
 
-      {extensionCellsAfter("category")}
+          {extensionCellsAfter("category")}
+        </>
+      )}
 
       {/* Pack Size */}
       <TableCell className="align-top p-2">
@@ -521,135 +526,146 @@ export function SmartExternalDeliveryRow({
 
       {extensionCellsAfter("quantity")}
 
-      {/* Item Price */}
-      <TableCell className="align-top p-2!">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center">
-            <span className="text-xs text-gray-500 mr-1">
-              {CURRENCY_SYMBOL}
-            </span>
-            <DeliveryMonetaryInput
-              value={unitPrice}
-              aria-label={t("item_price")}
-              placeholder="0"
-              onValueChange={(value) => {
-                setField("unit_price", value);
-                markAsEdited(true);
-              }}
-              disabled={!productKnowledge || isTaxInclusive}
-              className={cn(
-                "w-[90px]",
-                isTaxInclusive && "bg-gray-100 text-gray-600",
-              )}
-            />
-          </div>
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <Checkbox
-              checked={isTaxInclusive || false}
-              onCheckedChange={(checked) => {
-                setField("is_tax_inclusive", !!checked);
-                markAsEdited(true);
-              }}
-              disabled={!productKnowledge}
-              className="h-3.5 w-3.5"
-            />
-            <span className="text-[10px] text-gray-500 whitespace-nowrap">
-              {t("tax_inclusive")}
-            </span>
-          </label>
-        </div>
-      </TableCell>
+      {!careConfig.inventory.freePublicHealth && (
+        <>
+          {/* Item Price */}
+          <TableCell className="align-top p-2!">
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center">
+                <span className="text-xs text-gray-500 mr-1">
+                  {CURRENCY_SYMBOL}
+                </span>
+                <DeliveryMonetaryInput
+                  value={unitPrice}
+                  aria-label={t("item_price")}
+                  placeholder="0"
+                  onValueChange={(value) => {
+                    setField("unit_price", value);
+                    markAsEdited(true);
+                  }}
+                  disabled={!productKnowledge || isTaxInclusive}
+                  className={cn(
+                    "w-[90px]",
+                    isTaxInclusive && "bg-gray-100 text-gray-600",
+                  )}
+                />
+              </div>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <Checkbox
+                  checked={isTaxInclusive || false}
+                  onCheckedChange={(checked) => {
+                    setField("is_tax_inclusive", !!checked);
+                    markAsEdited(true);
+                  }}
+                  disabled={!productKnowledge}
+                  className="h-3.5 w-3.5"
+                />
+                <span className="text-[10px] text-gray-500 whitespace-nowrap">
+                  {t("tax_inclusive")}
+                </span>
+              </label>
+            </div>
+          </TableCell>
 
-      {/* Dynamic Informational Components (MRP, Purchase Price, etc.) */}
-      {informationalCodes.map((code) => {
-        const currentValue = informationalComponents?.find(
-          (c) => c.code?.code === code.code,
-        );
-        return (
-          <TableCell key={code.code} className="align-top p-2">
+          {/* Dynamic Informational Components (MRP, Purchase Price, etc.) */}
+          {informationalCodes.map((code) => {
+            const currentValue = informationalComponents?.find(
+              (c) => c.code?.code === code.code,
+            );
+            return (
+              <TableCell key={code.code} className="align-top p-2">
+                <div className="flex items-center">
+                  <span className="text-xs text-gray-500 mr-1">
+                    {CURRENCY_SYMBOL}
+                  </span>
+                  <DeliveryMonetaryInput
+                    value={currentValue?.amount}
+                    placeholder="0"
+                    onValueChange={(value) => {
+                      updateInformationalComponent(
+                        code,
+                        parseFloat(value) || 0,
+                      );
+                    }}
+                    disabled={!productKnowledge}
+                    className="w-[90px]"
+                  />
+                </div>
+              </TableCell>
+            );
+          })}
+
+          {extensionCellsAfter("sale")}
+
+          {/* Purchase Price (auto-calculated: tpr / pack_size) */}
+          <TableCell className="align-top p-2">
             <div className="flex items-center">
               <span className="text-xs text-gray-500 mr-1">
                 {CURRENCY_SYMBOL}
               </span>
               <DeliveryMonetaryInput
-                value={currentValue?.amount}
+                value={purchasePrice}
                 placeholder="0"
-                onValueChange={(value) => {
-                  updateInformationalComponent(code, parseFloat(value) || 0);
-                }}
-                disabled={!productKnowledge}
-                className="w-[90px]"
+                disabled
+                className="w-[90px] bg-gray-100 text-gray-600"
               />
             </div>
           </TableCell>
-        );
-      })}
 
-      {extensionCellsAfter("sale")}
+          {/* Total Purchase Price per pack (user-entered) */}
+          <TableCell className="align-top p-2">
+            <div className="flex items-center">
+              <span className="text-xs text-gray-500 mr-1">
+                {CURRENCY_SYMBOL}
+              </span>
+              <DeliveryMonetaryInput
+                value={totalPurchasePrice}
+                aria-label={t("tpr")}
+                placeholder="0"
+                onValueChange={(value) => {
+                  setField("total_purchase_price", value || undefined);
+                  setField("is_total_purchase_price_edited", true);
+                  markAsEdited();
+                }}
+                disabled={!productKnowledge}
+                className="w-[100px]"
+              />
+            </div>
+          </TableCell>
 
-      {/* Purchase Price (auto-calculated: tpr / pack_size) */}
-      <TableCell className="align-top p-2">
-        <div className="flex items-center">
-          <span className="text-xs text-gray-500 mr-1">{CURRENCY_SYMBOL}</span>
-          <DeliveryMonetaryInput
-            value={purchasePrice}
-            placeholder="0"
-            disabled
-            className="w-[90px] bg-gray-100 text-gray-600"
-          />
-        </div>
-      </TableCell>
+          {extensionCellsAfter("purchase")}
 
-      {/* Total Purchase Price per pack (user-entered) */}
-      <TableCell className="align-top p-2">
-        <div className="flex items-center">
-          <span className="text-xs text-gray-500 mr-1">{CURRENCY_SYMBOL}</span>
-          <DeliveryMonetaryInput
-            value={totalPurchasePrice}
-            aria-label={t("tpr")}
-            placeholder="0"
-            onValueChange={(value) => {
-              setField("total_purchase_price", value || undefined);
-              setField("is_total_purchase_price_edited", true);
-              markAsEdited();
-            }}
-            disabled={!productKnowledge}
-            className="w-[100px]"
-          />
-        </div>
-      </TableCell>
+          {/* Taxes */}
+          <TableCell className="align-top p-2">
+            <MonetaryComponentSelector
+              type={MonetaryComponentType.tax}
+              components={availableTaxes}
+              selectedComponents={taxComponents || []}
+              onSelectionChange={(components) => {
+                setField("tax_components", components);
+                markAsEdited(true);
+              }}
+              disabled={!productKnowledge}
+              displayMode="inline"
+            />
+            <span className="text-xs text-gray-500">
+              <MonetaryComponentSelector
+                type={MonetaryComponentType.discount}
+                components={availableDiscounts}
+                selectedComponents={discountComponents || []}
+                onSelectionChange={(components) => {
+                  setField("discount_components", components);
+                  markAsEdited(true);
+                }}
+                disabled={!productKnowledge}
+                displayMode="short"
+              />
+            </span>
+          </TableCell>
 
-      {extensionCellsAfter("purchase")}
-
-      {/* Taxes */}
-      <TableCell className="align-top p-2">
-        <MonetaryComponentSelector
-          type={MonetaryComponentType.tax}
-          components={availableTaxes}
-          selectedComponents={taxComponents || []}
-          onSelectionChange={(components) => {
-            setField("tax_components", components);
-            markAsEdited(true);
-          }}
-          disabled={!productKnowledge}
-          displayMode="inline"
-        />
-        <span className="text-xs text-gray-500">
-          <MonetaryComponentSelector
-            type={MonetaryComponentType.discount}
-            components={availableDiscounts}
-            selectedComponents={discountComponents || []}
-            onSelectionChange={(components) => {
-              setField("discount_components", components);
-              markAsEdited(true);
-            }}
-            disabled={!productKnowledge}
-            displayMode="short"
-          />
-        </span>
-      </TableCell>
-
-      {extensionCellsAfter("tax")}
+          {extensionCellsAfter("tax")}
+        </>
+      )}
 
       {/* Extension fields without a placement */}
       {renderExtensionCells(extensionColumns.trailing)}

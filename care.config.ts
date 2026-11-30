@@ -354,6 +354,10 @@ const careConfig = {
    * When true, base price is calculated from MRP by removing tax
    */
   inventory: {
+    freePublicHealth: booleanFromString(
+      env.REACT_INVENTORY_FREE_PUBLIC_HEALTH,
+      true,
+    ),
     defaultTaxInclusive: booleanFromString(
       env.REACT_INVENTORY_DEFAULT_TAX_INCLUSIVE,
       false,
@@ -370,6 +374,12 @@ const careConfig = {
       const parsed = Number(raw);
       return Number.isInteger(parsed) && parsed >= 0 ? parsed : 1;
     })(),
+  },
+
+  currency: {
+    code: env.REACT_CURRENCY_CODE || "VES",
+    symbol: env.REACT_CURRENCY_SYMBOL || "Bs.",
+    locale: env.REACT_CURRENCY_LOCALE || "es-VE",
   },
 
   /**

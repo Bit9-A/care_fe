@@ -5,21 +5,28 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 
 import { ACCOUNTING_PRECISION, round, toNumber } from "@/Utils/decimal";
+import careConfig from "@careConfig";
 import Decimal from "decimal.js";
 
-// Currency configuration
-export const CURRENCY_CODE = "INR";
-export const CURRENCY_SYMBOL = "₹";
+// Currency configuration (sourced from care.config.ts)
+export const CURRENCY_CODE = careConfig.currency.code;
+export const CURRENCY_SYMBOL = careConfig.currency.symbol;
 
-export const numberFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: CURRENCY_CODE,
-});
+export const numberFormatter = new Intl.NumberFormat(
+  careConfig.currency.locale,
+  {
+    style: "currency",
+    currency: CURRENCY_CODE,
+  },
+);
 
-export const numberFormatterWithoutCurrency = new Intl.NumberFormat("en-IN", {
-  style: "decimal",
-  minimumFractionDigits: ACCOUNTING_PRECISION,
-});
+export const numberFormatterWithoutCurrency = new Intl.NumberFormat(
+  careConfig.currency.locale,
+  {
+    style: "decimal",
+    minimumFractionDigits: ACCOUNTING_PRECISION,
+  },
+);
 
 // Helper function to get currency symbol
 export const getCurrencySymbol = () => CURRENCY_SYMBOL;

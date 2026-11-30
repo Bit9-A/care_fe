@@ -360,8 +360,7 @@ export function AddSupplyDeliveryForm({
   const disableAddItem =
     isProcessing ||
     isFetchingSupplyDeliveries ||
-    isAtItemLimit ||
-    fields.length > 0;
+    isAtItemLimit;
 
   useEffect(() => {
     onEditingDeliveryIdsChange?.(
@@ -679,6 +678,7 @@ export function AddSupplyDeliveryForm({
               break;
             }
             if (
+              !careConfig.inventory.freePublicHealth &&
               (!item.supplied_item || item.is_charge_item_edited) &&
               !item.charge_item_category
             ) {
@@ -687,7 +687,10 @@ export function AddSupplyDeliveryForm({
               break;
             }
           }
-          if (item.unit_price === undefined) {
+          if (
+            !careConfig.inventory.freePublicHealth &&
+            item.unit_price === undefined
+          ) {
             toast.error(t("unit_price_required_at_row", { row: index + 1 }));
             hasErrors = true;
             break;
@@ -742,8 +745,9 @@ export function AddSupplyDeliveryForm({
         }
       }
 
-      // Only create ChargeItemDefinition if we don't already have one from our creation
+      // Only create ChargeItemDefinition if billing is enabled and we don't already have one
       if (
+        !careConfig.inventory.freePublicHealth &&
         !chargeItemSlug &&
         (sourceChargeItem || !sourceProduct || item.is_charge_item_edited)
       ) {
@@ -806,9 +810,13 @@ export function AddSupplyDeliveryForm({
               ? sourceProduct.expiration_date
               : dateTimeQueryString(item.expiry_date) || undefined,
           product_knowledge: item.product_knowledge.slug,
-          charge_item_definition: chargeItemSlug,
+          charge_item_definition: careConfig.inventory.freePublicHealth
+            ? undefined
+            : chargeItemSlug,
           standard_pack_size: item.supplied_item_pack_size,
-          purchase_price: item.purchase_price,
+          purchase_price: careConfig.inventory.freePublicHealth
+            ? undefined
+            : item.purchase_price,
           extensions: structuredClone(sourceProduct?.extensions ?? {}),
         };
 
@@ -1057,104 +1065,142 @@ export function AddSupplyDeliveryForm({
                             <>
                               <TableRow className="divide-x divide-gray-200">
                                 <TableHead
-                                  rowSpan={2}
+                                  rowSpan={
+                                    careConfig.inventory.freePublicHealth
+                                      ? 1
+                                      : 2
+                                  }
                                   className="sticky left-0 z-20 border-r border-gray-200 bg-gray-100 text-xs font-semibold shadow-[1px_0_0_0_var(--color-gray-300)]"
                                 >
                                   {t("product")}
                                 </TableHead>
                                 {extensionHeadsAfter("product")}
                                 <TableHead
-                                  rowSpan={2}
+                                  rowSpan={
+                                    careConfig.inventory.freePublicHealth
+                                      ? 1
+                                      : 2
+                                  }
                                   className="min-w-[140px] text-xs font-semibold"
                                 >
                                   {t("batch")}
                                 </TableHead>
                                 {extensionHeadsAfter("batch")}
                                 <TableHead
-                                  rowSpan={2}
+                                  rowSpan={
+                                    careConfig.inventory.freePublicHealth
+                                      ? 1
+                                      : 2
+                                  }
                                   className="min-w-[130px] text-xs font-semibold"
                                 >
                                   {t("expiry")}
                                 </TableHead>
                                 {extensionHeadsAfter("expiry")}
+                                {!careConfig.inventory.freePublicHealth && (
+                                  <>
+                                    <TableHead
+                                      rowSpan={2}
+                                      className="min-w-[140px] text-xs font-semibold text-center"
+                                    >
+                                      {t("category")}
+                                    </TableHead>
+                                    {extensionHeadsAfter("category")}
+                                  </>
+                                )}
                                 <TableHead
-                                  rowSpan={2}
-                                  className="min-w-[140px] text-xs font-semibold text-center"
-                                >
-                                  {t("category")}
-                                </TableHead>
-                                {extensionHeadsAfter("category")}
-                                <TableHead
-                                  rowSpan={2}
+                                  rowSpan={
+                                    careConfig.inventory.freePublicHealth
+                                      ? 1
+                                      : 2
+                                  }
                                   className="w-20 text-xs font-semibold"
                                 >
                                   {t("pack_size")}
                                 </TableHead>
                                 {extensionHeadsAfter("pack_size")}
                                 <TableHead
-                                  rowSpan={2}
+                                  rowSpan={
+                                    careConfig.inventory.freePublicHealth
+                                      ? 1
+                                      : 2
+                                  }
                                   className="w-28 text-xs font-semibold"
                                 >
                                   {t("pack_qty")}
                                 </TableHead>
                                 {extensionHeadsAfter("pack_quantity")}
                                 <TableHead
-                                  rowSpan={2}
+                                  rowSpan={
+                                    careConfig.inventory.freePublicHealth
+                                      ? 1
+                                      : 2
+                                  }
                                   className="w-32 text-xs font-semibold"
                                 >
                                   {t("qty")}
                                 </TableHead>
                                 {extensionHeadsAfter("quantity")}
-                                <TableHead
-                                  colSpan={1 + informationalCodes.length}
-                                  className="text-xs font-semibold text-center border-b"
-                                >
-                                  {t("sale")}
-                                </TableHead>
-                                {extensionHeadsAfter("sale")}
-                                <TableHead
-                                  colSpan={2}
-                                  className="text-xs font-semibold text-center border-b"
-                                >
-                                  {t("purchase")}
-                                </TableHead>
-                                {extensionHeadsAfter("purchase")}
-                                <TableHead
-                                  rowSpan={2}
-                                  className="min-w-[120px] text-xs font-semibold"
-                                >
-                                  {t("tax")}
-                                </TableHead>
-                                {extensionHeadsAfter("tax")}
+                                {!careConfig.inventory.freePublicHealth && (
+                                  <>
+                                    <TableHead
+                                      colSpan={1 + informationalCodes.length}
+                                      className="text-xs font-semibold text-center border-b"
+                                    >
+                                      {t("sale")}
+                                    </TableHead>
+                                    {extensionHeadsAfter("sale")}
+                                    <TableHead
+                                      colSpan={2}
+                                      className="text-xs font-semibold text-center border-b"
+                                    >
+                                      {t("purchase")}
+                                    </TableHead>
+                                    {extensionHeadsAfter("purchase")}
+                                    <TableHead
+                                      rowSpan={2}
+                                      className="min-w-[120px] text-xs font-semibold"
+                                    >
+                                      {t("tax")}
+                                    </TableHead>
+                                    {extensionHeadsAfter("tax")}
+                                  </>
+                                )}
                                 {renderExtensionHeads(
                                   extensionColumns.trailing,
                                 )}
                                 <TableHead
-                                  rowSpan={2}
+                                  rowSpan={
+                                    careConfig.inventory.freePublicHealth
+                                      ? 1
+                                      : 2
+                                  }
                                   className="sm:sticky sm:right-0 z-20 border-l bg-gray-100 text-xs font-semibold"
                                 >
                                   {t("actions")}
                                 </TableHead>
                               </TableRow>
-                              <TableRow className="divide-x divide-gray-200">
-                                <TableHead className="min-w-[100px] text-xs font-semibold">
-                                  {t("item_price")}
-                                </TableHead>
-                                {informationalCodes.map((code) => (
-                                  <TableHead
-                                    key={code.code}
-                                    className="min-w-[100px] text-xs font-semibold"
-                                  >
-                                    {code.display}
+                              {!careConfig.inventory.freePublicHealth && (
+                                <TableRow className="divide-x divide-gray-200">
+                                  <TableHead className="min-w-[100px] text-xs font-semibold">
+                                    {t("item_price")}
                                   </TableHead>
-                                ))}
-                                <TableHead className="min-w-[100px] text-xs font-semibold">
-                                  {t("pr")}
-                                </TableHead>
-                                <TableHead className="min-w-[120px] text-xs font-semibold border-r">
-                                  {t("tpr")}
-                                </TableHead>
-                              </TableRow>
+                                  {informationalCodes.map((code) => (
+                                    <TableHead
+                                      key={code.code}
+                                      className="min-w-[100px] text-xs font-semibold"
+                                    >
+                                      {code.display}
+                                    </TableHead>
+                                  ))}
+                                  <TableHead className="min-w-[100px] text-xs font-semibold">
+                                    {t("pr")}
+                                  </TableHead>
+                                  <TableHead className="min-w-[120px] text-xs font-semibold border-r">
+                                    {t("tpr")}
+                                  </TableHead>
+                                </TableRow>
+                              )}
                             </>
                           )}
                         </TableHeader>
