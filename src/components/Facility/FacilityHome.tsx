@@ -19,6 +19,7 @@ import ContactLink from "@/components/Common/ContactLink";
 import Loading from "@/components/Common/Loading";
 import ErrorPage from "@/components/ErrorPages/DefaultErrorPage";
 import FacilityDeleteDialog from "@/components/Facility/FacilityDeleteDialog";
+import { FacilityWorkingHoursDisplay } from "@/components/Facility/FacilityWorkingHoursDisplay";
 import PrintTemplateSheet from "@/components/Facility/PrintTemplateSheet";
 import {
   DropdownMenu,
@@ -299,6 +300,14 @@ export const FacilityHome = ({ facilityId }: Props) => {
                           />
                         </span>
                       </div>
+                      {facilityData?.email && (
+                        <div className="flex flex-col mt-2">
+                          <span className="font-semibold">{t("email")}</span>
+                          <span className="text-gray-700 truncate text-sm">
+                            <ContactLink mailto={facilityData.email} />
+                          </span>
+                        </div>
+                      )}
                       {facilityData?.latitude && facilityData?.longitude && (
                         <div className="flex flex-col mt-2">
                           <span className="font-semibold">
@@ -335,6 +344,19 @@ export const FacilityHome = ({ facilityId }: Props) => {
                   </CardContent>
                 </Card>
               </div>
+
+              <Card>
+                <CardHeader className="pb-4">
+                  <CardTitle className="font-semibold text-lg">
+                    {t("working_hours")}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <FacilityWorkingHoursDisplay
+                    workingHours={facilityData?.working_hours ?? []}
+                  />
+                </CardContent>
+              </Card>
 
               {facilityData?.features?.some((feature: number) =>
                 FACILITY_FEATURE_TYPES.some((f) => f.id === feature),

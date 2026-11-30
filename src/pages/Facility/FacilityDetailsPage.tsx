@@ -8,9 +8,11 @@ import { Card } from "@/components/ui/card";
 import { Markdown } from "@/components/ui/markdown";
 
 import { Avatar } from "@/components/Common/Avatar";
+import ContactLink from "@/components/Common/ContactLink";
 import { LoginHeader } from "@/components/Common/LoginHeader";
 import { CardGridSkeleton } from "@/components/Common/SkeletonLoading";
 import { FacilityMapsLink } from "@/components/Facility/FacilityMapLink";
+import { FacilityWorkingHoursDisplay } from "@/components/Facility/FacilityWorkingHoursDisplay";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import useFilters from "@/hooks/useFilters";
@@ -30,7 +32,9 @@ interface Props {
 export function FacilityDetailsPage({ id }: Props) {
   const { t } = useTranslation();
   const { data: facilityResponse, isLoading } = useQuery({
-    queryKey: ["facility", id],
+    // Namespaced to avoid hydrating the admin edit form (["facility", id])
+    // with this public minimal payload.
+    queryKey: ["facility", "public", id],
     queryFn: query(publicFacilityApi.getAny, {
       pathParams: { id },
     }),
@@ -130,6 +134,17 @@ export function FacilityDetailsPage({ id }: Props) {
                   />
                 )}
               </p>
+              {facility.email && (
+                <p className="text-sm">
+                  <ContactLink mailto={facility.email} />
+                </p>
+              )}
+              <div className="space-y-1">
+                <h2 className="text-sm font-semibold">{t("working_hours")}</h2>
+                <FacilityWorkingHoursDisplay
+                  workingHours={facility.working_hours ?? []}
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
