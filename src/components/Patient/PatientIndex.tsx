@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { formatPhoneNumberIntl } from "react-phone-number-input";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,7 +40,6 @@ import { GENDER_TYPES } from "@/common/constants";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { PLUGIN_Component } from "@/PluginEngine";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
-import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { TableSkeleton } from "@/components/Common/SkeletonLoading";
 import { usePermissions } from "@/context/PermissionContext";
@@ -172,26 +170,6 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
     }),
     enabled: !!(identifierSearch.config && normalizedSearchValue),
   });
-
-  const { data: externalCedulaResult, isFetching: isFetchingExternalCedula } =
-    useQuery({
-      queryKey: ["patient-cedula-lookup", cedulaNat, cedulaDigits],
-      queryFn: () =>
-        mutate(patientApi.cedulaLookup)({
-          nacionalidad: cedulaNat,
-          cedula: cedulaDigits,
-        }),
-      enabled:
-        canCreatePatient &&
-        isCedulaSelected &&
-        cedulaDigits.length >= 5 &&
-        cedulaDigits.length <= 9 &&
-        !isFetching &&
-        !!patientList &&
-        patientList.results.length === 0,
-      retry: false,
-      staleTime: 60_000,
-    });
 
   const { data: encounterList, isFetching: isFetchingEncounters } = useQuery({
     queryKey: ["patient-encounter-search", facilityId, encounterSearch],
@@ -514,48 +492,21 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                         <TableSkeleton count={5} />
                       ) : !patientList.results.length ? (
                         <div>
-                          <div className="flex flex-col items-center justify-center py-10 text-center space-y-4">
-                            {isFetchingExternalCedula && (
-                              <p className="text-sm text-gray-500">
-                                Consultando padrón nacional...
-                              </p>
-                            )}
-                            {externalCedulaResult?.lookup_status ===
-                              "found_external" &&
-                              externalCedulaResult.prefill && (
-                                <div className="w-full max-w-lg rounded-md border border-green-200 bg-green-50 p-4 text-left space-y-2">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <Badge variant="primary">
-                                      Encontrado en Padrón Nacional
-                                    </Badge>
-                                    <span className="text-xs font-medium text-green-900">
-                                      {externalCedulaResult.normalized_cedula}
-                                    </span>
-                                  </div>
-                                  <p className="font-semibold text-green-950">
-                                    {externalCedulaResult.prefill.name}
-                                  </p>
-                                  <p className="text-xs text-green-800">
-                                    No está registrado aún en este centro. Haz clic abajo para completar su registro.
-                                  </p>
-                                </div>
-                              )}
-                            <div>
-                              <h3 className="text-lg font-semibold">
-                                {t("no_patient_record_found")}
-                              </h3>
-                              <p className="text-sm text-gray-500">
-                                {t("no_patient_record_text", {
-                                  text: getSearchOptions(
-                                    t,
-                                    identifierSearch,
-                                    allIdentifierConfigs,
-                                  ).find(
-                                    (opt) => opt.key === identifierSearch.config,
-                                  )?.display,
-                                })}
-                              </p>
-                            </div>
+                          <div className="flex flex-col items-center justify-center py-10 text-center">
+                            <h3 className="text-lg font-semibold">
+                              {t("no_patient_record_found")}
+                            </h3>
+                            <p className="text-sm text-gray-500 mb-6">
+                              {t("no_patient_record_text", {
+                                text: getSearchOptions(
+                                  t,
+                                  identifierSearch,
+                                  allIdentifierConfigs,
+                                ).find(
+                                  (opt) => opt.key === identifierSearch.config,
+                                )?.display,
+                              })}
+                            </p>
                             <AddPatientButton
                               facilityId={facilityId}
                               outline
@@ -564,19 +515,6 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                 ...identifierSearch,
                                 value: normalizedSearchValue,
                               }}
-                              prefillName={
-                                externalCedulaResult?.lookup_status ===
-                                "found_external"
-                                  ? externalCedulaResult.prefill?.name
-                                  : undefined
-                              }
-                              prefillDob={
-                                externalCedulaResult?.lookup_status ===
-                                "found_external"
-                                  ? externalCedulaResult.prefill
-                                      ?.date_of_birth ?? undefined
-                                  : undefined
-                              }
                             />
                           </div>
                         </div>
@@ -982,15 +920,11 @@ function AddPatientButton({
   outline,
   identifierConfigs,
   identifierSearch,
-  prefillName,
-  prefillDob,
 }: {
   facilityId: string;
   outline?: boolean;
   identifierConfigs: PatientIdentifierConfig[];
   identifierSearch?: { config?: string; value?: string };
-  prefillName?: string;
-  prefillDob?: string;
 }) {
   const { t } = useTranslation();
 
@@ -1011,8 +945,6 @@ function AddPatientButton({
   const queryParams = {
     ...(phoneNumber ? { phone_number: phoneNumber } : {}),
     ...(cedulaValue ? { cedula: cedulaValue } : {}),
-    ...(prefillName ? { name: prefillName } : {}),
-    ...(prefillDob ? { dob: prefillDob } : {}),
   };
 
   return (
