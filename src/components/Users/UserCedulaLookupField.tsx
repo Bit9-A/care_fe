@@ -125,7 +125,7 @@ export function UserCedulaLookupField({ form }: UserCedulaLookupFieldProps) {
           <Input
             type="text"
             inputMode="numeric"
-            placeholder="Ej: 31060856"
+            placeholder="Número de cédula"
             value={cedulaDigits}
             onChange={(e) => {
               const raw = e.target.value.trim().toUpperCase();

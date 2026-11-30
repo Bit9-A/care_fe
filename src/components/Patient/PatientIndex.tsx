@@ -412,7 +412,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                           inputMode="numeric"
                           autoFocus
                           maxLength={9}
-                          placeholder="Ej: 31060856"
+                          placeholder="Número de cédula"
                           value={cedulaDigits}
                           onChange={(e) => {
                             const raw = e.target.value.trim().toUpperCase();
@@ -512,7 +512,9 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                               outline
                               identifierConfigs={allIdentifierConfigs}
                               identifierSearch={{
-                                ...identifierSearch,
+                                config:
+                                  identifierSearch.config ||
+                                  selectedIdentifierConfig?.id,
                                 value: normalizedSearchValue,
                               }}
                             />
