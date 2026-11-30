@@ -848,9 +848,11 @@ export function AddSupplyDeliveryForm({
             supplied_item_pack_quantity:
               item.supplied_item_pack_quantity ?? undefined,
             supplied_item_pack_size: item.supplied_item_pack_size,
-            total_purchase_price: item.total_purchase_price
-              ? parseFloat(item.total_purchase_price)
-              : undefined,
+            total_purchase_price:
+              !careConfig.inventory.freePublicHealth &&
+              item.total_purchase_price
+                ? parseFloat(item.total_purchase_price)
+                : undefined,
           }),
       supply_request: item.supply_request?.id,
       origin: origin,

@@ -7,6 +7,7 @@ import {
   RotateCcw,
   WrenchIcon,
 } from "lucide-react";
+import careConfig from "@careConfig";
 import { Link, navigate } from "raviger";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -166,9 +167,13 @@ export function DispenseOrderViewFooter({
           <div className="flex flex-col gap-3.5 text-sm text-gray-700">
             {canCompleteDispense ? (
               <>
-                <span className="font-medium">
-                  {t("payment_has_been_collected")}
-                </span>{" "}
+                {!careConfig.inventory.freePublicHealth && (
+                  <>
+                    <span className="font-medium">
+                      {t("payment_has_been_collected")}
+                    </span>{" "}
+                  </>
+                )}
                 <span className="text-red-600 font-medium">
                   {t("complete_dispense_to_proceed")}
                 </span>
