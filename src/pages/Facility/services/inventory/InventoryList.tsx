@@ -52,6 +52,21 @@ import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/product
 import { InventoryRowActions } from "./InventoryActionsDialog";
 import { ProductKnowledgeSelect } from "./ProductKnowledgeSelect";
 
+const UNIT_LABELS_ES: Record<string, string> = {
+  tablets: "tabletas",
+  tablet: "tabletas",
+  count: "unidades",
+  gram: "g",
+  milligram: "mg",
+  microgram: "mcg",
+  milliliter: "mL",
+  drop: "gotas",
+  "international unit": "UI",
+};
+
+const formatUnitEs = (display?: string) =>
+  display ? (UNIT_LABELS_ES[display.toLowerCase()] ?? display) : "";
+
 const DEFAULT_MIN_STOCK = 10;
 
 const SORT_OPTIONS = {
@@ -245,18 +260,25 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
             }
           />
         ) : (
-          <Table>
+          <Table className="text-sm">
             <TableHeader>
               <TableRow>
-                <TableHead>{t("product")}</TableHead>
-                <TableHead>{t("net_content")}</TableHead>
-                <TableHead>{t("status")}</TableHead>
-                <TableHead>{t("expiration_date")}</TableHead>
-                <TableHead>{t("batch")}</TableHead>
+                <TableHead className="py-2 px-3">{t("product")}</TableHead>
+                <TableHead className="py-2 px-3 whitespace-nowrap">
+                  Existencia
+                </TableHead>
+                <TableHead className="py-2 px-3 whitespace-nowrap">
+                  {t("status")}
+                </TableHead>
+                <TableHead className="py-2 px-3 whitespace-nowrap">
+                  Lote / Vence
+                </TableHead>
                 {!careConfig.inventory.freePublicHealth && (
-                  <TableHead>{t("base_price")}</TableHead>
+                  <TableHead className="py-2 px-3">{t("base_price")}</TableHead>
                 )}
-                <TableHead>{t("actions")}</TableHead>
+                <TableHead className="py-2 px-3 whitespace-nowrap">
+                  {t("actions")}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -265,79 +287,90 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                   inventory.product.product_knowledge.min_stock ??
                   DEFAULT_MIN_STOCK;
                 const isLowStock = isLessThan(inventory.net_content, minStock);
+                const qtyNum = Number(inventory.net_content);
+                const qtyDisplay = Number.isInteger(qtyNum)
+                  ? String(qtyNum)
+                  : round(inventory.net_content);
                 return (
                   <TableRow key={inventory.id}>
-                    <TableCell className="font-semibold">
-                      <div className="flex flex-wrap items-center gap-2">
+                    <TableCell className="py-2 px-3 font-medium">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         <Link
                           href={`/facility/${facilityId}/settings/product/${inventory.product.id}`}
                           basePath="/"
-                          className="flex items-center gap-2"
+                          className="truncate max-w-[260px] hover:underline"
+                          title={inventory.product.product_knowledge.name}
                         >
                           {inventory.product.product_knowledge.name}
-                          <CareIcon
-                            icon="l-external-link-alt"
-                            className="size-4 text-gray-500"
-                          />
                         </Link>
                         {(inventory.product.product_knowledge.is_controlled ||
                           inventory.product.product_knowledge.control_type) && (
-                          <Badge variant="purple" className="text-xs">
-                            Psicotrópico / MPPS
+                          <Badge
+                            variant="purple"
+                            className="text-[11px] px-1.5 py-0 whitespace-nowrap"
+                          >
+                            MPPS
                           </Badge>
                         )}
                       </div>
                     </TableCell>
                     <TableCell
                       className={cn(
-                        "font-medium",
+                        "py-2 px-3 font-medium whitespace-nowrap",
                         isLowStock && "text-yellow-600",
                       )}
                     >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span>{round(inventory.net_content)}</span>
-                        <span className="text-sm self-center">
-                          {
+                      <div className="flex items-center gap-1">
+                        <span>{qtyDisplay}</span>
+                        <span className="text-xs text-gray-600">
+                          {formatUnitEs(
                             inventory.product.product_knowledge.base_unit
-                              .display
-                          }
+                              .display,
+                          )}
                         </span>
                         {isLowStock && (
-                          <Badge variant="yellow" className="whitespace-nowrap">
-                            <TriangleAlertIcon className="size-3.5" />
+                          <Badge
+                            variant="yellow"
+                            className="text-[11px] px-1.5 py-0 whitespace-nowrap"
+                          >
+                            <TriangleAlertIcon className="size-3" />
                             {t("low_stock")}
                           </Badge>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="font-medium">
+                    <TableCell className="py-2 px-3 whitespace-nowrap">
                       <Badge
                         variant={INVENTORY_STATUS_COLORS[inventory.status]}
+                        className="text-xs"
                       >
-                        {t(inventory.status)}
+                        {inventory.status === "quarantined"
+                          ? "Cuarentena"
+                          : t(inventory.status)}
                       </Badge>
                     </TableCell>
-                    <TableCell>
-                      {inventory.product.expiration_date ? (
-                        <div className="flex items-center gap-2">
-                          <span>
-                            {new Date(
-                              inventory.product.expiration_date,
-                            ).toLocaleDateString()}
-                          </span>
-                          <ExpiryStatusBadge
-                            expirationDate={inventory.product.expiration_date}
-                          />
-                        </div>
-                      ) : (
-                        "-"
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {inventory.product.batch?.lot_number || "-"}
+                    <TableCell className="py-2 px-3 whitespace-nowrap">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-mono text-gray-700">
+                          {inventory.product.batch?.lot_number || "-"}
+                        </span>
+                        {inventory.product.expiration_date && (
+                          <>
+                            <span className="text-gray-400">·</span>
+                            <span>
+                              {new Date(
+                                inventory.product.expiration_date,
+                              ).toLocaleDateString()}
+                            </span>
+                            <ExpiryStatusBadge
+                              expirationDate={inventory.product.expiration_date}
+                            />
+                          </>
+                        )}
+                      </div>
                     </TableCell>
                     {!careConfig.inventory.freePublicHealth && (
-                      <TableCell>
+                      <TableCell className="py-2 px-3 whitespace-nowrap">
                         {inventory.product.charge_item_definition && (
                           <MonetaryDisplay
                             amount={
@@ -351,7 +384,7 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                         )}
                       </TableCell>
                     )}
-                    <TableCell>
+                    <TableCell className="py-2 px-3 whitespace-nowrap">
                       <InventoryRowActions
                         facilityId={facilityId}
                         locationId={locationId}

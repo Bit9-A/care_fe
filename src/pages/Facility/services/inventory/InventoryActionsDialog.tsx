@@ -104,11 +104,12 @@ export function InventoryRowActions({
     writeOffMutation.isPending;
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1 whitespace-nowrap">
       {inventory.status === "quarantined" ? (
         <Button
           variant="outline"
           size="sm"
+          className="h-7 px-2 text-xs"
           onClick={() => setMode("release")}
           title="Liberar cuarentena"
         >
@@ -119,6 +120,7 @@ export function InventoryRowActions({
         <Button
           variant="outline"
           size="sm"
+          className="h-7 px-2 text-xs"
           onClick={() => setMode("quarantine")}
           title="Enviar lote a cuarentena"
         >
@@ -131,6 +133,7 @@ export function InventoryRowActions({
         <Button
           variant="outline"
           size="sm"
+          className="h-7 px-2 text-xs"
           onClick={() => {
             setWriteOffQty("1");
             setMode("write_off");
