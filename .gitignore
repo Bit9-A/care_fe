@@ -1,31 +1,43 @@
-# .gitignore — workspace root
-# backend/ and frontend/ are independent git repositories (care, care_fe). Never track them here.
-/backend/
-/frontend/
+# Monorepo SPNS (backend, frontend, mobile)
 
-# OpenCode skill packs: absolute symlinks, machine-local. Each dev runs `skills-pack on ...`
-/.opencode/skills/
+# OpenCode / local agent packs
+/.opencode/
+/.atl/
 
-# Secrets
+# Secrets & keys
 .env
 .env.*
+!.env.example
 *.pem
 *.key
+jwks.b64.txt
 
-# Python
+# Python / Backend
 __pycache__/
 *.py[cod]
 .venv/
+.ruff_cache/
 db.sqlite3
+celerybeat-schedule*
+staticfiles/
+backend/care/media/
+backend/care-backups/
 
-# Node
+# Node / Frontend / Mobile
 node_modules/
 dist/
 .vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Android / Capacitor
+mobile/android/local.properties
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/capacitor-cordova-android-plugins/build/
 
 # OS / editor
 .DS_Store
 *.swp
-
-# Third independent repository: the patient app
-/mobile/
