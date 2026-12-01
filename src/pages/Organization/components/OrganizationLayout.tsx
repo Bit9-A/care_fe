@@ -41,7 +41,7 @@ import {
   OrgType,
 } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
-import { Bot } from "lucide-react";
+import { Bot, MapPinned } from "lucide-react";
 
 export type RouteContext = "responsibility" | "organization";
 
@@ -140,6 +140,14 @@ export default function OrganizationLayout({
       url: `${baseUrl}/${id}/facilities`,
       name: t("facilities"),
       icon: <CareIcon icon="d-hospital" />,
+      visibility:
+        org.org_type === OrgType.GOVT &&
+        hasPermission("can_read_facility", org.permissions),
+    },
+    {
+      url: `${baseUrl}/${id}/geosalud`,
+      name: t("geosalud"),
+      icon: <MapPinned className="size-4" />,
       visibility:
         org.org_type === OrgType.GOVT &&
         hasPermission("can_read_facility", org.permissions),
