@@ -52,20 +52,49 @@ import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/product
 import { InventoryRowActions } from "./InventoryActionsDialog";
 import { ProductKnowledgeSelect } from "./ProductKnowledgeSelect";
 
-const UNIT_LABELS_ES: Record<string, string> = {
-  tablets: "tabletas",
-  tablet: "tabletas",
-  count: "unidades",
-  gram: "g",
-  milligram: "mg",
-  microgram: "mcg",
-  milliliter: "mL",
-  drop: "gotas",
-  "international unit": "UI",
+const UNIT_LABELS_ES: Record<string, [string, string]> = {
+  tablets: ["tableta", "tabletas"],
+  tablet: ["tableta", "tabletas"],
+  count: ["unidad", "unidades"],
+  gram: ["g", "g"],
+  milligram: ["mg", "mg"],
+  microgram: ["mcg", "mcg"],
+  milliliter: ["mL", "mL"],
+  drop: ["gota", "gotas"],
+  "international unit": ["UI", "UI"],
 };
 
-const formatUnitEs = (display?: string) =>
-  display ? (UNIT_LABELS_ES[display.toLowerCase()] ?? display) : "";
+const formatUnitEs = (display?: string, qty = 2) => {
+  if (!display) return "";
+  const pair = UNIT_LABELS_ES[display.toLowerCase()];
+  if (!pair) return display;
+  return qty === 1 ? pair[0] : pair[1];
+};
+
+const QUARANTINE_REASON_LABELS: Record<string, string> = {
+  recalled: "Alerta MPPS / Retiro",
+  expired: "Lote vencido",
+  damaged: "Empaque / Cadena de frío",
+  investigation: "En revisión de calidad",
+};
+
+const ROTATION_BADGE: Record<
+  string,
+  { label: string; className: string }
+> = {
+  high: {
+    label: "Alta rot.",
+    className: "bg-red-50 text-red-700 border-red-200",
+  },
+  medium: {
+    label: "Media rot.",
+    className: "bg-blue-50 text-blue-700 border-blue-200",
+  },
+  low: {
+    label: "Baja rot.",
+    className: "bg-slate-100 text-slate-600 border-slate-200",
+  },
+};
 
 const DEFAULT_MIN_STOCK = 10;
 
@@ -157,12 +186,15 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
         product_expiration_date_after: qParams.product_expiration_date_after,
         product_expiration_date_before: qParams.product_expiration_date_before,
         low_stock: qParams.low_stock === "true" ? true : undefined,
+        rotation: qParams.rotation || undefined,
+        rotation_window_days: qParams.rotation_window_days || "30",
         ordering: qParams.ordering,
       },
     }),
   });
 
   const isLowStockFilter = qParams.low_stock === "true";
+  const rotationWindow = qParams.rotation_window_days || "30";
   const newDeliveryUrl = `/facility/${facilityId}/locations/${locationId}/inventory/external/deliveries/incoming/new`;
 
   return (
@@ -220,6 +252,37 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
             <TriangleAlertIcon className="size-3.5" />
             <span>{t("low_stock_only")}</span>
           </Button>
+          <Select
+            value={qParams.rotation || "all"}
+            onValueChange={(val) =>
+              updateQuery({ rotation: val === "all" ? undefined : val })
+            }
+          >
+            <SelectTrigger className="h-9 w-[145px] text-xs">
+              <SelectValue placeholder="Rotación" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas rotaciones</SelectItem>
+              <SelectItem value="high">Alta rotación</SelectItem>
+              <SelectItem value="medium">Media rotación</SelectItem>
+              <SelectItem value="low">Baja rotación</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select
+            value={rotationWindow}
+            onValueChange={(val) =>
+              updateQuery({ rotation_window_days: val })
+            }
+          >
+            <SelectTrigger className="h-9 w-[105px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="30">Ciclo 30d</SelectItem>
+              <SelectItem value="60">Ciclo 60d</SelectItem>
+              <SelectItem value="90">Ciclo 90d</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="w-full sm:w-fit">
           <Select
@@ -268,105 +331,228 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                   Existencia
                 </TableHead>
                 <TableHead className="py-2 px-3 whitespace-nowrap">
-                  {t("status")}
+                  Vencimiento / Lote
                 </TableHead>
                 <TableHead className="py-2 px-3 whitespace-nowrap">
-                  Lote / Vence
+                  {t("status")}
                 </TableHead>
                 {!careConfig.inventory.freePublicHealth && (
                   <TableHead className="py-2 px-3">{t("base_price")}</TableHead>
                 )}
-                <TableHead className="py-2 px-3 whitespace-nowrap">
-                  {t("actions")}
+                <TableHead className="py-2 px-3 text-right whitespace-nowrap w-12">
+                  <span className="sr-only">{t("actions")}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data?.results?.map((inventory) => {
-                const minStock =
-                  inventory.product.product_knowledge.min_stock ??
-                  DEFAULT_MIN_STOCK;
-                const isLowStock = isLessThan(inventory.net_content, minStock);
-                const qtyNum = Number(inventory.net_content);
+                const pk = inventory.product.product_knowledge;
+                const minStock = pk.min_stock ?? DEFAULT_MIN_STOCK;
+                const qtyNum = Number(inventory.net_content || 0);
+                const isOutOfStock = qtyNum <= 0;
+                const isLowStock =
+                  !isOutOfStock && isLessThan(inventory.net_content, minStock);
                 const qtyDisplay = Number.isInteger(qtyNum)
                   ? String(qtyNum)
                   : round(inventory.net_content);
+                const unitLabel = formatUnitEs(pk.base_unit.display, qtyNum);
+                const dosageForm = pk.definitional?.dosage_form?.display;
+                const analytics = inventory.analytics;
+                const rotBadge = analytics
+                  ? ROTATION_BADGE[analytics.rotation_level]
+                  : undefined;
+                const stockPct = Math.min(
+                  100,
+                  Math.round(
+                    (qtyNum / Math.max(1, Number(minStock) * 2)) * 100,
+                  ),
+                );
+                const expiryStatus = inventory.product.expiration_date
+                  ? getExpiryStatus(inventory.product.expiration_date)
+                  : null;
+                const rowAccent =
+                  isOutOfStock || expiryStatus === "expired"
+                    ? "border-l-2 border-l-red-500"
+                    : inventory.status === "quarantined" ||
+                        isLowStock ||
+                        expiryStatus === "expiring_soon"
+                      ? "border-l-2 border-l-amber-400"
+                      : "";
+
+                const rotTooltip = analytics
+                  ? [
+                      `Ventana: ${analytics.window_days} días`,
+                      `Consumo: ${analytics.avg_daily_consumption}/día`,
+                      analytics.days_of_stock !== null
+                        ? `Cobertura: ~${analytics.days_of_stock} días${analytics.estimated_stockout_date ? ` (hasta ${analytics.estimated_stockout_date})` : ""}`
+                        : "Sin salidas recientes",
+                      analytics.expiry_risk_units > 0
+                        ? `Riesgo de vencimiento: ~${analytics.expiry_risk_units} ${unitLabel}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : undefined;
+
                 return (
-                  <TableRow key={inventory.id}>
-                    <TableCell className="py-2 px-3 font-medium">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Link
-                          href={`/facility/${facilityId}/settings/product/${inventory.product.id}`}
-                          basePath="/"
-                          className="truncate max-w-[260px] hover:underline"
-                          title={inventory.product.product_knowledge.name}
-                        >
-                          {inventory.product.product_knowledge.name}
-                        </Link>
-                        {(inventory.product.product_knowledge.is_controlled ||
-                          inventory.product.product_knowledge.control_type) && (
-                          <Badge
-                            variant="purple"
-                            className="text-[11px] px-1.5 py-0 whitespace-nowrap"
+                  <TableRow key={inventory.id} className={rowAccent}>
+                    <TableCell className="py-2 px-3">
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Link
+                            href={`/facility/${facilityId}/settings/product/${inventory.product.id}`}
+                            basePath="/"
+                            className="font-medium text-gray-900 truncate max-w-[270px] hover:underline"
+                            title={pk.name}
                           >
-                            MPPS
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "py-2 px-3 font-medium whitespace-nowrap",
-                        isLowStock && "text-yellow-600",
-                      )}
-                    >
-                      <div className="flex items-center gap-1">
-                        <span>{qtyDisplay}</span>
-                        <span className="text-xs text-gray-600">
-                          {formatUnitEs(
-                            inventory.product.product_knowledge.base_unit
-                              .display,
+                            {pk.name}
+                          </Link>
+                          {(pk.is_controlled || pk.control_type) && (
+                            <Badge
+                              variant="purple"
+                              className="text-[10px] px-1.5 py-0 whitespace-nowrap"
+                            >
+                              MPPS
+                            </Badge>
                           )}
-                        </span>
-                        {isLowStock && (
-                          <Badge
-                            variant="yellow"
-                            className="text-[11px] px-1.5 py-0 whitespace-nowrap"
-                          >
-                            <TriangleAlertIcon className="size-3" />
-                            {t("low_stock")}
-                          </Badge>
+                        </div>
+                        {dosageForm && (
+                          <span className="text-xs text-gray-500 truncate max-w-[270px]">
+                            {dosageForm}
+                          </span>
                         )}
                       </div>
                     </TableCell>
                     <TableCell className="py-2 px-3 whitespace-nowrap">
-                      <Badge
-                        variant={INVENTORY_STATUS_COLORS[inventory.status]}
-                        className="text-xs"
-                      >
-                        {inventory.status === "quarantined"
-                          ? "Cuarentena"
-                          : t(inventory.status)}
-                      </Badge>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 tabular-nums">
+                          <span
+                            className={cn(
+                              "font-semibold",
+                              isOutOfStock
+                                ? "text-red-600"
+                                : isLowStock
+                                  ? "text-amber-700"
+                                  : "text-gray-900",
+                            )}
+                          >
+                            {qtyDisplay}
+                          </span>
+                          <span className="text-xs text-gray-600">
+                            {unitLabel}
+                          </span>
+                          {isOutOfStock && (
+                            <Badge
+                              variant="destructive"
+                              className="text-[10px] px-1.5 py-0"
+                            >
+                              Agotado
+                            </Badge>
+                          )}
+                          {isLowStock && (
+                            <Badge
+                              variant="yellow"
+                              className="text-[10px] px-1.5 py-0"
+                            >
+                              Bajo
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 w-16 rounded-full bg-gray-100 overflow-hidden">
+                            <div
+                              className={cn(
+                                "h-full rounded-full",
+                                isOutOfStock
+                                  ? "bg-red-500"
+                                  : isLowStock
+                                    ? "bg-amber-500"
+                                    : "bg-emerald-500",
+                              )}
+                              style={{ width: `${stockPct}%` }}
+                            />
+                          </div>
+                          <span className="text-[11px] text-gray-500 tabular-nums">
+                            Mín: {minStock}
+                          </span>
+                          {rotBadge && (
+                            <span
+                              title={rotTooltip}
+                              className={cn(
+                                "text-[10px] px-1.5 py-0 rounded border font-medium cursor-help",
+                                rotBadge.className,
+                              )}
+                            >
+                              {rotBadge.label}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="py-2 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="font-mono text-gray-700">
-                          {inventory.product.batch?.lot_number || "-"}
-                        </span>
-                        {inventory.product.expiration_date && (
-                          <>
-                            <span className="text-gray-400">·</span>
-                            <span>
-                              {new Date(
-                                inventory.product.expiration_date,
-                              ).toLocaleDateString()}
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5 text-xs">
+                          {inventory.product.expiration_date ? (
+                            <>
+                              <span className="font-medium text-gray-800 tabular-nums">
+                                {new Date(
+                                  inventory.product.expiration_date,
+                                ).toLocaleDateString("es-VE")}
+                              </span>
+                              <ExpiryStatusBadge
+                                expirationDate={
+                                  inventory.product.expiration_date
+                                }
+                              />
+                            </>
+                          ) : (
+                            <span className="text-gray-400">Sin fecha</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                          <span className="font-mono">
+                            Lote: {inventory.product.batch?.lot_number || "-"}
+                          </span>
+                          {analytics && analytics.expiry_risk_units > 0 && (
+                            <span
+                              className="text-amber-700 font-medium"
+                              title={`Proyección: ~${analytics.expiry_risk_units} ${unitLabel} podrían vencer sin consumirse al ritmo actual`}
+                            >
+                              · Riesgo: {analytics.expiry_risk_units}
                             </span>
-                            <ExpiryStatusBadge
-                              expirationDate={inventory.product.expiration_date}
-                            />
-                          </>
-                        )}
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-2 px-3 whitespace-nowrap">
+                      <div className="flex flex-col gap-0.5">
+                        <Badge
+                          variant={INVENTORY_STATUS_COLORS[inventory.status]}
+                          className="text-xs w-fit"
+                        >
+                          {inventory.status === "quarantined"
+                            ? "Cuarentena"
+                            : inventory.status === "active"
+                              ? "Disponible"
+                              : t(inventory.status)}
+                        </Badge>
+                        {inventory.status === "quarantined" &&
+                          inventory.status_reason && (
+                            <span
+                              className="text-[11px] text-amber-700 truncate max-w-[140px]"
+                              title={
+                                inventory.status_note ||
+                                QUARANTINE_REASON_LABELS[
+                                  inventory.status_reason
+                                ] ||
+                                inventory.status_reason
+                              }
+                            >
+                              {QUARANTINE_REASON_LABELS[
+                                inventory.status_reason
+                              ] || inventory.status_reason}
+                            </span>
+                          )}
                       </div>
                     </TableCell>
                     {!careConfig.inventory.freePublicHealth && (
@@ -384,11 +570,12 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                         )}
                       </TableCell>
                     )}
-                    <TableCell className="py-2 px-3 whitespace-nowrap">
+                    <TableCell className="py-2 px-3 text-right whitespace-nowrap">
                       <InventoryRowActions
                         facilityId={facilityId}
                         locationId={locationId}
                         inventory={inventory}
+                        unitLabel={unitLabel}
                       />
                     </TableCell>
                   </TableRow>

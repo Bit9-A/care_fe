@@ -21,6 +21,19 @@ interface InventoryBase {
   status: InventoryStatus;
 }
 
+export type InventoryRotationLevel = "high" | "medium" | "low" | "no_data";
+
+export interface InventoryItemAnalytics {
+  window_days: number;
+  total_dispensed: number;
+  useful_stock: number;
+  avg_daily_consumption: number;
+  days_of_stock: number | null;
+  estimated_stockout_date: string | null;
+  expiry_risk_units: number;
+  rotation_level: InventoryRotationLevel;
+}
+
 export interface InventoryRead extends InventoryBase {
   id: string;
   net_content: string;
@@ -28,6 +41,7 @@ export interface InventoryRead extends InventoryBase {
   status_note?: string | null;
   product: ProductRead;
   location: LocationRead;
+  analytics?: InventoryItemAnalytics | null;
 }
 
 export interface InventoryRetrieve extends InventoryRead {

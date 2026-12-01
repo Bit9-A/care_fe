@@ -1,5 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArchiveX, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  ArchiveX,
+  Eye,
+  MoreVertical,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
+import { navigate } from "raviger";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -12,6 +19,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -32,12 +46,14 @@ interface InventoryActionsProps {
   facilityId: string;
   locationId: string;
   inventory: InventoryRead;
+  unitLabel?: string;
 }
 
 export function InventoryRowActions({
   facilityId,
   locationId,
   inventory,
+  unitLabel = "unidades",
 }: InventoryActionsProps) {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<
@@ -49,6 +65,11 @@ export function InventoryRowActions({
   const [writeOffQty, setWriteOffQty] = useState("1");
   const [writeOffCondition, setWriteOffCondition] =
     useState<InventoryWriteOffRequest["condition"]>("expired");
+
+  const maxQty = Number(inventory.net_content || 0);
+  const parsedQty = Number(writeOffQty);
+  const isWriteOffValid =
+    !Number.isNaN(parsedQty) && parsedQty >= 1 && parsedQty <= maxQty;
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["inventory"] });
@@ -63,7 +84,7 @@ export function InventoryRowActions({
       },
     }),
     onSuccess: () => {
-      toast.success("Lote puesto en cuarentena.");
+      toast.success("Lote bloqueado en cuarentena.");
       setMode(null);
       setNote("");
       invalidate();
@@ -104,66 +125,76 @@ export function InventoryRowActions({
     writeOffMutation.isPending;
 
   return (
-    <div className="flex items-center gap-1 whitespace-nowrap">
-      {inventory.status === "quarantined" ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 px-2 text-xs"
-          onClick={() => setMode("release")}
-          title="Liberar cuarentena"
-        >
-          <ShieldCheck className="size-3.5 mr-1 text-emerald-600" />
-          Liberar
-        </Button>
-      ) : inventory.status === "active" ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 px-2 text-xs"
-          onClick={() => setMode("quarantine")}
-          title="Enviar lote a cuarentena"
-        >
-          <ShieldAlert className="size-3.5 mr-1 text-amber-600" />
-          Cuarentena
-        </Button>
-      ) : null}
-
-      {Number(inventory.net_content) > 0 && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 px-2 text-xs"
-          onClick={() => {
-            setWriteOffQty("1");
-            setMode("write_off");
-          }}
-          title="Registrar baja o merma"
-        >
-          <ArchiveX className="size-3.5 mr-1 text-red-600" />
-          Baja
-        </Button>
-      )}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label="Acciones del lote"
+          >
+            <MoreVertical className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem
+            onSelect={() =>
+              navigate(
+                `/facility/${facilityId}/settings/product/${inventory.product.id}`,
+              )
+            }
+          >
+            <Eye className="size-4 mr-2 text-gray-500" />
+            Ver detalle del lote
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {inventory.status === "quarantined" ? (
+            <DropdownMenuItem onSelect={() => setMode("release")}>
+              <ShieldCheck className="size-4 mr-2 text-emerald-600" />
+              Desbloquear lote (Liberar)
+            </DropdownMenuItem>
+          ) : inventory.status === "active" ? (
+            <DropdownMenuItem onSelect={() => setMode("quarantine")}>
+              <ShieldAlert className="size-4 mr-2 text-amber-600" />
+              Bloquear lote (Cuarentena)
+            </DropdownMenuItem>
+          ) : null}
+          {maxQty > 0 && (
+            <DropdownMenuItem
+              className="text-red-600 focus:text-red-600"
+              onSelect={() => {
+                setWriteOffQty("1");
+                setMode("write_off");
+              }}
+            >
+              <ArchiveX className="size-4 mr-2" />
+              Registrar baja / merma
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       <Dialog open={mode !== null} onOpenChange={(o) => !o && setMode(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {mode === "quarantine" && "Enviar lote a cuarentena"}
-              {mode === "release" && "Liberar lote de cuarentena"}
+              {mode === "quarantine" && "Bloquear lote (Cuarentena)"}
+              {mode === "release" && "Desbloquear lote de cuarentena"}
               {mode === "write_off" && "Registrar baja / merma de inventario"}
             </DialogTitle>
             <DialogDescription>
               {inventory.product.product_knowledge.name} — Lote:{" "}
               {inventory.product.batch?.lot_number || "S/N"} (Existencia:{" "}
-              {inventory.net_content})
+              {Number.isInteger(maxQty) ? maxQty : maxQty.toFixed(2)}{" "}
+              {unitLabel})
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             {mode === "quarantine" && (
               <div className="space-y-2">
-                <Label>Motivo de cuarentena</Label>
+                <Label>Motivo de bloqueo (cuarentena)</Label>
                 <Select
                   value={quarantineReason}
                   onValueChange={setQuarantineReason}
@@ -190,14 +221,38 @@ export function InventoryRowActions({
             {mode === "write_off" && (
               <>
                 <div className="space-y-2">
-                  <Label>Cantidad a dar de baja</Label>
+                  <div className="flex items-center justify-between">
+                    <Label>Cantidad a dar de baja ({unitLabel})</Label>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-xs"
+                      onClick={() =>
+                        setWriteOffQty(
+                          String(
+                            Number.isInteger(maxQty)
+                              ? maxQty
+                              : Math.floor(maxQty),
+                          ),
+                        )
+                      }
+                    >
+                      Todo el lote ({Number.isInteger(maxQty) ? maxQty : maxQty})
+                    </Button>
+                  </div>
                   <Input
                     type="number"
                     min={1}
-                    max={Number(inventory.net_content)}
+                    max={maxQty}
                     value={writeOffQty}
                     onChange={(e) => setWriteOffQty(e.target.value)}
                   />
+                  {!isWriteOffValid && (
+                    <p className="text-xs text-red-600">
+                      Ingrese una cantidad entre 1 y {maxQty}.
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label>Motivo de baja / merma</Label>
@@ -246,7 +301,9 @@ export function InventoryRowActions({
             </Button>
             <Button
               variant={mode === "release" ? "primary" : "destructive"}
-              disabled={isPending}
+              disabled={
+                isPending || (mode === "write_off" && !isWriteOffValid)
+              }
               onClick={() => {
                 if (mode === "quarantine") {
                   quarantineMutation.mutate({
@@ -270,6 +327,6 @@ export function InventoryRowActions({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
