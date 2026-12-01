@@ -75,6 +75,7 @@ const createFormSchema = (
     base_unit: CodeSchema.optional().refine((val) => val !== undefined, {
       message: t("base_unit_is_required"),
     }),
+    control_type: z.string().nullable().optional(),
     names: z
       .array(
         z.object({
@@ -215,6 +216,7 @@ function ProductKnowledgeFormContent({
         code: existingData.code?.code ? existingData.code : null,
         base_unit: existingData.base_unit,
         min_stock: existingData.min_stock ?? null,
+        control_type: existingData.control_type ?? null,
         names: existingData.names || [],
         storage_guidelines: existingData.storage_guidelines || [],
         definitional:
@@ -232,6 +234,7 @@ function ProductKnowledgeFormContent({
       code: null,
       base_unit: undefined,
       min_stock: null,
+      control_type: null,
       definitional: null,
       status: ProductKnowledgeStatus.active,
       category: categorySlug,
@@ -551,6 +554,44 @@ function ProductKnowledgeFormContent({
                         </FormControl>
                         <FormDescription>
                           {t("pk_form_min_stock_description", { default: 10 })}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="control_type"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Control Sanitario (MPPS)</FormLabel>
+                        <Select
+                          onValueChange={(val) =>
+                            field.onChange(val === "none" ? null : val)
+                          }
+                          value={field.value || "none"}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Uso general (sin control)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">
+                              Uso general (sin control especial)
+                            </SelectItem>
+                            <SelectItem value="psychotropic">
+                              Psicotrópico (Récipe retenido MPPS)
+                            </SelectItem>
+                            <SelectItem value="narcotic">
+                              Estupefaciente (Récipe retenido MPPS)
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormDescription>
+                          Los medicamentos controlados exigen récipe retenido,
+                          cédula de quien retira y médico prescriptor.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

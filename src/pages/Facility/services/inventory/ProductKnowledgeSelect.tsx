@@ -14,10 +14,17 @@ import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowl
 
 const productKnowledgeMapper = (
   item: ProductKnowledgeBase,
-): BaseCategoryPickerDefinition => ({
-  ...item,
-  title: item.name,
-});
+): BaseCategoryPickerDefinition => {
+  const formDisplay = item.definitional?.dosage_form?.display;
+  const ctrlTag =
+    item.is_controlled || item.control_type ? " [Controlado MPPS]" : "";
+  return {
+    ...item,
+    title: formDisplay
+      ? `${item.name} — ${formDisplay}${ctrlTag}`
+      : `${item.name}${ctrlTag}`,
+  };
+};
 
 interface ProductKnowledgeSelectProps {
   value?: ProductKnowledgeBase;
@@ -73,6 +80,7 @@ export function ProductKnowledgeSelect({
         queryParams: {
           facility: facilityId,
           status: ProductKnowledgeStatus.active,
+          include_instance: true,
         },
       }}
       mapper={productKnowledgeMapper}

@@ -201,6 +201,10 @@ export interface MedicationDispenseCreate extends Omit<
   fully_dispensed: boolean;
   create_dispense_order?: MedicationDispenseOrderCreate;
   order?: string;
+  retained_prescription_number?: string;
+  recipient_name?: string;
+  recipient_cedula?: string;
+  prescriber?: string;
 }
 
 export interface MedicationDispenseUpsert extends Omit<

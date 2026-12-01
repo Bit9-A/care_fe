@@ -3,6 +3,10 @@ import { Form } from "@/components/ui/form";
 import useCurrentLocation from "@/pages/Facility/locations/utils/useCurrentLocation";
 import { BillMedicationsFooter } from "@/pages/Facility/services/pharmacy/billMedications/BillMedicationsFooter";
 import {
+  ControlledDispensePanel,
+  ControlledMetadata,
+} from "@/pages/Facility/services/pharmacy/billMedications/ControlledDispensePanel";
+import {
   BillMedicationsOtherItemsCard,
   BillMedicationsPrescriptionCard,
 } from "@/pages/Facility/services/pharmacy/billMedications/BillMedicationsPrescriptionCard";
@@ -11,6 +15,7 @@ import { BillMedicationsMode } from "@/pages/Facility/services/pharmacy/billMedi
 import { AddMedicationSheet } from "@/pages/Facility/services/pharmacy/components/AddMedicationSheet";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pill } from "lucide-react";
+import { useState } from "react";
 import {
   FieldErrors,
   GlobalError,
@@ -50,8 +55,38 @@ export default function BillMedicationsForm({ facilityId, mode }: Props) {
   });
 
   const otherItemsFields = form.watch("otherItems");
+  const prescriptionsWatched = form.watch("prescriptions");
   const hasMedications =
     prescriptionFields.length > 0 || otherItemsFields.length > 0;
+
+  const [controlledMeta, setControlledMeta] = useState<ControlledMetadata>({
+    retained_prescription_number: "",
+    recipient_name: "",
+    recipient_cedula_prefix: "V",
+    recipient_cedula_number: "",
+    prescriber: "",
+  });
+
+  const isItemControlled = (item: {
+    isSelected?: boolean;
+    productKnowledge?: { is_controlled?: boolean; control_type?: string | null } | null;
+    substitution?: {
+      substitutedProductKnowledge?: {
+        is_controlled?: boolean;
+        control_type?: string | null;
+      };
+    } | null;
+  }) => {
+    if (!item.isSelected) return false;
+    const pk =
+      item.substitution?.substitutedProductKnowledge ?? item.productKnowledge;
+    return Boolean(pk?.is_controlled || pk?.control_type);
+  };
+
+  const hasControlledItems = [
+    ...prescriptionsWatched.flatMap((p) => p.items),
+    ...otherItemsFields,
+  ].some(isItemControlled);
 
   const handleRemovePrescription = (index: number, prescriptionId: string) => {
     // Drop the prescription group from the form directly so edits made to the
@@ -66,7 +101,43 @@ export default function BillMedicationsForm({ facilityId, mode }: Props) {
       <form
         onSubmit={form.handleSubmit(
           (values) => {
-            if (!mode.isSubmitting) mode.submit(values);
+            if (mode.isSubmitting) return;
+            if (hasControlledItems) {
+              if (
+                !controlledMeta.retained_prescription_number.trim() ||
+                !controlledMeta.recipient_name.trim() ||
+                !controlledMeta.recipient_cedula_number.trim() ||
+                !controlledMeta.prescriber
+              ) {
+                toast.error(
+                  "Complete todos los campos obligatorios de Control Sanitario MPPS (récipe retenido, médico prescriptor, nombre y cédula de quien retira).",
+                );
+                return;
+              }
+              const cedula = `${controlledMeta.recipient_cedula_prefix}-${controlledMeta.recipient_cedula_number.trim()}`;
+              const attachControlled = (
+                item: (typeof values.otherItems)[number],
+              ) =>
+                isItemControlled(item)
+                  ? {
+                      ...item,
+                      retained_prescription_number:
+                        controlledMeta.retained_prescription_number.trim(),
+                      recipient_name: controlledMeta.recipient_name.trim(),
+                      recipient_cedula: cedula,
+                      prescriber: controlledMeta.prescriber,
+                    }
+                  : item;
+              values = {
+                ...values,
+                prescriptions: values.prescriptions.map((p) => ({
+                  ...p,
+                  items: p.items.map(attachControlled),
+                })),
+                otherItems: values.otherItems.map(attachControlled),
+              };
+            }
+            mode.submit(values);
           },
           (errors) => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -129,6 +200,14 @@ export default function BillMedicationsForm({ facilityId, mode }: Props) {
             })
           }
         />
+
+        {hasControlledItems && (
+          <ControlledDispensePanel
+            facilityId={facilityId}
+            value={controlledMeta}
+            onChange={setControlledMeta}
+          />
+        )}
 
         <div className="h-20" />
 

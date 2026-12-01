@@ -21,6 +21,7 @@ import prescriptionApi from "@/types/emr/prescription/prescriptionApi";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { navigate } from "raviger";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -39,6 +40,9 @@ export default function useBillMedications({
 }: Options) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(
+    null,
+  );
 
   const { data: account, refetch: refetchAccount } =
     usePatientDefaultBillingAccount({
@@ -91,7 +95,32 @@ export default function useBillMedications({
           : []),
       ];
 
-      const response = await dispenseMutation.mutateAsync(requests);
+      const signature = JSON.stringify({
+        items: items.filter((i) => i.isSelected).map((i) => ({
+          ref: i.reference_id,
+          lots: i.lots.map((l) => ({ id: l.item.id, qty: l.quantity })),
+          rec: i.retained_prescription_number,
+        })),
+        prescriptionsToComplete,
+      });
+      if (
+        !idempotencyRef.current ||
+        idempotencyRef.current.signature !== signature
+      ) {
+        idempotencyRef.current = {
+          signature,
+          key:
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        };
+      }
+
+      const response = await dispenseMutation.mutateAsync({
+        requests,
+        idempotencyKey: idempotencyRef.current.key,
+      });
+      idempotencyRef.current = null;
 
       const dispenseOrder = (response as DispenseOrderBatchResponse).results
         .map((item) => item.data?.order)
@@ -188,6 +217,14 @@ const getDispenseCreateRequests = ({
         create_dispense_order: {
           alternate_identifier: alternateIdentifier,
         },
+        ...(item.retained_prescription_number
+          ? {
+              retained_prescription_number: item.retained_prescription_number,
+              recipient_name: item.recipient_name,
+              recipient_cedula: item.recipient_cedula,
+              prescriber: item.prescriber,
+            }
+          : {}),
       };
 
       requests.push({
