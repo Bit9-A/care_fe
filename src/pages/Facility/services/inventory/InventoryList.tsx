@@ -49,6 +49,7 @@ import { MonetaryComponentType } from "@/types/base/monetaryComponent/monetaryCo
 import { INVENTORY_STATUS_COLORS } from "@/types/inventory/product/inventory";
 import inventoryApi from "@/types/inventory/product/inventoryApi";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
+import { InventoryRowActions } from "./InventoryActionsDialog";
 import { ProductKnowledgeSelect } from "./ProductKnowledgeSelect";
 
 const DEFAULT_MIN_STOCK = 10;
@@ -255,6 +256,7 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                 {!careConfig.inventory.freePublicHealth && (
                   <TableHead>{t("base_price")}</TableHead>
                 )}
+                <TableHead>{t("actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -266,17 +268,25 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                 return (
                   <TableRow key={inventory.id}>
                     <TableCell className="font-semibold">
-                      <Link
-                        href={`/facility/${facilityId}/settings/product/${inventory.product.id}`}
-                        basePath="/"
-                        className="flex items-center gap-2"
-                      >
-                        {inventory.product.product_knowledge.name}
-                        <CareIcon
-                          icon="l-external-link-alt"
-                          className="size-4 text-gray-500"
-                        />
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/facility/${facilityId}/settings/product/${inventory.product.id}`}
+                          basePath="/"
+                          className="flex items-center gap-2"
+                        >
+                          {inventory.product.product_knowledge.name}
+                          <CareIcon
+                            icon="l-external-link-alt"
+                            className="size-4 text-gray-500"
+                          />
+                        </Link>
+                        {(inventory.product.product_knowledge.is_controlled ||
+                          inventory.product.product_knowledge.control_type) && (
+                          <Badge variant="purple" className="text-xs">
+                            Psicotrópico / MPPS
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell
                       className={cn(
@@ -341,6 +351,13 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                         )}
                       </TableCell>
                     )}
+                    <TableCell>
+                      <InventoryRowActions
+                        facilityId={facilityId}
+                        locationId={locationId}
+                        inventory={inventory}
+                      />
+                    </TableCell>
                   </TableRow>
                 );
               })}

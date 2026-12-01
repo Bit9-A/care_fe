@@ -10,6 +10,7 @@ import BedsList from "@/pages/Facility/locations/BedsList";
 import { ManageQueuePage } from "@/pages/Facility/queues/ManageQueue";
 import QueuesIndex from "@/pages/Facility/queues/QueuesIndex";
 import { InventoryList } from "@/pages/Facility/services/inventory/InventoryList";
+import { ControlledLedgerPage } from "@/pages/Facility/services/pharmacy/ControlledLedgerPage";
 
 import { ExternalPurchasesList } from "@/pages/Facility/services/inventory/externalSupply/requestOrder/ExternalPurchasesList";
 import RequestOrderForm from "@/pages/Facility/services/inventory/externalSupply/requestOrder/RequestOrderForm";
@@ -175,6 +176,9 @@ const getRoutes = (facilityId: string, locationId: string) => ({
   // Inventory
   "/inventory/summary": () => (
     <InventoryList facilityId={facilityId} locationId={locationId} />
+  ),
+  "/inventory/controlled_ledger": () => (
+    <ControlledLedgerPage facilityId={facilityId} locationId={locationId} />
   ),
 
   "/inventory/internal/:type/orders/new": () => (

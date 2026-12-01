@@ -5,6 +5,7 @@ export const InventoryStatusOptions = [
   "active",
   "inactive",
   "entered_in_error",
+  "quarantined",
 ] as const;
 
 export type InventoryStatus = (typeof InventoryStatusOptions)[number];
@@ -13,6 +14,7 @@ export const INVENTORY_STATUS_COLORS = {
   active: "primary",
   inactive: "secondary",
   entered_in_error: "destructive",
+  quarantined: "orange",
 } as const satisfies Record<InventoryStatus, string>;
 
 interface InventoryBase {
@@ -22,6 +24,8 @@ interface InventoryBase {
 export interface InventoryRead extends InventoryBase {
   id: string;
   net_content: string;
+  status_reason?: string | null;
+  status_note?: string | null;
   product: ProductRead;
   location: LocationRead;
 }
