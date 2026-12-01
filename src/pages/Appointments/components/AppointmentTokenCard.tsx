@@ -223,9 +223,14 @@ const TokenCard = ({
               </div>
             )}
             <div>
+              {/* QR del turno: distinto al de la cita. Lleva el turno y su cola,
+                  que es lo que lee el escáner de la sala de espera. */}
               <QRCodeSVG
                 size={isLargeScreen ? 96 : 60}
-                value={patient?.id || ""}
+                value={JSON.stringify({
+                  tokenId: tokenOrAppointmentToken?.id,
+                  queueId: tokenOrAppointmentToken?.queue?.id,
+                })}
                 className="ml-2"
               />
             </div>

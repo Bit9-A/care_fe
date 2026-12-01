@@ -42,6 +42,7 @@ import {
 import { TokenStatus } from "@/types/tokens/token/token";
 import tokenQueueApi from "@/types/tokens/tokenQueue/tokenQueueApi";
 import query from "@/Utils/request/query";
+import { parseLocalDate } from "@/Utils/utils";
 import careConfig from "@careConfig";
 import { useQuery } from "@tanstack/react-query";
 import { formatDate } from "date-fns";
@@ -150,7 +151,10 @@ export function ManageQueuePage({
                   </div>
                   <span className="text-xs font-medium text-gray-500 break-all">
                     {!queue.system_generated && `${queue.name} - `}
-                    {formatDate(queue.date, "dd MMM yyyy")}
+                    {formatDate(
+                      parseLocalDate(queue.date) ?? new Date(queue.date),
+                      "dd MMM yyyy",
+                    )}
                   </span>
                 </div>
               </div>

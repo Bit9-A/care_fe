@@ -52,7 +52,7 @@ import { UserReadMinimal } from "@/types/user/user";
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import mutate from "@/Utils/request/mutate";
 import queryClient from "@/Utils/request/queryClient";
-import { dateQueryString } from "@/Utils/utils";
+import { dateQueryString, parseLocalDate } from "@/Utils/utils";
 import { queuePractitionerAtom } from "@/atoms/queuePractitionerAtom";
 import { PractitionerSelector } from "@/pages/Appointments/components/PractitionerSelector";
 import { startOfDay } from "date-fns";
@@ -324,7 +324,7 @@ export default function QueuesIndex({
               {t("date")}
             </label>
             <DatePicker
-              date={qParams.date ? new Date(qParams.date) : undefined}
+              date={parseLocalDate(qParams.date)}
               onChange={handleDateChange}
             />
           </div>

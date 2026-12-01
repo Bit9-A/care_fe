@@ -17,6 +17,14 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -129,6 +137,8 @@ export default function AppointmentDetail(props: Props) {
   const { hasPermission } = usePermissions();
   const [params, setQueryParams] = useQueryParams();
   const { showSuccess } = params;
+  // Tras generar el turno se ofrece imprimirlo en el acto.
+  const [printPromptOpen, setPrintPromptOpen] = useState(false);
   const [{ from_queue }] = useQueryParams();
 
   useShortcutSubContext("facility:appointment");
@@ -361,6 +371,7 @@ export default function AppointmentDetail(props: Props) {
                           queryClient.invalidateQueries({
                             queryKey: ["appointment", appointment.id],
                           });
+                          setPrintPromptOpen(true);
                         }}
                       />
                     </div>
@@ -569,6 +580,31 @@ export default function AppointmentDetail(props: Props) {
           </div>
         </div>
       </div>
+
+      <Dialog open={printPromptOpen} onOpenChange={setPrintPromptOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("token_generated_print_prompt")}</DialogTitle>
+            <DialogDescription>
+              {t("token_generated_print_prompt_description")}
+            </DialogDescription>
+          </DialogHeader>
+          {appointment.token?.number && (
+            <div id="print-prompt-card">
+              <TokenCard
+                appointment={appointment}
+                token={appointment.token}
+                facility={facility}
+              />
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPrintPromptOpen(false)}>
+              {t("not_now")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

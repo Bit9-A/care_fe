@@ -63,6 +63,10 @@ const SEARCH_MODE_IDENTIFIER = "identifier" as const;
 const SEARCH_MODE_ENCOUNTER = "encounter" as const;
 const ENCOUNTER_SEARCH_PATIENT_NAME = "name" as const;
 const ENCOUNTER_SEARCH_EXTERNAL_IDENTIFIER = "external_identifier" as const;
+// Pseudo-identificador: no es un PatientIdentifierConfig, se resuelve contra
+// `GET /api/v1/patient/?name=` para encontrar pacientes sin encuentros previos.
+const SEARCH_BY_NAME_KEY = "__patient_name__" as const;
+const VE_CEDULA_SYSTEM = "system.care.ohc.network/ve-cedula";
 
 type PatientSearchMode =
   typeof SEARCH_MODE_IDENTIFIER | typeof SEARCH_MODE_ENCOUNTER;
@@ -118,17 +122,18 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
     value?: string;
   }>({});
 
-  const selectedIdentifierConfig = useMemo(
-    () =>
+  const selectedIdentifierConfig = useMemo(() => {
+    // La búsqueda por nombre no es un identificador: no debe heredar el
+    // fallback a cédula ni el campo especial de cédula.
+    if (identifierSearch.config === SEARCH_BY_NAME_KEY) return undefined;
+    return (
       allIdentifierConfigs.find((c) => c.id === identifierSearch.config) ||
-      allIdentifierConfigs.find(
-        (c) => c.config.system === "system.care.ohc.network/ve-cedula",
-      ),
-    [allIdentifierConfigs, identifierSearch.config],
-  );
+      allIdentifierConfigs.find((c) => c.config.system === VE_CEDULA_SYSTEM)
+    );
+  }, [allIdentifierConfigs, identifierSearch.config]);
   const isCedulaSelected =
-    selectedIdentifierConfig?.config.system ===
-    "system.care.ohc.network/ve-cedula";
+    selectedIdentifierConfig?.config.system === VE_CEDULA_SYSTEM;
+  const isNameSearch = identifierSearch.config === SEARCH_BY_NAME_KEY;
 
   const normalizedSearchValue = useMemo(() => {
     const raw = identifierSearch.value?.trim() || "";
@@ -155,22 +160,47 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
     setEncounterSearch({ key: key as EncounterSearchKey, value });
   }, []);
 
-  const { data: patientList, isFetching } = useQuery({
-    queryKey: [
-      "patient-search",
-      facilityId,
-      identifierSearch.config,
-      normalizedSearchValue,
-    ],
-    queryFn: query.debounced(patientApi.search, {
-      body: {
-        config: identifierSearch.config,
-        value: normalizedSearchValue,
-        page_size: 20,
-      },
+  const { data: identifierSearchList, isFetching: isFetchingIdentifierSearch } =
+    useQuery({
+      queryKey: [
+        "patient-search",
+        facilityId,
+        identifierSearch.config,
+        normalizedSearchValue,
+      ],
+      queryFn: query.debounced(patientApi.search, {
+        body: {
+          config: identifierSearch.config,
+          value: normalizedSearchValue,
+          page_size: 20,
+        },
+      }),
+      enabled: !!(
+        !isNameSearch &&
+        identifierSearch.config &&
+        normalizedSearchValue
+      ),
+    });
+
+  const nameSearchValue = (identifierSearch.value || "").trim();
+
+  const { data: nameSearchList, isFetching: isFetchingNameSearch } = useQuery({
+    queryKey: ["patient-name-search", facilityId, nameSearchValue],
+    queryFn: query.debounced(patientApi.list, {
+      queryParams: { name: nameSearchValue, limit: 20, offset: 0 },
     }),
-    enabled: !!(identifierSearch.config && normalizedSearchValue),
+    enabled: isNameSearch && !!nameSearchValue,
   });
+
+  // Ambas búsquedas comparten la tabla de resultados del bloque de identificadores.
+  const patientList = isNameSearch
+    ? nameSearchList
+      ? { partial: false, results: nameSearchList.results }
+      : undefined
+    : identifierSearchList;
+  const isFetching = isNameSearch
+    ? isFetchingNameSearch
+    : isFetchingIdentifierSearch;
 
   const { data: cedulaLookup, isFetching: isFetchingCedulaLookup } = useQuery({
     queryKey: ["patient-cedula-lookup", cedulaNat, cedulaDigits],
@@ -238,8 +268,10 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
   ) => {
     navigate(`/facility/${facilityId}/patients/home`, {
       query: {
-        config: identifierSearch.config,
-        value: identifierSearch.value,
+        // La búsqueda por nombre no es un identificador: no se arrastra al query.
+        ...(isNameSearch
+          ? {}
+          : { config: identifierSearch.config, value: identifierSearch.value }),
         phone_number: patient.phone_number,
         year_of_birth:
           yearOfBirth ||
@@ -450,7 +482,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                           type="text"
                           inputMode="numeric"
                           autoFocus
-                          placeholder="Número de cédula"
+                          placeholder={t("cedula_number")}
                           value={cedulaDigits}
                           onChange={(e) => {
                             const raw = e.target.value.trim().toUpperCase();
@@ -538,7 +570,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                 </TableHead>
                                 <TableHead>
                                   {selectedIdentifierConfig?.config.display ||
-                                    "Cédula de Identidad"}
+                                    t("cedula_identity")}
                                 </TableHead>
                                 {canCreatePatient && (
                                   <TableHead className="w-[260px] text-right">
@@ -550,7 +582,9 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                             <TableBody>
                               <TableRow
                                 className={
-                                  canCreatePatient ? "cursor-pointer" : undefined
+                                  canCreatePatient
+                                    ? "cursor-pointer"
+                                    : undefined
                                 }
                                 onClick={
                                   canCreatePatient
@@ -577,7 +611,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                 <TableCell className="font-medium">
                                   {resolvedPrefill.name}
                                   <p className="text-xs text-gray-500">
-                                    Sin registro en este centro
+                                    {t("no_record_in_this_center")}
                                   </p>
                                 </TableCell>
                                 <TableCell className="text-gray-700">
@@ -612,15 +646,18 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                               {t("no_patient_record_found")}
                             </h3>
                             <p className="text-sm text-gray-500 mb-6">
-                              {t("no_patient_record_text", {
-                                text: getSearchOptions(
-                                  t,
-                                  identifierSearch,
-                                  allIdentifierConfigs,
-                                ).find(
-                                  (opt) => opt.key === identifierSearch.config,
-                                )?.display,
-                              })}
+                              {isNameSearch
+                                ? t("no_patient_found_by_name")
+                                : t("no_patient_record_text", {
+                                    text: getSearchOptions(
+                                      t,
+                                      identifierSearch,
+                                      allIdentifierConfigs,
+                                    ).find(
+                                      (opt) =>
+                                        opt.key === identifierSearch.config,
+                                    )?.display,
+                                  })}
                             </p>
                             <AddPatientButton
                               facilityId={facilityId}
@@ -947,31 +984,9 @@ const getSearchOptions = (
   configs: PatientIdentifierConfig[],
 ) => {
   const filtered = configs.filter(
-    ({ config }) =>
-      config.display !== "Patient Name" &&
-      !config.system?.includes("patient-name"),
+    ({ config }) => !config.system?.includes("patient-name"),
   );
-  // Cédula de Identidad first, then phone number, then other configs
-  return [
-    ...filtered.filter(
-      ({ config }) => config.system === "system.care.ohc.network/ve-cedula",
-    ),
-    ...filtered.filter(
-      ({ config }) =>
-        config.auto_maintained &&
-        config.system === careConfig.phoneNumberConfigSystem,
-    ),
-    ...filtered.filter(
-      ({ config }) =>
-        config.auto_maintained &&
-        config.system !== careConfig.phoneNumberConfigSystem,
-    ),
-    ...filtered.filter(
-      (c) =>
-        !c.config.auto_maintained &&
-        c.config.system !== "system.care.ohc.network/ve-cedula",
-    ),
-  ].map((c) => ({
+  const toOption = (c: PatientIdentifierConfig) => ({
     key: c.id,
     type:
       c.config.system === careConfig.phoneNumberConfigSystem
@@ -981,7 +996,44 @@ const getSearchOptions = (
     value:
       searchIdentifier.config === c.id ? (searchIdentifier.value ?? "") : "",
     display: c.config.display,
-  }));
+  });
+
+  // Cédula de Identidad first, then name, then phone number, then the rest.
+  return [
+    ...filtered
+      .filter(({ config }) => config.system === VE_CEDULA_SYSTEM)
+      .map(toOption),
+    {
+      key: SEARCH_BY_NAME_KEY,
+      type: "text" as const,
+      placeholder: t("search_by_patient_name"),
+      value:
+        searchIdentifier.config === SEARCH_BY_NAME_KEY
+          ? (searchIdentifier.value ?? "")
+          : "",
+      display: t("patient_name"),
+    },
+    ...filtered
+      .filter(
+        ({ config }) =>
+          config.auto_maintained &&
+          config.system === careConfig.phoneNumberConfigSystem,
+      )
+      .map(toOption),
+    ...filtered
+      .filter(
+        ({ config }) =>
+          config.auto_maintained &&
+          config.system !== careConfig.phoneNumberConfigSystem,
+      )
+      .map(toOption),
+    ...filtered
+      .filter(
+        (c) =>
+          !c.config.auto_maintained && c.config.system !== VE_CEDULA_SYSTEM,
+      )
+      .map(toOption),
+  ];
 };
 
 const getEncounterSearchOptions = (
