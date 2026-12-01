@@ -15,12 +15,17 @@ import useFilters from "@/hooks/useFilters";
 
 import { getPermissions } from "@/common/Permissions";
 
-import query from "@/Utils/request/query";
 import { usePermissions } from "@/context/PermissionContext";
 import { FacilityListRead } from "@/types/facility/facility";
 import facilityApi from "@/types/facility/facilityApi";
+import query from "@/Utils/request/query";
 
 import useAuthUser from "@/hooks/useAuthUser";
+import {
+  FACILITY_FILTER_PARAMS,
+  facilityFilterBadges,
+} from "@/pages/Facility/components/facilityFilterBadges";
+import { FacilityFiltersBar } from "@/pages/Facility/components/FacilityFiltersBar";
 import { Settings } from "lucide-react";
 import AddFacilitySheet from "./components/AddFacilitySheet";
 import EntityBadge from "./components/EntityBadge";
@@ -44,8 +49,14 @@ export default function OrganizationFacilities({
     authUser?.permissions || [],
   );
 
-  const { qParams, Pagination, advancedFilter, resultsPerPage, updateQuery } =
-    useFilters({ limit: 15, disableCache: true });
+  const {
+    qParams,
+    Pagination,
+    FilterBadges,
+    removeFilters,
+    resultsPerPage,
+    updateQuery,
+  } = useFilters({ limit: 15, disableCache: true });
 
   const { data: facilities, isFetching } = useQuery({
     queryKey: ["organizationFacilities", id, qParams],
@@ -55,8 +66,15 @@ export default function OrganizationFacilities({
         limit: resultsPerPage,
         offset: ((qParams.page || 1) - 1) * resultsPerPage,
         organization: id,
-        name: qParams.name,
-        ...advancedFilter.filter,
+        ...(qParams.name && { name: qParams.name }),
+        ...(qParams.facility_type && { facility_type: qParams.facility_type }),
+        ...(qParams.classification && {
+          classification: qParams.classification,
+        }),
+        ...(qParams.features && { features: qParams.features }),
+        ...(qParams.specialties && { specialties: qParams.specialties }),
+        ...(qParams.open_now === "true" && { open_now: "true" }),
+        ...(qParams.open_days && { open_days: qParams.open_days }),
       },
     }),
     enabled: !!id,
@@ -87,23 +105,41 @@ export default function OrganizationFacilities({
               {canCreateFacility && <AddFacilitySheet organizationId={id} />}
             </div>
 
-            <div className="flex gap-2">
-              <SearchInput
-                options={[
-                  {
-                    key: "name",
-                    type: "text",
-                    placeholder: t("search_by_facility_name"),
-                    value: qParams.name || "",
-                    display: t("name"),
-                  },
-                ]}
-                onSearch={(key, value) =>
-                  updateQuery({
-                    [key]: value || undefined,
-                  })
-                }
-                className="w-full max-w-sm"
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <SearchInput
+                  options={[
+                    {
+                      key: "name",
+                      type: "text",
+                      placeholder: t("search_by_facility_name"),
+                      value: qParams.name || "",
+                      display: t("name"),
+                    },
+                  ]}
+                  onSearch={(key, value) =>
+                    updateQuery({
+                      [key]: value || undefined,
+                    })
+                  }
+                  className="w-full max-w-sm"
+                />
+                <FacilityFiltersBar
+                  showFacilityType
+                  optionsSource="organization"
+                  organizationId={id}
+                  facilityType={qParams.facility_type}
+                  classification={qParams.classification}
+                  features={qParams.features}
+                  specialties={qParams.specialties}
+                  openNow={qParams.open_now}
+                  openDays={qParams.open_days}
+                  onChange={updateQuery}
+                />
+              </div>
+              <FilterBadges
+                badges={(utils) => facilityFilterBadges(utils, qParams, t)}
+                onClearAll={() => removeFilters(FACILITY_FILTER_PARAMS)}
               />
             </div>
 

@@ -14,7 +14,7 @@ import { humanizeStrings } from "@/Utils/utils";
 
 export type FilterState = Record<string, unknown>;
 
-interface FilterBadgeProps {
+export interface FilterBadgeProps {
   name: string;
   value?: string;
   paramKey: string | string[];
@@ -196,9 +196,16 @@ export default function useFilters({
   const FilterBadges = ({
     badges,
     children,
+    onClearAll,
   }: {
     badges: (utils: typeof badgeUtils) => FilterBadgeProps[];
     children?: React.ReactNode;
+    /**
+     * Replaces the default "clear all" action. `removeFilters()` wipes every
+     * query param, which also drops params the page needs but does not treat as
+     * filters (e.g. the selected organization).
+     */
+    onClearAll?: () => void;
   }) => {
     const compiledBadges = badges(badgeUtils);
     const { t } = useTranslation();
@@ -230,7 +237,7 @@ export default function useFilters({
           <button
             id="clear-all-filters"
             className="rounded-full border border-secondary-300 bg-white px-2 py-1 text-xs text-secondary-600 hover:text-secondary-800"
-            onClick={() => removeFilters()}
+            onClick={onClearAll ?? (() => removeFilters())}
           >
             {t("clear_all_filters")}
           </button>
