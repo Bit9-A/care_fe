@@ -66,73 +66,70 @@ export default function RequestOrderTable({
     <Table className="text-sm">
       <TableHeader>
         <TableRow>
-          <TableHead className="py-2 px-2.5">{t("name")}</TableHead>
-          <TableHead className="py-2 px-2.5">
-            {internal ? t("origin") : t("supplier")}
+          <TableHead className="py-2 px-3">
+            {t("name")} / {internal ? t("origin") : t("supplier")}
           </TableHead>
-          <TableHead className="py-2 px-2.5">{t("deliver_to")}</TableHead>
-          <TableHead className="py-2 px-2.5">{t("status")}</TableHead>
-          <TableHead className="py-2 px-2.5">{t("priority")}</TableHead>
-          <TableHead className="py-2 px-2.5">
-            {t("tags", { count: 2 })}
+          <TableHead className="py-2 px-3 whitespace-nowrap">
+            {t("status")}
           </TableHead>
-          <TableHead className="py-2 px-2.5">{t("created_by")}</TableHead>
-          <TableHead className="py-2 px-2.5">{t("actions")}</TableHead>
+          <TableHead className="py-2 px-3 whitespace-nowrap">
+            {t("created_by")}
+          </TableHead>
+          <TableHead className="py-2 px-3 text-right whitespace-nowrap">
+            {t("actions")}
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {requests.map((request: RequestOrderRetrieve) => (
           <TableRow key={request.id}>
-            <TableCell
-              className="py-2 px-2.5 font-medium max-w-[180px] truncate"
-              title={request.name}
-            >
-              {request.name}
+            <TableCell className="py-2.5 px-3">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span
+                  className="font-medium text-gray-900 truncate max-w-[340px]"
+                  title={request.name}
+                >
+                  {request.name}
+                </span>
+                <span
+                  className="text-xs text-gray-500 truncate max-w-[340px]"
+                  title={`${request.supplier?.name || request.origin?.name || "-"} → ${request.destination.name}`}
+                >
+                  {request.supplier?.name || request.origin?.name || "-"} →{" "}
+                  {request.destination.name}
+                </span>
+              </div>
             </TableCell>
-            <TableCell
-              className="py-2 px-2.5 max-w-[140px] truncate"
-              title={request.supplier?.name || request.origin?.name}
-            >
-              {request.supplier?.name || request.origin?.name}
+            <TableCell className="py-2.5 px-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={REQUEST_ORDER_STATUS_COLORS[request.status]}
+                  className="text-xs whitespace-nowrap"
+                >
+                  {t(request.status)}
+                </Badge>
+                <Badge
+                  variant={REQUEST_ORDER_PRIORITY_COLORS[request.priority]}
+                  className="text-xs whitespace-nowrap"
+                >
+                  {t(request.priority)}
+                </Badge>
+                <TagAssignmentSheet
+                  entityType="request_order"
+                  entityId={request.id}
+                  facilityId={facilityId}
+                  currentTags={request.tags ?? []}
+                  onUpdate={() => {
+                    queryClient.invalidateQueries({
+                      queryKey: ["requestOrders", locationId, internal],
+                    });
+                  }}
+                />
+              </div>
             </TableCell>
-            <TableCell
-              className="py-2 px-2.5 max-w-[120px] truncate"
-              title={request.destination.name}
-            >
-              {request.destination.name}
-            </TableCell>
-            <TableCell className="py-2 px-2.5 whitespace-nowrap">
-              <Badge
-                variant={REQUEST_ORDER_STATUS_COLORS[request.status]}
-                className="text-xs"
-              >
-                {t(request.status)}
-              </Badge>
-            </TableCell>
-            <TableCell className="py-2 px-2.5 whitespace-nowrap">
-              <Badge
-                variant={REQUEST_ORDER_PRIORITY_COLORS[request.priority]}
-                className="text-xs"
-              >
-                {t(request.priority)}
-              </Badge>
-            </TableCell>
-            <TableCell className="py-2 px-2.5 max-w-[130px]">
-              <TagAssignmentSheet
-                entityType="request_order"
-                entityId={request.id}
-                facilityId={facilityId}
-                currentTags={request.tags ?? []}
-                onUpdate={() => {
-                  queryClient.invalidateQueries({
-                    queryKey: ["requestOrders", locationId, internal],
-                  });
-                }}
-              />
-            </TableCell>
-            <TableCell className="py-2 px-2.5 whitespace-nowrap">
+            <TableCell className="py-2.5 px-3 whitespace-nowrap">
               <div className="flex flex-col text-xs">
-                <span className="font-medium truncate max-w-[110px]">
+                <span className="font-medium text-gray-800">
                   {formatName(request.created_by)}
                 </span>
                 <span className="text-[11px] text-gray-500">
@@ -140,11 +137,11 @@ export default function RequestOrderTable({
                 </span>
               </div>
             </TableCell>
-            <TableCell className="py-2 px-2.5 whitespace-nowrap">
+            <TableCell className="py-2.5 px-3 text-right whitespace-nowrap">
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 px-2 text-xs shadow-sm font-medium text-gray-950"
+                className="h-7 px-2.5 text-xs shadow-sm font-medium text-gray-950"
                 onClick={() =>
                   navigate(
                     getInventoryBasePath(

@@ -63,69 +63,69 @@ export default function DeliveryOrderTable({
     <Table className="text-sm">
       <TableHeader>
         <TableRow>
-          <TableHead className="py-2 px-2.5">{t("name")}</TableHead>
-          <TableHead className="py-2 px-2.5">
-            {internal ? t("origin") : t("supplier")}
+          <TableHead className="py-2 px-3">
+            {t("name")} / {internal ? t("origin") : t("supplier")}
           </TableHead>
-          <TableHead className="py-2 px-2.5">{t("deliver_to")}</TableHead>
-          <TableHead className="py-2 px-2.5">{t("status")}</TableHead>
-          <TableHead className="py-2 px-2.5">
-            {t("tags", { count: 2 })}
+          <TableHead className="py-2 px-3 whitespace-nowrap">
+            {t("status")}
           </TableHead>
-          <TableHead className="py-2 px-2.5">{t("created_by")}</TableHead>
-          <TableHead className="py-2 px-2.5">{t("actions")}</TableHead>
+          <TableHead className="py-2 px-3 whitespace-nowrap">
+            {t("created_by")}
+          </TableHead>
+          <TableHead className="py-2 px-3 text-right whitespace-nowrap">
+            {t("actions")}
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {deliveries.map((delivery: DeliveryOrderRetrieve) => (
           <TableRow key={delivery.id}>
-            <TableCell
-              className="py-2 px-2.5 font-medium max-w-[200px] truncate"
-              title={delivery.name}
-            >
-              {delivery.name}
+            <TableCell className="py-2.5 px-3">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span
+                  className="font-medium text-gray-900 truncate max-w-[340px]"
+                  title={delivery.name}
+                >
+                  {delivery.name}
+                </span>
+                <span
+                  className="text-xs text-gray-500 truncate max-w-[340px]"
+                  title={`${delivery.supplier?.name || delivery.origin?.name || "-"} → ${delivery.destination.name}`}
+                >
+                  {delivery.supplier?.name || delivery.origin?.name || "-"} →{" "}
+                  {delivery.destination.name}
+                </span>
+              </div>
             </TableCell>
-            <TableCell
-              className="py-2 px-2.5 max-w-[160px] truncate"
-              title={delivery.supplier?.name || delivery.origin?.name}
-            >
-              {delivery.supplier?.name || delivery.origin?.name}
+            <TableCell className="py-2.5 px-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={DELIVERY_ORDER_STATUS_COLORS[delivery.status]}
+                  className="text-xs whitespace-nowrap"
+                >
+                  {t(delivery.status)}
+                </Badge>
+                <TagAssignmentSheet
+                  entityType="delivery_order"
+                  entityId={delivery.id}
+                  facilityId={facilityId}
+                  currentTags={delivery.tags ?? []}
+                  onUpdate={() => {
+                    queryClient.invalidateQueries({
+                      queryKey: [
+                        "deliveryOrders",
+                        locationId,
+                        internal,
+                        ...(isRequester ? [isRequester] : []),
+                      ],
+                    });
+                  }}
+                />
+              </div>
             </TableCell>
-            <TableCell
-              className="py-2 px-2.5 max-w-[130px] truncate"
-              title={delivery.destination.name}
-            >
-              {delivery.destination.name}
-            </TableCell>
-            <TableCell className="py-2 px-2.5 whitespace-nowrap">
-              <Badge
-                variant={DELIVERY_ORDER_STATUS_COLORS[delivery.status]}
-                className="text-xs"
-              >
-                {t(delivery.status)}
-              </Badge>
-            </TableCell>
-            <TableCell className="py-2 px-2.5 max-w-[140px]">
-              <TagAssignmentSheet
-                entityType="delivery_order"
-                entityId={delivery.id}
-                facilityId={facilityId}
-                currentTags={delivery.tags ?? []}
-                onUpdate={() => {
-                  queryClient.invalidateQueries({
-                    queryKey: [
-                      "deliveryOrders",
-                      locationId,
-                      internal,
-                      ...(isRequester ? [isRequester] : []),
-                    ],
-                  });
-                }}
-              />
-            </TableCell>
-            <TableCell className="py-2 px-2.5 whitespace-nowrap">
+            <TableCell className="py-2.5 px-3 whitespace-nowrap">
               <div className="flex flex-col text-xs">
-                <span className="font-medium truncate max-w-[120px]">
+                <span className="font-medium text-gray-800">
                   {formatName(delivery.created_by)}
                 </span>
                 <span className="text-[11px] text-gray-500">
@@ -133,11 +133,11 @@ export default function DeliveryOrderTable({
                 </span>
               </div>
             </TableCell>
-            <TableCell className="py-2 px-2.5 whitespace-nowrap">
+            <TableCell className="py-2.5 px-3 text-right whitespace-nowrap">
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 px-2 text-xs"
+                className="h-7 px-2.5 text-xs"
                 onClick={() =>
                   navigate(
                     getInventoryBasePath(
