@@ -10,7 +10,11 @@ import { Button } from "@/components/ui/button";
 
 import query from "@/Utils/request/query";
 import { HttpMethod } from "@/Utils/request/types";
-import { mergeAutocompleteOptions } from "@/Utils/utils";
+import {
+  mergeAutocompleteOptions,
+  VENEZUELA_CENTER,
+  VENEZUELA_DEFAULT_ZOOM,
+} from "@/Utils/utils";
 
 interface LocationPickerProps {
   latitude?: number;
@@ -20,6 +24,9 @@ interface LocationPickerProps {
   onGetCurrentLocation?: () => void;
 }
 
+const LOCATION_FOCUS_ZOOM = 15;
+
+// Bias address search to Venezuela; the picker itself opens on the country.
 const osmSearchLocationApi = {
   baseUrl: "https://nominatim.openstreetmap.org",
   path: "/search",
@@ -47,6 +54,7 @@ export default function GeoLocationPicker({
         format: "json",
         q: searchQuery,
         limit: 5,
+        countrycodes: "ve",
       },
     }),
     enabled: selectedLocation !== searchQuery && searchQuery.trim().length >= 3,
@@ -66,6 +74,11 @@ export default function GeoLocationPicker({
     },
     [searchResults, onLocationSelect],
   );
+
+  const coordinates: [number, number] | undefined =
+    latitude !== undefined && longitude !== undefined
+      ? [latitude, longitude]
+      : undefined;
 
   return (
     <div className="space-y-4">
@@ -123,14 +136,12 @@ export default function GeoLocationPicker({
       <div className="h-[25rem] w-full rounded-lg border border-gray-200 overflow-hidden">
         <Map
           height={400}
-          center={latitude && longitude ? [latitude, longitude] : undefined}
-          defaultZoom={16}
+          center={coordinates ?? VENEZUELA_CENTER}
+          zoom={coordinates ? LOCATION_FOCUS_ZOOM : VENEZUELA_DEFAULT_ZOOM}
           onClick={({ latLng: [lat, lng] }) => onLocationSelect(lat, lng)}
         >
           <ZoomControl />
-          {latitude && longitude && (
-            <Marker width={40} anchor={[latitude, longitude]} />
-          )}
+          {coordinates && <Marker width={40} anchor={coordinates} />}
         </Map>
       </div>
       <p className="text-sm text-gray-500">

@@ -110,7 +110,7 @@ export function GeoSaludMap({
   const isDesktop = useBreakpoints({ default: false, lg: true });
   const containerRef = useRef<HTMLDivElement>(null);
   const isAnimatingRef = useRef(false);
-  const [mapStyle, setMapStyle] = useState<MapStyleId>("voyager");
+  const [mapStyle, setMapStyle] = useState<MapStyleId>("osm");
   const [activePinId, setActivePinId] = useState<string | null>(null);
   const [legendOverride, setLegendOverride] = useState<boolean | null>(null);
 

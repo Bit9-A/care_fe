@@ -2,8 +2,13 @@ import {
   isValidLatitude,
   isValidLongitude,
   stringifyNestedObject,
+  VENEZUELA_CENTER,
+  VENEZUELA_DEFAULT_ZOOM,
 } from "@/Utils/utils";
 import { FacilityListRead } from "@/types/facility/facility";
+
+// Re-exported for Organization pages that still import the geo defaults here.
+export { VENEZUELA_CENTER, VENEZUELA_DEFAULT_ZOOM };
 
 export type LocationFilterStatus = "all" | "located" | "unlocated";
 
@@ -62,8 +67,6 @@ export interface ClusterMapMarker {
 
 export type MapMarkerItem = SingleMapMarker | ClusterMapMarker;
 
-export const VENEZUELA_CENTER: [number, number] = [7.15, -66.58];
-export const VENEZUELA_DEFAULT_ZOOM = 6;
 export const FACILITY_FOCUS_ZOOM = 15;
 export const MIN_MAP_ZOOM = 3;
 export const MAX_MAP_ZOOM = 18;
