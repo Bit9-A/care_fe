@@ -91,7 +91,7 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
   /**
    * Shares `OrganizationLayout`'s cache key, so this is a cache hit rather than
    * a second request; the layout's render-prop does not expose the org object.
-   * It carries exactly what the ASIC derivation needs: `has_children` and
+   * It carries exactly what the ASIC derivation needs: `level_cache` and
    * `parent.id` (external ids).
    */
   const { data: routeOrg } = useQuery({
