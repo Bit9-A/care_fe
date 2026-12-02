@@ -19,6 +19,7 @@ export const FACILITY_FILTER_PARAMS = [
   "classification",
   "features",
   "specialties",
+  "asics",
   "open_now",
   "open_days",
 ];
@@ -93,6 +94,13 @@ export function facilityFilterBadges(
         ? t("specialties_selected", {
             count: splitFilter(qParams.specialties).length,
           })
+        : "",
+    ),
+    value(
+      "asics",
+      "asics",
+      qParams.asics
+        ? t("asic_selected", { count: splitFilter(qParams.asics).length })
         : "",
     ),
     value("open_now", "open_now", qParams.open_now === "true" ? t("yes") : ""),

@@ -42,6 +42,7 @@ import {
 } from "@/types/facility/facility";
 import facilityApi from "@/types/facility/facilityApi";
 import publicFacilityApi from "@/types/facility/publicFacilityApi";
+import organizationApi from "@/types/organization/organizationApi";
 import specialtyApi from "@/types/specialty/specialtyApi";
 
 /**
@@ -109,6 +110,8 @@ interface FacilityFiltersBarProps {
   features?: string;
   /** Joined specialty external ids (UUIDs, OR semantics). */
   specialties?: string;
+  /** Joined ASIC organization external ids (UUIDs, OR semantics). */
+  asics?: string;
   /** `true` only while the "open now" filter is active. */
   openNow?: string;
   /** Joined ISO weekdays, e.g. `0,5`. */
@@ -121,6 +124,18 @@ interface FacilityFiltersBarProps {
    * state would desync if this bar cleared the param.
    */
   showFacilityType?: boolean;
+  /**
+   * Renders the ASIC selector inside the panel. Off by default: the public
+   * `/nearby_facilities` page must not expose it, and its parent scope is only
+   * meaningful on the organization pages.
+   */
+  showAsic?: boolean;
+  /**
+   * Organization whose `govt` children populate the ASIC options, derived by
+   * the page via `deriveAsicScope`. Without it there is no ASIC layer for the
+   * route, so the group renders nothing at all.
+   */
+  asicParentId?: string;
   /**
    * Which `filter_options` endpoint describes the available values. The public
    * page must use the public route; authenticated pages use the facility route.
@@ -135,10 +150,13 @@ export function FacilityFiltersBar({
   classification,
   features,
   specialties,
+  asics,
   openNow,
   openDays,
   facilityType,
   showFacilityType = false,
+  showAsic = false,
+  asicParentId,
   optionsSource = "public",
   organizationId,
   onChange,
@@ -153,6 +171,7 @@ export function FacilityFiltersBar({
   );
   const featureIds = useMemo(() => parseList(features), [features]);
   const specialtyIds = useMemo(() => parseList(specialties), [specialties]);
+  const asicIds = useMemo(() => parseList(asics), [asics]);
   const openDayValues = useMemo(
     () =>
       parseList(openDays)
@@ -181,18 +200,21 @@ export function FacilityFiltersBar({
   }, [classification, classificationApplicable]);
 
   /**
-   * Which values actually exist in the current scope. Only `organization` is
-   * sent: these lists describe the whole scope, so passing the other active
-   * filters would make options disappear as the user narrows the search.
+   * Which values actually exist in the current scope. Only `organization` and
+   * `asics` are sent: these lists describe the scope, so passing the other
+   * active filters would make options disappear as the user narrows the
+   * search. `organization` here is the value the page derives for its list
+   * query, and `asics` keeps the counts aligned with what is visible once a
+   * selection narrows the scope.
    */
   const { data: filterOptions } = useQuery({
-    queryKey: ["facility-filter-options", optionsSource, organizationId],
+    queryKey: ["facility-filter-options", optionsSource, organizationId, asics],
     queryFn: query(
       optionsSource === "organization"
         ? facilityApi.filterOptions
         : publicFacilityApi.filterOptions,
       {
-        queryParams: { organization: organizationId },
+        queryParams: { organization: organizationId, asics },
         // Optional enrichment: it falls back to the full catalog, so a failure
         // here must not surface an error toast.
         silent: true,
@@ -292,11 +314,56 @@ export function FacilityFiltersBar({
   const specialtiesUnavailable =
     specialtyOptions.length === 0 && specialtyIds.length === 0;
 
+  /**
+   * ASIC options are the `govt` children of the derived parent. `org_type`
+   * must be sent explicitly: the public organization endpoint does not filter
+   * by type and would otherwise mix in `role`/`product_supplier` children. An
+   * empty `parent` is rewritten server-side into `parent__isnull` (a query for
+   * root organizations), so the request is disabled until the page provides a
+   * real parent id.
+   */
+  const { data: asicOrganizations } = useQuery({
+    queryKey: ["asic-organizations", asicParentId],
+    queryFn: query(organizationApi.getPublicOrganizations, {
+      queryParams: { parent: asicParentId, org_type: "govt", limit: 200 },
+    }),
+    enabled: showAsic && !!asicParentId,
+  });
+
+  const asicOptions = useMemo(() => {
+    // `org.id` is the external_id, the same value the `asics` param carries.
+    // Names are only labels here; keys are always ids.
+    const children = (asicOrganizations?.results ?? []).map((organization) => ({
+      label: organization.name,
+      value: organization.id,
+    }));
+
+    // A selection can outlive the data (bookmarked URL, org re-parented): keep
+    // it visible instead of blanking the control.
+    const known = new Set(children.map((option) => option.value));
+    const missingSelection = asicIds
+      .filter((id) => !known.has(id))
+      .map((id) => ({ label: id, value: id }));
+
+    return [...children, ...missingSelection];
+  }, [asicOrganizations, asicIds]);
+
+  /**
+   * The one state `no_asic_available` describes under the group's render gate:
+   * the parent loaded with no `govt` children, yet a stale selection keeps the
+   * control visible (its chips fall back to raw ids). While the request is in
+   * flight the payload is `undefined`, not "unavailable".
+   */
+  const asicsUnavailable =
+    asicOrganizations !== undefined &&
+    (asicOrganizations.results?.length ?? 0) === 0;
+
   const currentValues: Record<string, string | undefined> = {
     facility_type: facilityType || undefined,
     classification: classification || undefined,
     features: features || undefined,
     specialties: specialties || undefined,
+    asics: asics || undefined,
     open_now: openNow || undefined,
     open_days: openDays || undefined,
   };
@@ -315,6 +382,7 @@ export function FacilityFiltersBar({
     (classificationIds.length ? 1 : 0) +
     (featureIds.length ? 1 : 0) +
     (specialtyIds.length ? 1 : 0) +
+    (showAsic && asicIds.length ? 1 : 0) +
     (openNow === "true" ? 1 : 0) +
     (openDayValues.length ? 1 : 0);
 
@@ -336,6 +404,9 @@ export function FacilityFiltersBar({
     // Only the mode that renders the type selector owns that param. Clearing it
     // elsewhere would desync `OrganizationFilter`'s local state.
     if (showFacilityType) cleared.facility_type = undefined;
+    // Same ownership rule for the ASIC group: the public page never carries
+    // the param through this panel, so it must never clear it either.
+    if (showAsic) cleared.asics = undefined;
     emit(cleared);
   };
 
@@ -430,6 +501,24 @@ export function FacilityFiltersBar({
           translationBasekey="specialties"
         />
       </div>
+
+      {showAsic && asicParentId && asicOptions.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-sm font-medium text-gray-900">{t("asic")}</div>
+          <MultiSelect
+            options={asicOptions}
+            value={asicIds}
+            onValueChange={(values) => emit({ asics: joinList(values) })}
+            placeholder={
+              asicsUnavailable ? t("no_asic_available") : t("select_asic")
+            }
+            selectionSummary={t("asic_selected", {
+              count: asicIds.length,
+            })}
+            translationBasekey="asic"
+          />
+        </div>
+      )}
 
       <div className="space-y-2">
         <div className="text-sm font-medium text-gray-900">

@@ -26,8 +26,10 @@ import {
 } from "@/pages/Facility/components/facilityFilterBadges";
 import { FacilityFiltersBar } from "@/pages/Facility/components/FacilityFiltersBar";
 import facilityApi from "@/types/facility/facilityApi";
+import organizationApi from "@/types/organization/organizationApi";
 import query from "@/Utils/request/query";
 
+import { deriveAsicScope } from "./components/asicScope";
 import EntityBadge from "./components/EntityBadge";
 import { GeoSaludFacilityDetail } from "./components/GeoSaludFacilityDetail";
 import { GeoSaludFacilityList } from "./components/GeoSaludFacilityList";
@@ -86,9 +88,29 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
     null,
   );
 
+  /**
+   * Shares `OrganizationLayout`'s cache key, so this is a cache hit rather than
+   * a second request; the layout's render-prop does not expose the org object.
+   * It carries exactly what the ASIC derivation needs: `has_children` and
+   * `parent.id` (external ids).
+   */
+  const { data: routeOrg } = useQuery({
+    queryKey: ["organization", id],
+    queryFn: query(organizationApi.get, { pathParams: { id } }),
+    enabled: !!id,
+  });
+
+  // Destructured so `filterQueryParams` keeps primitive dependencies instead of
+  // a new object identity on every render.
+  const {
+    organization: asicOrganization,
+    asicParentId,
+    asics: effectiveAsics,
+  } = deriveAsicScope(routeOrg, id, qParams.asics);
+
   const filterQueryParams = useMemo(
     () => ({
-      organization: id,
+      organization: asicOrganization,
       ...(qParams.name && { name: qParams.name }),
       ...(qParams.facility_type && { facility_type: qParams.facility_type }),
       ...(qParams.classification && {
@@ -96,11 +118,13 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
       }),
       ...(qParams.features && { features: qParams.features }),
       ...(qParams.specialties && { specialties: qParams.specialties }),
+      ...(effectiveAsics && { asics: effectiveAsics }),
       ...(qParams.open_now === "true" && { open_now: "true" }),
       ...(qParams.open_days && { open_days: qParams.open_days }),
     }),
     [
-      id,
+      asicOrganization,
+      effectiveAsics,
       qParams.name,
       qParams.facility_type,
       qParams.classification,
@@ -463,12 +487,15 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
             />
             <FacilityFiltersBar
               showFacilityType
+              showAsic
               optionsSource="organization"
-              organizationId={id}
+              organizationId={asicOrganization}
+              asicParentId={asicParentId}
               facilityType={qParams.facility_type}
               classification={qParams.classification}
               features={qParams.features}
               specialties={qParams.specialties}
+              asics={qParams.asics}
               openNow={qParams.open_now}
               openDays={qParams.open_days}
               onChange={handleFilterChange}

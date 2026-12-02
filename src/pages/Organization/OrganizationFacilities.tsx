@@ -18,6 +18,7 @@ import { getPermissions } from "@/common/Permissions";
 import { usePermissions } from "@/context/PermissionContext";
 import { FacilityListRead } from "@/types/facility/facility";
 import facilityApi from "@/types/facility/facilityApi";
+import organizationApi from "@/types/organization/organizationApi";
 import query from "@/Utils/request/query";
 
 import useAuthUser from "@/hooks/useAuthUser";
@@ -28,6 +29,7 @@ import {
 import { FacilityFiltersBar } from "@/pages/Facility/components/FacilityFiltersBar";
 import { Settings } from "lucide-react";
 import AddFacilitySheet from "./components/AddFacilitySheet";
+import { deriveAsicScope } from "./components/asicScope";
 import EntityBadge from "./components/EntityBadge";
 import OrganizationLayout from "./components/OrganizationLayout";
 
@@ -58,6 +60,24 @@ export default function OrganizationFacilities({
     updateQuery,
   } = useFilters({ limit: 15, disableCache: true });
 
+  /**
+   * Shares `OrganizationLayout`'s cache key, so this is a cache hit rather than
+   * a second request; the layout's render-prop does not expose the org object.
+   */
+  const { data: routeOrg } = useQuery({
+    queryKey: ["organization", id],
+    queryFn: query(organizationApi.get, { pathParams: { id } }),
+    enabled: !!id,
+  });
+
+  // `organization` is page context, never a user filter: with no ASIC selection
+  // the request stays byte-for-byte what this page sends today.
+  const {
+    organization: asicOrganization,
+    asicParentId,
+    asics: effectiveAsics,
+  } = deriveAsicScope(routeOrg, id, qParams.asics);
+
   const { data: facilities, isFetching } = useQuery({
     queryKey: ["organizationFacilities", id, qParams],
     queryFn: query.debounced(facilityApi.list, {
@@ -65,7 +85,7 @@ export default function OrganizationFacilities({
         page: qParams.page,
         limit: resultsPerPage,
         offset: ((qParams.page || 1) - 1) * resultsPerPage,
-        organization: id,
+        organization: asicOrganization,
         ...(qParams.name && { name: qParams.name }),
         ...(qParams.facility_type && { facility_type: qParams.facility_type }),
         ...(qParams.classification && {
@@ -73,6 +93,7 @@ export default function OrganizationFacilities({
         }),
         ...(qParams.features && { features: qParams.features }),
         ...(qParams.specialties && { specialties: qParams.specialties }),
+        ...(effectiveAsics && { asics: effectiveAsics }),
         ...(qParams.open_now === "true" && { open_now: "true" }),
         ...(qParams.open_days && { open_days: qParams.open_days }),
       },
@@ -126,12 +147,15 @@ export default function OrganizationFacilities({
                 />
                 <FacilityFiltersBar
                   showFacilityType
+                  showAsic
                   optionsSource="organization"
-                  organizationId={id}
+                  organizationId={asicOrganization}
+                  asicParentId={asicParentId}
                   facilityType={qParams.facility_type}
                   classification={qParams.classification}
                   features={qParams.features}
                   specialties={qParams.specialties}
+                  asics={qParams.asics}
                   openNow={qParams.open_now}
                   openDays={qParams.open_days}
                   onChange={updateQuery}
