@@ -27,6 +27,11 @@ export type FacilityWorkingHours = {
   is_24_hours: boolean;
   open_time: string | null;
   close_time: string | null;
+  // Optional second range of a split shift ("jornada partida"), e.g.
+  // 08:00-12:00 and 13:00-16:00. Both are either set or both null, and closed
+  // or 24 hour days never carry them.
+  open_time_2?: string | null;
+  close_time_2?: string | null;
 };
 
 export interface FacilityBase extends FacilityBareMinimum {
