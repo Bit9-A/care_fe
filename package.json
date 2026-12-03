@@ -1,0 +1,27 @@
+{
+  "name": "spns-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Monorepo SPNS (backend Django CARE, frontend web React, app móvil Capacitor)",
+  "workspaces": [
+    "frontend",
+    "mobile"
+  ],
+  "scripts": {
+    "deploy:all": "bash scripts/setup.sh --all",
+    "start": "bash scripts/setup.sh",
+    "up": "docker compose up -d",
+    "up:all": "docker compose --profile mobile up -d",
+    "down": "docker compose down",
+    "logs": "docker compose logs -f",
+    "ps": "docker compose ps",
+    "migrate": "docker compose exec backend python manage.py migrate",
+    "fixtures": "docker compose exec backend python manage.py load_fixtures",
+    "fixtures:tachira": "docker compose exec backend python manage.py load_fixtures --path care/fixtures/scripts/spns_seed.py",
+    "frontend:dev": "npm run dev --workspace=frontend",
+    "mobile:dev": "npm run dev --workspace=mobile",
+    "mobile:build": "npm run build --workspace=mobile",
+    "typecheck": "npm run typecheck --workspace=frontend && npx --prefix mobile tsc --noEmit",
+    "seed:all": "docker compose exec backend python manage.py load_fixtures --path care/fixtures/scripts/spns_seed.py"
+  }
+}

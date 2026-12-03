@@ -46,6 +46,18 @@ const resolveApiUrl = (): string => {
   if (typeof window !== "undefined") {
     const mappedUrl = apiUrlMap[window.location.origin];
     if (mappedUrl) return mappedUrl;
+
+    const fallback = env.REACT_CARE_API_URL ?? "";
+    const host = window.location.hostname;
+    if (
+      host &&
+      host !== "localhost" &&
+      host !== "127.0.0.1" &&
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(fallback)
+    ) {
+      return fallback.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${host}`);
+    }
+    return fallback;
   }
   return env.REACT_CARE_API_URL ?? "";
 };

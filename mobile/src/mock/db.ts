@@ -167,6 +167,14 @@ const PRACTITIONERS: DemoPractitioner[] = [
 
 const PATIENTS: DemoPatient[] = [
   {
+    id: "p3",
+    cedula: "V-19.500.123",
+    name: "Freddy Acevedo",
+    birthDate: "1985-05-10",
+    sex: "M",
+    phone: "+58 414 100 0003",
+  },
+  {
     id: "p1",
     cedula: "V-22.345.678",
     name: "Yonathan Briceño",
@@ -210,13 +218,35 @@ export const normalizeCedula = (value: string) =>
 
 const seedAppointments = (): DemoAppointment[] => {
   const stored = read();
-  if (stored.length) return stored;
+  const freddyApptId = "fb8dbe85-3357-4eb9-af22-a61444b58059";
+  const hasFreddy = stored.some((a) => a.id === freddyApptId);
+
+  if (stored.length && hasFreddy) return stored;
+
+  const freddyAppt: DemoAppointment = {
+    id: freddyApptId,
+    patientId: "p3",
+    practitionerId: "rondon",
+    facilityId: "fundahosta",
+    slotId: "real-freddy-slot",
+    startsAt: "2026-12-01T20:06:00+00:00",
+    endsAt: "2026-12-01T20:24:00+00:00",
+    status: "booked",
+    tokenNumber: 16,
+  };
+
+  if (stored.length) {
+    const updated = [...stored, freddyAppt];
+    write(updated);
+    return updated;
+  }
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   tomorrow.setHours(9, 30, 0, 0);
 
   const seeded: DemoAppointment[] = [
+    freddyAppt,
     {
       id: "a1",
       patientId: "p1",

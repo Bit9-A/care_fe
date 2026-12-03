@@ -1,8 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
+import { BellRing, CheckCircle2 } from "lucide-react";
 import { Link, navigate } from "raviger";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,14 +16,22 @@ import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 
 import { usePatientContext } from "@/hooks/usePatientUser";
 
+import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import PublicAppointmentApi from "@/types/scheduling/PublicAppointmentApi";
 import {
   APPOINTMENT_STATUS_COLORS,
+  AppointmentFinalStatuses,
   PublicAppointment,
   formatScheduleResourceName,
 } from "@/types/scheduling/schedule";
 
+import {
+  confirmAttendance,
+  getDaysUntilAppointment,
+  isAttendanceConfirmed,
+  shouldAutoCancelUnconfirmed,
+} from "./utils/appointmentConfirmation";
 import AppointmentDialog from "./components/AppointmentDialog";
 
 function PatientPortalIndex() {
@@ -31,6 +41,9 @@ function PatientPortalIndex() {
     PublicAppointment | undefined
   >();
   const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
+  const [, setAttendanceTick] = useState(0);
+  const autoCancelledRef = useRef<Set<string>>(new Set());
+  const queryClient = useQueryClient();
 
   const patient = usePatientContext();
   const selectedPatient = patient?.selectedPatient;
@@ -49,6 +62,44 @@ function PatientPortalIndex() {
     }),
     enabled: !!tokenData?.token,
   });
+
+  const { mutate: autoCancelAppointment } = useMutation({
+    mutationFn: mutate(PublicAppointmentApi.cancelAppointment, {
+      headers: {
+        Authorization: `Bearer ${tokenData?.token}`,
+      },
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["appointment", tokenData?.phoneNumber],
+      });
+      toast.warning(
+        "Cita cancelada automáticamente por no confirmar asistencia a tiempo.",
+      );
+    },
+  });
+
+  useEffect(() => {
+    if (!appointmentsData?.results || !selectedPatient?.id) return;
+    for (const appt of appointmentsData.results) {
+      if (
+        appt.patient.id === selectedPatient.id &&
+        !AppointmentFinalStatuses.includes(appt.status) &&
+        !autoCancelledRef.current.has(appt.id) &&
+        shouldAutoCancelUnconfirmed(
+          appt.id,
+          appt.token_slot.start_datetime,
+          appt.booked_on,
+        )
+      ) {
+        autoCancelledRef.current.add(appt.id);
+        autoCancelAppointment({
+          appointment: appt.id,
+          patient: appt.patient.id,
+        });
+      }
+    }
+  }, [appointmentsData?.results, selectedPatient?.id, autoCancelAppointment]);
 
   if (isLoading) {
     return (
@@ -96,6 +147,11 @@ function PatientPortalIndex() {
               <span className="text-sm">
                 {formatScheduleResourceName(appointment)}
               </span>
+              {appointment.note && (
+                <span className="mt-0.5 text-xs font-medium text-[#0068a8]">
+                  Tema: {appointment.note}
+                </span>
+              )}
             </div>
           </CardTitle>
           <Button
@@ -188,6 +244,71 @@ function PatientPortalIndex() {
             </Link>
           </Button>
         </div>
+
+        {scheduledAppointments
+          ?.filter((appt) => !AppointmentFinalStatuses.includes(appt.status))
+          .map((appt) => {
+            const days = getDaysUntilAppointment(appt.token_slot.start_datetime);
+            const confirmed = isAttendanceConfirmed(appt.id);
+            if (days > 3 || days < 0) return null;
+
+            return (
+              <div
+                key={`reminder-${appt.id}`}
+                className={
+                  confirmed
+                    ? "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"
+                    : days <= 1
+                      ? "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+                      : "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bae6fd] bg-[#e8f6ff] p-4"
+                }
+              >
+                <div className="flex items-start gap-3">
+                  {confirmed ? (
+                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-700" />
+                  ) : (
+                    <BellRing
+                      className={
+                        days <= 1
+                          ? "mt-0.5 size-5 shrink-0 text-amber-700"
+                          : "mt-0.5 size-5 shrink-0 text-[#0079c2]"
+                      }
+                    />
+                  )}
+                  <div className="text-sm">
+                    <p className="font-bold text-slate-900">
+                      {confirmed
+                        ? `Asistencia confirmada · ${formatScheduleResourceName(appt)}`
+                        : days <= 1
+                          ? `Confirmación requerida (1 día antes) · ${formatScheduleResourceName(appt)}`
+                          : `Aviso ${days} días antes · ${formatScheduleResourceName(appt)}`}
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      {confirmed
+                        ? `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Tu lugar está asegurado.`
+                        : days <= 1
+                          ? `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Confirmá tu asistencia o se cancelará automáticamente.`
+                          : `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Recordá confirmar asistencia 1 día antes.`}
+                    </p>
+                  </div>
+                </div>
+                {!confirmed && (
+                  <Button
+                    size="sm"
+                    className="bg-[#0079c2] text-white hover:bg-[#0068a8]"
+                    onClick={() => {
+                      confirmAttendance(appt.id);
+                      setAttendanceTick((n) => n + 1);
+                      toast.success("Asistencia confirmada correctamente");
+                    }}
+                  >
+                    Confirmar asistencia
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+
         <Tabs defaultValue="scheduled" className="mt-4">
           <TabsList>
             <TabsTrigger value="scheduled">{t("scheduled")}</TabsTrigger>

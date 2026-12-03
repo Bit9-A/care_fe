@@ -258,7 +258,9 @@ export default function AppointmentPrint(props: Props) {
                   </p>
                 </div>
               )}
-              <QRCodeSVG size={80} value={patient?.id || ""} />
+              {/* QR de la cita: lleva el id de la cita para que el escáner de
+                  Citas la encuentre y ofrezca imprimir o enviar el turno. */}
+              <QRCodeSVG size={80} value={appointment.id} />
             </div>
           </div>
 

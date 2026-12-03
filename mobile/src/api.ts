@@ -1,24 +1,692 @@
-import { demo } from "./mock/db";
+import { API_BASE, API_ROOT, IS_DEMO } from "./config";
+import { demo, normalizeCedula } from "./mock/db";
 
-/**
- * The screens only talk to this object.
- *
- * Today it is the cold store: the app runs with no server, which is what lets
- * the flow be shown before the hospital has a public deployment. When the API
- * is reachable, implement the same methods over HTTP here and nothing else
- * changes.
- */
-export const api = demo;
+export interface Patient {
+  id: string;
+  cedula: string;
+  name: string;
+  birthDate: string;
+  sex: "F" | "M";
+  phone: string;
+}
 
-export const isDemo = true;
+export interface Practitioner {
+  id: string;
+  name: string;
+  specialty: string;
+  facilityId: string;
+  room?: string;
+}
 
-export type {
-  DemoAppointment as Appointment,
-  DemoFacility as Facility,
-  DemoPatient as Patient,
-  DemoPractitioner as Practitioner,
-  DemoSlot as Slot,
-  DemoToken as Token,
-} from "./mock/db";
+export interface Facility {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  distanceKm?: number;
+  latitude?: number;
+  longitude?: number;
+}
 
-export { normalizeCedula } from "./mock/db";
+export interface Slot {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  taken: number;
+  practitionerId?: string;
+}
+
+export interface Appointment {
+  id: string;
+  patientId: string;
+  practitionerId: string;
+  practitionerName?: string;
+  practitionerSpecialty?: string;
+  facilityId: string;
+  facilityName?: string;
+  facilityAddress?: string;
+  slotId: string;
+  startsAt: string;
+  endsAt: string;
+  status: "booked" | "cancelled" | "fulfilled";
+  tokenNumber: number | null;
+  attendanceConfirmed?: boolean;
+  attendanceConfirmedAt?: string;
+}
+
+export interface Token {
+  number: number;
+  status: "waiting" | "called";
+  ahead: number;
+}
+
+export interface RegisterPatientInput {
+  name: string;
+  gender: "male" | "female";
+  dateOfBirth: string;
+  address: string;
+}
+
+export interface EmailOtpVerifyResult {
+  patients: Patient[];
+  hasPassword: boolean;
+}
+
+export interface ApiClient {
+  sendEmailOtp: (email: string, phone?: string) => Promise<{ hasPassword: boolean }>;
+  verifyEmailOtp: (
+    email: string,
+    otp: string,
+    phone?: string,
+  ) => Promise<EmailOtpVerifyResult>;
+  setPassword: (password: string) => Promise<void>;
+  loginWithPassword: (email: string, password: string) => Promise<Patient[]>;
+  sendOtp: (phone: string) => Promise<void>;
+  verifyOtp: (phone: string, otp: string) => Promise<Patient[]>;
+  registerPatient: (input: RegisterPatientInput) => Promise<Patient>;
+  restoreSession: () => Promise<Patient | null>;
+  selectPatient: (patientId: string) => void;
+  logout: () => void;
+  patients: () => Promise<Patient[]>;
+  patientByCedula: (cedula: string) => Promise<Patient | null>;
+  specialties: () => Promise<string[]>;
+  facilities: () => Promise<Facility[]>;
+  facilitiesForService: (specialty: string) => Promise<Facility[]>;
+  practitioners: (facilityId?: string) => Promise<Practitioner[]>;
+  slots: (
+    facilityId: string,
+    practitionerId: string,
+    day: Date,
+  ) => Promise<Slot[]>;
+  slotsForService: (
+    facilityId: string,
+    specialty: string,
+    day: Date,
+  ) => Promise<Slot[]>;
+  appointments: (patientId: string) => Promise<Appointment[]>;
+  hasConflict: (patientId: string, startsAt: string) => Promise<boolean>;
+  book: (input: {
+    patientId: string;
+    practitionerId: string;
+    facilityId: string;
+    slot: Slot;
+  }) => Promise<Appointment>;
+  cancel: (patientId: string, appointmentId: string) => Promise<void>;
+  confirmAttendance: (appointmentId: string) => Promise<void>;
+  token: (patientId: string) => Promise<Token | null>;
+}
+
+const TOKEN_STORAGE_KEY = "spns_patient_token";
+const PATIENT_STORAGE_KEY = "spns_patient_id";
+const CONFIRMED_STORAGE_KEY = "spns_confirmed_appointments";
+
+export function normalizePhone(raw: string): string {
+  const cleaned = raw.replace(/[\s()-]/g, "");
+  if (cleaned.startsWith("+")) return cleaned;
+  if (cleaned.startsWith("00")) return `+${cleaned.slice(2)}`;
+  if (cleaned.startsWith("0") && cleaned.length >= 10) {
+    return `+58${cleaned.slice(1)}`;
+  }
+  if (/^\d{10}$/.test(cleaned)) {
+    return `+58${cleaned}`;
+  }
+  return `+${cleaned}`;
+}
+
+function formatDateYMD(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getConfirmedMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(CONFIRMED_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function extractErrorMessage(payload: unknown, status: number): string {
+  if (!payload || typeof payload !== "object") {
+    return `Error de servidor (${status})`;
+  }
+  const data = payload as Record<string, unknown>;
+  if (typeof data.detail === "string") return data.detail;
+  if (typeof data.message === "string") return data.message;
+  if (typeof data.error === "string") return data.error;
+  if (Array.isArray(data.errors) && data.errors.length > 0) {
+    const first = data.errors[0] as Record<string, unknown>;
+    if (typeof first?.msg === "string") return first.msg;
+    if (typeof first?.detail === "string") return first.detail;
+  }
+  for (const value of Object.values(data)) {
+    if (typeof value === "string") return value;
+    if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+  }
+  return `Error de servidor (${status})`;
+}
+
+async function httpRequest<T>(
+  path: string,
+  init: RequestInit = {},
+  auth = true,
+  baseUrl = API_BASE,
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (!headers.has("Content-Type") && init.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (auth) {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      headers,
+    });
+  } catch {
+    throw new Error(
+      `No se pudo conectar con el servidor (${baseUrl}). Verifique la red o la configuración .env.`,
+    );
+  }
+
+  if (response.status === 401 && auth) {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(PATIENT_STORAGE_KEY);
+  }
+
+  const text = await response.text();
+  let json: unknown = null;
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = null;
+    }
+  }
+
+  if (!response.ok) {
+    throw new Error(extractErrorMessage(json, response.status));
+  }
+
+  return json as T;
+}
+
+function mapPatient(raw: Record<string, unknown>): Patient {
+  const gender = String(raw.gender ?? "").toLowerCase();
+  return {
+    id: String(raw.id ?? ""),
+    cedula: String(raw.phone_number ?? raw.id ?? ""),
+    name: String(raw.name ?? "Paciente"),
+    birthDate: String(raw.date_of_birth ?? ""),
+    sex: gender === "female" ? "F" : "M",
+    phone: String(raw.phone_number ?? ""),
+  };
+}
+
+function mapFacility(raw: Record<string, unknown>): Facility {
+  const district = raw.district as Record<string, unknown> | undefined;
+  const state = raw.state as Record<string, unknown> | undefined;
+  const addressParts = [
+    raw.address ? String(raw.address) : "",
+    district?.name ? String(district.name) : "",
+    state?.name ? String(state.name) : "",
+  ].filter(Boolean);
+  const lat = Number(raw.latitude);
+  const lng = Number(raw.longitude);
+  return {
+    id: String(raw.id ?? ""),
+    name: String(raw.name ?? "Centro de salud"),
+    address: addressParts.join(", ") || "Dirección disponible en recepción",
+    phone: String(raw.phone_number ?? ""),
+    latitude: Number.isFinite(lat) && lat !== 0 ? lat : undefined,
+    longitude: Number.isFinite(lng) && lng !== 0 ? lng : undefined,
+  };
+}
+
+function mapPractitioner(
+  raw: Record<string, unknown>,
+  facilityId: string,
+): Practitioner {
+  const fullName = [raw.prefix, raw.first_name, raw.last_name, raw.suffix]
+    .filter((part) => typeof part === "string" && part.trim())
+    .join(" ")
+    .trim();
+  const specialty =
+    (typeof raw.qualification === "string" && raw.qualification.trim()) ||
+    (typeof raw.user_type === "string" && raw.user_type.trim() === "doctor"
+      ? "Medicina General"
+      : String(raw.user_type ?? "Consulta médica"));
+  return {
+    id: String(raw.id ?? ""),
+    name: fullName || String(raw.username ?? "Profesional"),
+    specialty,
+    facilityId,
+  };
+}
+
+function mapAppointment(raw: Record<string, unknown>): Appointment {
+  const slot = (raw.token_slot ?? {}) as Record<string, unknown>;
+  const facility = (raw.facility ?? {}) as Record<string, unknown>;
+  const resource = (raw.resource ?? {}) as Record<string, unknown>;
+  const token = (raw.token ?? null) as Record<string, unknown> | null;
+  const patient = (raw.patient ?? {}) as Record<string, unknown>;
+  const confirmedMap = getConfirmedMap();
+  const id = String(raw.id ?? "");
+
+  const practitionerName = [
+    resource.prefix,
+    resource.first_name,
+    resource.last_name,
+    resource.suffix,
+  ]
+    .filter((part) => typeof part === "string" && part.trim())
+    .join(" ")
+    .trim();
+
+  const rawStatus = String(raw.status ?? "booked").toLowerCase();
+  const status: Appointment["status"] =
+    rawStatus === "cancelled" || rawStatus === "entered_in_error"
+      ? "cancelled"
+      : rawStatus === "fulfilled"
+        ? "fulfilled"
+        : "booked";
+
+  const tokenNum =
+    typeof token?.number === "number"
+      ? token.number
+      : token?.number != null && !Number.isNaN(Number(token.number))
+        ? Number(token.number)
+        : null;
+
+  return {
+    id,
+    patientId: String(patient.id ?? ""),
+    practitionerId: String(resource.id ?? ""),
+    practitionerName:
+      practitionerName || String(resource.username ?? "Profesional asignado"),
+    practitionerSpecialty:
+      (typeof resource.qualification === "string" && resource.qualification) ||
+      "Consulta médica",
+    facilityId: String(facility.id ?? ""),
+    facilityName: String(facility.name ?? "Establecimiento"),
+    facilityAddress: facility.address ? String(facility.address) : undefined,
+    slotId: String(slot.id ?? ""),
+    startsAt: String(slot.start_datetime ?? new Date().toISOString()),
+    endsAt: String(slot.end_datetime ?? new Date().toISOString()),
+    status,
+    tokenNumber: tokenNum,
+    attendanceConfirmed: Boolean(confirmedMap[id]),
+    attendanceConfirmedAt: confirmedMap[id],
+  };
+}
+
+const httpApi: ApiClient = {
+  async sendEmailOtp(email: string, phone?: string) {
+    const body: Record<string, string> = { email: email.trim().toLowerCase() };
+    if (phone?.trim()) {
+      body.phone_number = normalizePhone(phone);
+    }
+    const res = await httpRequest<{ has_password?: boolean }>(
+      "/api/patient_auth/send-email-otp/",
+      { method: "POST", body: JSON.stringify(body) },
+      false,
+      API_ROOT,
+    );
+    return { hasPassword: Boolean(res.has_password) };
+  },
+
+  async verifyEmailOtp(email: string, otp: string, phone?: string) {
+    const body: Record<string, string> = {
+      email: email.trim().toLowerCase(),
+      otp: otp.trim(),
+    };
+    if (phone?.trim()) {
+      body.phone_number = normalizePhone(phone);
+    }
+    const res = await httpRequest<{ access: string; has_password?: boolean }>(
+      "/api/patient_auth/verify-email-otp/",
+      { method: "POST", body: JSON.stringify(body) },
+      false,
+      API_ROOT,
+    );
+    localStorage.setItem(TOKEN_STORAGE_KEY, res.access);
+    const patientsRes = await httpRequest<{
+      results?: Record<string, unknown>[];
+    }>("/otp/patient/");
+    return {
+      patients: (patientsRes.results ?? []).map(mapPatient),
+      hasPassword: Boolean(res.has_password),
+    };
+  },
+
+  async setPassword(password: string) {
+    await httpRequest(
+      "/api/patient_auth/set-password/",
+      { method: "POST", body: JSON.stringify({ password }) },
+      true,
+      API_ROOT,
+    );
+  },
+
+  async loginWithPassword(email: string, password: string) {
+    const res = await httpRequest<{ access: string }>(
+      "/api/patient_auth/login/",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+        }),
+      },
+      false,
+      API_ROOT,
+    );
+    localStorage.setItem(TOKEN_STORAGE_KEY, res.access);
+    const patientsRes = await httpRequest<{
+      results?: Record<string, unknown>[];
+    }>("/otp/patient/");
+    return (patientsRes.results ?? []).map(mapPatient);
+  },
+
+  async sendOtp(phone: string) {
+    const normalized = normalizePhone(phone);
+    await httpRequest("/otp/send/", {
+      method: "POST",
+      body: JSON.stringify({ phone_number: normalized }),
+    }, false);
+  },
+
+  async verifyOtp(phone: string, otp: string) {
+    const normalized = normalizePhone(phone);
+    const loginRes = await httpRequest<{ access: string }>(
+      "/otp/login/",
+      {
+        method: "POST",
+        body: JSON.stringify({ phone_number: normalized, otp: otp.trim() }),
+      },
+      false,
+    );
+    localStorage.setItem(TOKEN_STORAGE_KEY, loginRes.access);
+    const patientsRes = await httpRequest<{
+      results?: Record<string, unknown>[];
+    }>("/otp/patient/");
+    return (patientsRes.results ?? []).map(mapPatient);
+  },
+
+  async registerPatient(input: RegisterPatientInput) {
+    const orgsRes = await httpRequest<{
+      results?: Record<string, unknown>[];
+    }>("/govt/organization/?limit=1", {}, false);
+    const orgId = orgsRes.results?.[0]?.id;
+    if (!orgId) {
+      throw new Error(
+        "No hay organizaciones geográficas configuradas en el servidor.",
+      );
+    }
+    const created = await httpRequest<Record<string, unknown>>("/otp/patient/", {
+      method: "POST",
+      body: JSON.stringify({
+        name: input.name.trim(),
+        gender: input.gender,
+        date_of_birth: input.dateOfBirth,
+        address: input.address.trim() || "Táchira, Venezuela",
+        pincode: 5001,
+        geo_organization: orgId,
+      }),
+    });
+    const patient = mapPatient(created);
+    localStorage.setItem(PATIENT_STORAGE_KEY, patient.id);
+    return patient;
+  },
+
+  async restoreSession() {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (!token) return null;
+    try {
+      const patientsRes = await httpRequest<{
+        results?: Record<string, unknown>[];
+      }>("/otp/patient/");
+      const list = (patientsRes.results ?? []).map(mapPatient);
+      if (list.length === 0) return null;
+      const savedId = localStorage.getItem(PATIENT_STORAGE_KEY);
+      return list.find((p) => p.id === savedId) ?? list[0];
+    } catch {
+      return null;
+    }
+  },
+
+  selectPatient(patientId: string) {
+    localStorage.setItem(PATIENT_STORAGE_KEY, patientId);
+  },
+
+  logout() {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(PATIENT_STORAGE_KEY);
+  },
+
+  async patients() {
+    const res = await httpRequest<{ results?: Record<string, unknown>[] }>(
+      "/otp/patient/",
+    );
+    return (res.results ?? []).map(mapPatient);
+  },
+
+  async patientByCedula() {
+    return null;
+  },
+
+  async specialties() {
+    return [];
+  },
+
+  async facilities() {
+    const res = await httpRequest<{ results?: Record<string, unknown>[] }>(
+      "/getallfacilities/?limit=100",
+      {},
+      false,
+    );
+    return (res.results ?? []).map(mapFacility);
+  },
+
+  async facilitiesForService() {
+    return httpApi.facilities();
+  },
+
+  async practitioners(facilityId?: string) {
+    if (!facilityId) return [];
+    const res = await httpRequest<{ results?: Record<string, unknown>[] }>(
+      `/facility/${facilityId}/schedulable_users/?limit=100`,
+      {},
+      false,
+    );
+    return (res.results ?? []).map((u) => mapPractitioner(u, facilityId));
+  },
+
+  async slots(facilityId: string, practitionerId: string, day: Date) {
+    const res = await httpRequest<{ results?: Record<string, unknown>[] }>(
+      "/otp/slots/get_slots_for_day/",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          facility: facilityId,
+          resource_type: "practitioner",
+          resource_id: practitionerId,
+          day: formatDateYMD(day),
+        }),
+      },
+    );
+    return (res.results ?? []).map((raw) => {
+      const availability = (raw.availability ?? {}) as Record<string, unknown>;
+      return {
+        id: String(raw.id ?? ""),
+        startsAt: String(raw.start_datetime ?? ""),
+        endsAt: String(raw.end_datetime ?? ""),
+        capacity: Number(availability.tokens_per_slot ?? 1),
+        taken: Number(raw.allocated ?? 0),
+        practitionerId,
+      };
+    });
+  },
+
+  async slotsForService(facilityId: string, _specialty: string, day: Date) {
+    const docs = await httpApi.practitioners(facilityId);
+    if (docs.length === 0) return [];
+    return httpApi.slots(facilityId, docs[0].id, day);
+  },
+
+  async appointments(patientId: string) {
+    const res = await httpRequest<{ results?: Record<string, unknown>[] }>(
+      "/otp/slots/get_appointments/",
+    );
+    return (res.results ?? [])
+      .map(mapAppointment)
+      .filter((a) => !patientId || a.patientId === patientId)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  },
+
+  async hasConflict(patientId: string, startsAt: string) {
+    const list = await httpApi.appointments(patientId);
+    return list.some(
+      (a) => a.status === "booked" && a.startsAt === startsAt,
+    );
+  },
+
+  async book(input) {
+    const created = await httpRequest<Record<string, unknown>>(
+      `/otp/slots/${input.slot.id}/create_appointment/`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          patient: input.patientId,
+          note: "",
+        }),
+      },
+    );
+    return mapAppointment(created);
+  },
+
+  async cancel(patientId: string, appointmentId: string) {
+    await httpRequest("/otp/slots/cancel_appointment/", {
+      method: "POST",
+      body: JSON.stringify({
+        patient: patientId,
+        appointment: appointmentId,
+      }),
+    });
+  },
+
+  async confirmAttendance(appointmentId: string) {
+    const map = getConfirmedMap();
+    map[appointmentId] = new Date().toISOString();
+    localStorage.setItem(CONFIRMED_STORAGE_KEY, JSON.stringify(map));
+  },
+
+  async token(patientId: string) {
+    const list = await httpApi.appointments(patientId);
+    const today = new Date();
+    const todayAppt = list.find((a) => {
+      if (a.status !== "booked" || a.tokenNumber == null) return false;
+      const d = new Date(a.startsAt);
+      return (
+        d.getDate() === today.getDate() &&
+        d.getMonth() === today.getMonth() &&
+        d.getFullYear() === today.getFullYear()
+      );
+    });
+    if (!todayAppt?.tokenNumber) return null;
+    return {
+      number: todayAppt.tokenNumber,
+      status: "waiting",
+      ahead: 0,
+    };
+  },
+};
+
+const demoApi: ApiClient = {
+  async sendEmailOtp() {
+    return { hasPassword: false };
+  },
+  async verifyEmailOtp() {
+    return { patients: demo.patients(), hasPassword: false };
+  },
+  async setPassword() {},
+  async loginWithPassword() {
+    return demo.patients();
+  },
+  async sendOtp() {},
+  async verifyOtp() {
+    return demo.patients();
+  },
+  async registerPatient(input) {
+    return {
+      id: `p-${Date.now()}`,
+      cedula: "V-00000000",
+      name: input.name,
+      birthDate: input.dateOfBirth,
+      sex: input.gender === "female" ? "F" : "M",
+      phone: "+584140000000",
+    };
+  },
+  async restoreSession() {
+    return null;
+  },
+  selectPatient() {},
+  logout() {},
+  async patients() {
+    return demo.patients();
+  },
+  async patientByCedula(cedula: string) {
+    return demo.patientByCedula(cedula);
+  },
+  async specialties() {
+    return demo.specialties();
+  },
+  async facilities() {
+    return demo.facilities();
+  },
+  async facilitiesForService(specialty: string) {
+    return demo.facilitiesForService(specialty);
+  },
+  async practitioners(facilityId?: string) {
+    const all = demo.practitioners();
+    return facilityId ? all.filter((p) => p.facilityId === facilityId) : all;
+  },
+  async slots(_facilityId: string, practitionerId: string, day: Date) {
+    return demo.slots(practitionerId, day);
+  },
+  async slotsForService(facilityId: string, specialty: string, day: Date) {
+    return demo.slotsForService(facilityId, specialty, day);
+  },
+  async appointments(patientId: string) {
+    return demo.appointments(patientId);
+  },
+  async hasConflict(patientId: string, startsAt: string) {
+    return demo.hasConflict(patientId, startsAt);
+  },
+  async book(input) {
+    return demo.book(input);
+  },
+  async cancel(_patientId: string, appointmentId: string) {
+    demo.cancel(appointmentId);
+  },
+  async confirmAttendance(appointmentId: string) {
+    demo.confirmAttendance(appointmentId);
+  },
+  async token(patientId: string) {
+    return demo.token(patientId);
+  },
+};
+
+export const api: ApiClient = IS_DEMO ? demoApi : httpApi;
+export const isDemo = IS_DEMO;
+export { normalizeCedula };

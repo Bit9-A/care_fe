@@ -482,7 +482,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                           type="text"
                           inputMode="numeric"
                           autoFocus
-                          placeholder="Número de cédula"
+                          placeholder={t("cedula_number")}
                           value={cedulaDigits}
                           onChange={(e) => {
                             const raw = e.target.value.trim().toUpperCase();
@@ -570,7 +570,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                 </TableHead>
                                 <TableHead>
                                   {selectedIdentifierConfig?.config.display ||
-                                    "Cédula de Identidad"}
+                                    t("cedula_identity")}
                                 </TableHead>
                                 {canCreatePatient && (
                                   <TableHead className="w-[260px] text-right">
@@ -582,7 +582,9 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                             <TableBody>
                               <TableRow
                                 className={
-                                  canCreatePatient ? "cursor-pointer" : undefined
+                                  canCreatePatient
+                                    ? "cursor-pointer"
+                                    : undefined
                                 }
                                 onClick={
                                   canCreatePatient
@@ -609,7 +611,7 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                 <TableCell className="font-medium">
                                   {resolvedPrefill.name}
                                   <p className="text-xs text-gray-500">
-                                    Sin registro en este centro
+                                    {t("no_record_in_this_center")}
                                   </p>
                                 </TableCell>
                                 <TableCell className="text-gray-700">

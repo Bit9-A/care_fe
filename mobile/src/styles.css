@@ -641,12 +641,13 @@ select:focus-visible {
 
 .slots {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
 }
 
 .slot {
-  height: 58px;
+  min-height: 58px;
+  padding: 6px 8px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: #fff;
@@ -1149,6 +1150,13 @@ select:focus-visible {
   border: 1px solid var(--line);
   box-shadow: 0 8px 24px -14px rgba(3, 37, 76, 0.35);
   display: inline-flex;
+  max-width: 100%;
+}
+
+.qr-frame svg {
+  width: min(210px, 60vw);
+  height: auto;
+  display: block;
 }
 
 .qr-hint {
@@ -1182,6 +1190,327 @@ select:focus-visible {
   to {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+}
+
+.text-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--brand-solid);
+  box-shadow: 0 0 0 3px rgba(0, 163, 255, 0.18);
+}
+
+.text-input--code {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 480px) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.error-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.auth-tab {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-tab--on {
+  background: #fff;
+  color: var(--navy);
+  box-shadow: 0 2px 8px -2px rgba(3, 37, 76, 0.16);
+}
+
+.stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stepper-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.stepper-item span {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  font-weight: 700;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.stepper-item strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stepper-item--on {
+  border-color: var(--brand-tint-border);
+  background: var(--brand-tint);
+  color: var(--navy);
+}
+
+.stepper-item--on span {
+  background: var(--brand-solid);
+  color: #fff;
+}
+
+.list-guide {
+  margin: -4px 0 2px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.empty--guided {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 20px;
+}
+
+.empty--guided strong {
+  font-size: 17px;
+  color: var(--navy);
+}
+
+.empty--guided p {
+  margin: 0 0 6px;
+  max-width: 36ch;
+}
+
+.home-grid,
+.home-aside,
+.home-main,
+.detail-grid,
+.detail-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .screen {
+    max-width: 760px;
+    padding: max(24px, env(safe-area-inset-top)) 24px
+      calc(48px + env(safe-area-inset-bottom));
+    gap: 18px;
+  }
+
+  .login-shell {
+    max-width: 460px;
+  }
+
+  .login-card {
+    padding: 32px 28px;
+  }
+
+  .choice-list,
+  .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  .choice-card,
+  .appt {
+    min-width: 0;
+    height: 100%;
+  }
+
+  .chips--scroll {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+
+  .slots {
+    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    gap: 10px;
+  }
+
+  .slot {
+    min-height: 60px;
+  }
+
+  .btn {
+    min-height: 48px;
+  }
+
+  .btn--floating {
+    position: static;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    width: 100%;
+    box-shadow: var(--shadow);
+  }
+}
+
+@media (min-width: 900px) {
+  .screen {
+    max-width: 1080px;
+    padding: max(28px, env(safe-area-inset-top)) 32px
+      calc(56px + env(safe-area-inset-bottom));
+  }
+
+  .home-grid {
+    display: grid;
+    grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .home-aside {
+    position: sticky;
+    top: 24px;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+}
+
+/* Totems & large touchscreens (desktop landscape + 1080p/4K kiosks) */
+@media (min-width: 1200px) {
+  .screen {
+    max-width: 1280px;
+    padding: 36px 40px 64px;
+    gap: 22px;
+  }
+
+  .welcome-strip h1,
+  .step-heading h2,
+  .topbar h1 {
+    font-size: clamp(22px, 2vw, 30px);
+  }
+
+  .btn,
+  .text-input,
+  .chip {
+    min-height: 54px;
+    font-size: 16px;
+  }
+
+  .icon-btn {
+    width: 48px;
+    height: 48px;
+  }
+
+  .slot {
+    min-height: 66px;
+  }
+
+  .slot strong {
+    font-size: 17px;
+  }
+
+  .choice-card,
+  .appt {
+    padding: 18px;
+  }
+
+  .qr-frame svg {
+    width: 240px;
+  }
+}
+
+/* Portrait totems (e.g. 1080x1920 vertical kiosks) */
+@media (min-width: 768px) and (min-height: 1100px) and (orientation: portrait) {
+  .screen {
+    max-width: 880px;
+    gap: 22px;
+  }
+
+  .home-grid,
+  .detail-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .home-aside {
+    position: static;
+  }
+
+  .btn,
+  .text-input,
+  .chip {
+    min-height: 58px;
+    font-size: 17px;
+  }
+
+  .slot {
+    min-height: 70px;
   }
 }
 

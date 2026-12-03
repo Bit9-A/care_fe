@@ -1,0 +1,139 @@
+networks:
+  default:
+    name: spns
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file:
+      - ./backend/docker/.prebuilt.env
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./backend/care-backups:/backups
+    security_opt:
+      - label=disable
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      retries: 5
+      start_period: 10s
+      timeout: 10s
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+      start_period: 10s
+      timeout: 10s
+
+  minio:
+    image: docker.io/pgsty/silo:latest
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./backend/care/media/minio:/data
+      - ./backend/docker/minio/init-script.sh:/init-script.sh:ro
+      - ./backend/docker/minio/entrypoint.sh:/entrypoint.sh:ro
+    security_opt:
+      - label=disable
+    ports:
+      - "9100:9000"
+      - "9001:9001"
+    entrypoint: ["/entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 10s
+      retries: 5
+      start_period: 10s
+      timeout: 10s
+
+  backend:
+    image: spns_backend
+    build:
+      context: ./backend
+      dockerfile: docker/dev.Dockerfile
+      args:
+        ADDITIONAL_PLUGS: ${ADDITIONAL_PLUGS:-}
+    env_file:
+      - ./backend/docker/.local.env
+    volumes:
+      - ./backend:/app
+    security_opt:
+      - label=disable
+    entrypoint: ["bash", "scripts/start-dev.sh"]
+    ports:
+      - "9000:9000"
+      - "9876:9876"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  celery:
+    image: spns_backend
+    env_file:
+      - ./backend/docker/.local.env
+    entrypoint: ["bash", "scripts/celery-dev.sh"]
+    restart: unless-stopped
+    volumes:
+      - ./backend:/app
+    security_opt:
+      - label=disable
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    environment:
+      REACT_CARE_API_URL: http://127.0.0.1:9000
+      NODE_OPTIONS: "--max-old-space-size=4096"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+    command: >
+      bash -c "if [ ! -d node_modules/.vite ] && [ ! -f node_modules/.package-lock.json ]; then npm install --ignore-scripts && npm run postinstall; fi && npm run dev -- --host 0.0.0.0 --port 4000"
+    ports:
+      - "4000:4000"
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  mobile:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    profiles: ["mobile"]
+    volumes:
+      - ./mobile:/app
+      - mobile-node-modules:/app/node_modules
+    command: >
+      bash -c "if [ ! -f node_modules/.package-lock.json ]; then npm install; fi && npm run dev -- --host 0.0.0.0 --port 5174"
+    ports:
+      - "5174:5174"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  frontend-node-modules:
+  mobile-node-modules:
