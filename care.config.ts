@@ -128,7 +128,9 @@ const careConfig = {
    * Pestañas del episodio clínico que se muestran. Vacío = todas.
    * Ej: REACT_ENABLED_ENCOUNTER_TABS=updates,observations,notes
    */
-  enabledEncounterTabs: (env.REACT_ENABLED_ENCOUNTER_TABS || "")
+  enabledEncounterTabs: (
+    env.REACT_ENABLED_ENCOUNTER_TABS ?? "updates,observations,notes"
+  )
     .split(",")
     .map((tab: string) => tab.trim())
     .filter(Boolean),

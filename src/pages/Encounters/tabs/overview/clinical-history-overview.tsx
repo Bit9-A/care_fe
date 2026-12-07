@@ -10,6 +10,7 @@ import { AllergyIcon } from "@/CAREUI/icons/CustomIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+import { translateAllergyDisplay } from "@/Utils/allergyTranslations";
 import query from "@/Utils/request/query";
 import { formatTruncatedList } from "@/Utils/utils";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
@@ -71,7 +72,7 @@ export const ClinicalHistoryOverview = (props: React.ComponentProps<"div">) => {
                   {formatTruncatedList(
                     allergies?.results || [],
                     2,
-                    (allergy) => allergy.code.display,
+                    (allergy) => translateAllergyDisplay(allergy.code.display),
                   )}
                 </span>
               </Badge>
@@ -82,7 +83,7 @@ export const ClinicalHistoryOverview = (props: React.ComponentProps<"div">) => {
           asChild
           variant="outline"
           size="lg"
-          className="md:w-auto w-full"
+          className="h-11 md:w-auto w-full text-sm sm:text-base font-semibold"
         >
           <Link
             href={

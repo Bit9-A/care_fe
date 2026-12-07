@@ -7143,5 +7143,20 @@
   "encounter_summary_label": "Encounter summary",
   "select_medicines_to_administer_hint": "Tap or click each medicine you want to administer:",
   "medicine_selected": "Selected",
-  "medicine_select": "Select"
+  "medicine_select": "Select",
+  "service_step_1_title": "Service details",
+  "service_step_2_title": "Locations & area",
+  "service_step_3_title": "Icon & confirm",
+  "service_name_placeholder": "e.g. General Consultation, Ultrasound, Lab, Vaccination",
+  "service_type_scheduling_label": "Scheduling & appointments",
+  "service_type_scheduling_hint": "For booking appointments and queues in this service",
+  "service_type_lab_hint": "For lab orders and diagnostic reports",
+  "service_type_pharmacy_hint": "For dispensing medications and prescriptions",
+  "service_type_store_hint": "For inventory and supply management",
+  "select_locations_for_service": "Select the locations where this service is available",
+  "service_customize_ui": "Choose an icon to identify this service easily (optional)",
+  "service_quick_actions": "Service quick actions",
+  "configure_service_schedule": "Schedules & availability",
+  "view_service_appointments": "View appointments",
+  "view_service_queues": "View queues"
 }

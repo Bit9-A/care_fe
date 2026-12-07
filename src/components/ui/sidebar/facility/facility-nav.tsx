@@ -38,8 +38,13 @@ function generateFacilityLinks(
     canCreateEncounter: boolean;
     canReadEncounter: boolean;
     canListTokenCategories: boolean;
+    canWriteTokenCategory: boolean;
     canReadPatientIdentifierConfig: boolean;
     canListTemplate: boolean;
+    canUpdateFacility: boolean;
+    canManageFacilityOrganization: boolean;
+    canManageFacilityOrganizationUsers: boolean;
+    canCreateUser: boolean;
   },
   pluginLinks: NavigationLink[],
   pluginBillingLinks: NavigationLink[],
@@ -86,18 +91,25 @@ function generateFacilityLinks(
       url: `${baseUrl}/services`,
       section: t("nav_section_catalogs"),
       icon: <Stethoscope className="size-4" />,
+      visibility:
+        permissions.canUpdateFacility ||
+        permissions.canManageFacilityOrganization,
     },
     {
       name: t("resource"),
       url: `${baseUrl}/resource`,
       section: t("nav_section_catalogs"),
       icon: <Boxes className="size-4" />,
+      visibility: permissions.canUpdateFacility,
     },
     {
       name: t("users"),
       url: `${baseUrl}/users`,
       section: t("nav_section_catalogs"),
       icon: <UsersRound className="size-4" />,
+      visibility:
+        permissions.canCreateUser ||
+        permissions.canManageFacilityOrganizationUsers,
     },
     {
       name: t("billing"),
@@ -129,34 +141,47 @@ function generateFacilityLinks(
       url: `${baseUrl}/settings/general`,
       section: t("nav_section_admin"),
       icon: <Settings2 className="size-4" />,
+      visibility:
+        permissions.canUpdateFacility ||
+        permissions.canManageFacilityOrganization ||
+        permissions.canCreateUser,
       children: [
         {
           name: t("general"),
           url: `${baseUrl}/settings/general`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("departments"),
           url: `${baseUrl}/settings/departments`,
+          visibility:
+            permissions.canManageFacilityOrganization ||
+            permissions.canManageFacilityOrganizationUsers,
         },
         {
           name: t("locations"),
           url: `${baseUrl}/settings/locations`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("devices"),
           url: `${baseUrl}/settings/devices`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("specimen_definitions"),
           url: `${baseUrl}/settings/specimen_definitions`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("observation_definitions"),
           url: `${baseUrl}/settings/observation_definitions`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("activity_definitions"),
           url: `${baseUrl}/settings/activity_definitions`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("billing"),
@@ -171,19 +196,22 @@ function generateFacilityLinks(
         {
           name: t("healthcare_services"),
           url: `${baseUrl}/settings/healthcare_services`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("product_knowledge"),
           url: `${baseUrl}/settings/product_knowledge`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("product"),
           url: `${baseUrl}/settings/product`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("token_category"),
           url: `${baseUrl}/settings/token_category`,
-          visibility: permissions.canListTokenCategories,
+          visibility: permissions.canWriteTokenCategory,
         },
         {
           name: t("patient_identifier_config"),
@@ -193,6 +221,7 @@ function generateFacilityLinks(
         {
           name: t("tag_config"),
           url: `${baseUrl}/settings/tag_config`,
+          visibility: permissions.canUpdateFacility,
         },
         {
           name: t("templates"),
@@ -233,8 +262,13 @@ export function FacilityNav({ selectedFacility }: FacilityNavProps) {
     canCreateEncounter,
     canReadEncounter,
     canListTokenCategories,
+    canWriteTokenCategory,
     canReadPatientIdentifierConfig,
     canListTemplate,
+    canUpdateFacility,
+    canManageFacilityOrganization,
+    canManageFacilityOrganizationUsers,
+    canCreateUser,
   } = getPermissions(hasPermission, facility?.permissions ?? []);
   const permissions = {
     canViewAppointments,
@@ -243,8 +277,13 @@ export function FacilityNav({ selectedFacility }: FacilityNavProps) {
     canCreateEncounter,
     canReadEncounter,
     canListTokenCategories,
+    canWriteTokenCategory,
     canReadPatientIdentifierConfig,
     canListTemplate,
+    canUpdateFacility,
+    canManageFacilityOrganization,
+    canManageFacilityOrganizationUsers,
+    canCreateUser,
   };
   return (
     <NavMain

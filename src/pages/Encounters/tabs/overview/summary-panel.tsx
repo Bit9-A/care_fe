@@ -26,17 +26,17 @@ export const SummaryPanel = () => {
         onValueChange={setActiveTab}
         className="@xs:bg-gray-100 @xs:border border-gray-200 p-1 xl:p-0 @xs:rounded-lg"
       >
-        <TabsList className="w-full sm:w-72 bg-gray-100 @xs:bg-gray-200 justify-between inset-shadow-sm pt-px pb-0.5 px-0.5">
-          <TabsTrigger value="details" className="w-full">
-            <span className="text-black">{t("details")}</span>
+        <TabsList className="w-full sm:w-80 bg-gray-100 @xs:bg-gray-200 justify-between inset-shadow-sm p-1 h-auto">
+          <TabsTrigger value="details" className="w-full min-h-[40px] text-sm font-semibold">
+            <span className="text-slate-900">{t("details")}</span>
           </TabsTrigger>
           {canWriteSelectedEncounter && (
-            <TabsTrigger value="actions" className="w-full">
-              <span className="text-black">{t("actions")}</span>
+            <TabsTrigger value="actions" className="w-full min-h-[40px] text-sm font-semibold">
+              <span className="text-slate-900">{t("actions")}</span>
             </TabsTrigger>
           )}
-          <TabsTrigger value="reports" className="w-full">
-            <span className="text-black">{t("reports")}</span>
+          <TabsTrigger value="reports" className="w-full min-h-[40px] text-sm font-semibold">
+            <span className="text-slate-900">{t("reports")}</span>
           </TabsTrigger>
         </TabsList>
 
