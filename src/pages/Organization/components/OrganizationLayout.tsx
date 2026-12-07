@@ -35,6 +35,7 @@ import {
 } from "@/hooks/useAccessibleRoleOrganizationsList";
 import { useCareApps } from "@/hooks/useCareApps";
 import OrganizationLayoutSkeleton from "@/pages/Organization/components/OrganizationLayoutSkeleton";
+import { OrganizationResponsibleSummary } from "@/pages/Organization/components/OrganizationResponsibleSummary";
 import {
   Organization,
   OrganizationParent,
@@ -212,6 +213,14 @@ export default function OrganizationLayout({
             </BreadcrumbList>
           </Breadcrumb>
         </div>
+      )}
+
+      {org.responsible && (
+        <OrganizationResponsibleSummary
+          responsible={org.responsible}
+          variant="detailed"
+          className="mt-4"
+        />
       )}
 
       {/* Desktop Navigation — hide when only one tab visible */}
