@@ -55,7 +55,10 @@ const resolveApiUrl = (): string => {
       host !== "127.0.0.1" &&
       /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(fallback)
     ) {
-      return fallback.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${host}`);
+      return fallback.replace(
+        /^(https?:\/\/)(localhost|127\.0\.0\.1)/i,
+        `$1${host}`,
+      );
     }
     return fallback;
   }
@@ -123,9 +126,11 @@ const careConfig = {
 
   /**
    * Pestañas del episodio clínico que se muestran. Vacío = todas.
-   * Ej: REACT_ENABLED_ENCOUNTER_TABS=updates,observations,medicines,notes
+   * Ej: REACT_ENABLED_ENCOUNTER_TABS=updates,observations,notes
    */
-  enabledEncounterTabs: (env.REACT_ENABLED_ENCOUNTER_TABS || "")
+  enabledEncounterTabs: (
+    env.REACT_ENABLED_ENCOUNTER_TABS ?? "updates,observations,notes"
+  )
     .split(",")
     .map((tab: string) => tab.trim())
     .filter(Boolean),

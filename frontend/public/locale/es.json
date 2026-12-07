@@ -7118,5 +7118,20 @@
  "encounter_summary_label": "Resumen del episodio",
  "select_medicines_to_administer_hint": "Toque o haga clic en cada medicamento que desea administrar:",
  "medicine_selected": "Seleccionado",
- "medicine_select": "Seleccionar"
+ "medicine_select": "Seleccionar",
+ "service_step_1_title": "Datos del servicio",
+ "service_step_2_title": "Ubicación y área",
+ "service_step_3_title": "Ícono y confirmar",
+ "service_name_placeholder": "Ej: Consulta General, Ecografía, Laboratorio, Vacunación",
+ "service_type_scheduling_label": "Agendamiento y citas",
+ "service_type_scheduling_hint": "Para dar citas y turnos en este servicio (Consulta, Ecografía, Odontología)",
+ "service_type_lab_hint": "Para procesar exámenes y reportes diagnósticos",
+ "service_type_pharmacy_hint": "Para dispensar medicamentos y recetas",
+ "service_type_store_hint": "Para control de inventario e insumos",
+ "select_locations_for_service": "Seleccione las áreas o consultorios donde funciona este servicio",
+ "service_customize_ui": "Elija un ícono para identificar este servicio fácilmente (opcional)",
+ "service_quick_actions": "Operación rápida del servicio",
+ "configure_service_schedule": "Horarios y agenda",
+ "view_service_appointments": "Ver citas",
+ "view_service_queues": "Ver turnos"
 }

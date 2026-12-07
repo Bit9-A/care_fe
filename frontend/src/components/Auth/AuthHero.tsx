@@ -1,14 +1,60 @@
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useRef } from "react";
 
-const HERO_STATS = [
-  { value: "25", label: "ASIC" },
-  { value: "29", label: "Municipios" },
-  { value: "14", label: "Hospitales" },
-] as const;
+import publicFacilityApi from "@/types/facility/publicFacilityApi";
+import organizationApi from "@/types/organization/organizationApi";
+import query from "@/Utils/request/query";
 
 export const AuthHero = () => {
   const heroRef = useRef<HTMLDivElement>(null);
+
+  const { data: govtOrgs } = useQuery({
+    queryKey: ["login-hero-asic"],
+    queryFn: query(organizationApi.getPublicOrganizations, {
+      queryParams: { limit: 100 },
+      silent: true,
+    }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: allFacilities } = useQuery({
+    queryKey: ["login-hero-facilities"],
+    queryFn: query(publicFacilityApi.getAll, {
+      queryParams: { limit: 1 },
+      silent: true,
+    }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: hospitals } = useQuery({
+    queryKey: ["login-hero-hospitals"],
+    queryFn: query(publicFacilityApi.getAll, {
+      queryParams: { facility_type: 920, limit: 1 },
+      silent: true,
+    }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const asicCount = govtOrgs?.results.filter(
+    (org) => org.org_type === "govt" && org.level_cache === 2,
+  ).length;
+
+  const heroStats = [
+    {
+      value: asicCount !== undefined ? String(asicCount) : "—",
+      label: "ASIC",
+    },
+    {
+      value:
+        allFacilities?.count !== undefined ? String(allFacilities.count) : "—",
+      label: "Establecimientos",
+    },
+    {
+      value: hospitals?.count !== undefined ? String(hospitals.count) : "—",
+      label: "Hospitales",
+    },
+  ] as const;
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = heroRef.current;
@@ -100,7 +146,7 @@ export const AuthHero = () => {
             Integral Comunitaria (ASIC).
           </p>
           <div className="grid grid-cols-3 gap-3 pt-2 text-center text-white">
-            {HERO_STATS.map((stat, idx) => (
+            {heroStats.map((stat, idx) => (
               <motion.div
                 key={stat.label}
                 initial={{ opacity: 0, y: 12 }}

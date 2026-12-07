@@ -1,6 +1,7 @@
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import duoToneIcons from "@/CAREUI/icons/DuoTonePaths.json";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { CalendarClock, CalendarDays, ListOrdered } from "lucide-react";
 import { Link, navigate } from "raviger";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -182,6 +183,52 @@ export default function SettingsHealthcareServiceShow({
                 <p className="text-gray-900">
                   {healthcareService.extra_details || t("no_extra_details")}
                 </p>
+              </div>
+              <div className="border-t border-slate-200 pt-4">
+                <p className="mb-2.5 text-sm font-semibold text-slate-900">
+                  {t("service_quick_actions")}
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-12 justify-start gap-2.5 text-sm font-semibold text-slate-900"
+                  >
+                    <Link
+                      href={`/facility/${facilityId}/services/${healthcareServiceId}/schedule`}
+                      basePath="/"
+                    >
+                      <CalendarClock className="size-4 text-sky-700" />
+                      {t("configure_service_schedule")}
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-12 justify-start gap-2.5 text-sm font-semibold text-slate-900"
+                  >
+                    <Link
+                      href={`/facility/${facilityId}/services/${healthcareServiceId}/appointments`}
+                      basePath="/"
+                    >
+                      <CalendarDays className="size-4 text-emerald-700" />
+                      {t("view_service_appointments")}
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-12 justify-start gap-2.5 text-sm font-semibold text-slate-900"
+                  >
+                    <Link
+                      href={`/facility/${facilityId}/services/${healthcareServiceId}/queues`}
+                      basePath="/"
+                    >
+                      <ListOrdered className="size-4 text-amber-700" />
+                      {t("view_service_queues")}
+                    </Link>
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
