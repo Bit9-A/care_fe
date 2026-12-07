@@ -60,6 +60,7 @@ import productApi from "@/types/inventory/product/productApi";
 import {
   ProductKnowledgeBase,
   ProductKnowledgeStatus,
+  ProductKnowledgeType,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 import { round, zodDecimal } from "@/Utils/decimal";
@@ -76,7 +77,7 @@ const formSchema = z.object({
       lot_number: z.string().optional(),
     })
     .required(),
-  expiration_date: z.date(),
+  expiration_date: z.date().optional(),
   standard_pack_size: z.number().min(0).optional(),
   purchase_price: zodDecimal({ min: 0 }).optional().nullable(),
 });
@@ -241,6 +242,13 @@ export function ProductFormContent({
             product_knowledge: slug,
           },
   });
+  const selectedProductKnowledge = productKnowledgeData?.find(
+    (pk) => pk.slug === form.watch("product_knowledge"),
+  );
+  const isConsumable =
+    (selectedProductKnowledge?.product_type ??
+      existingData?.product_knowledge?.product_type) ===
+    ProductKnowledgeType.consumable;
   const { mutate: createProduct, isPending: isCreating } = useMutation({
     mutationFn: mutate(productApi.createProduct, {
       pathParams: { facilityId },
@@ -274,6 +282,12 @@ export function ProductFormContent({
   }));
   const isPending = isCreating || isUpdating;
   function onSubmit(data: z.infer<typeof formSchema>) {
+    if (!isConsumable && !data.expiration_date) {
+      form.setError("expiration_date", {
+        message: t("expiration_date_required_for_medications"),
+      });
+      return;
+    }
     // Format the data for API submission
     const formattedData = {
       ...data,
@@ -373,7 +387,7 @@ export function ProductFormContent({
               name="batch.lot_number"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel aria-required>{t("lot_number")}</FormLabel>
+                  <FormLabel>{t("lot_number")}</FormLabel>
                   <FormControl>
                     <Input
                       placeholder={t("enter_lot_number")}
@@ -393,7 +407,9 @@ export function ProductFormContent({
               name="expiration_date"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel aria-required>{t("expiration_date")}</FormLabel>
+                  <FormLabel aria-required={!isConsumable}>
+                    {t("expiration_date")}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       {...field}
@@ -402,7 +418,9 @@ export function ProductFormContent({
                         field.value ? format(field.value, "yyyy-MM-dd") : ""
                       }
                       onChange={(e) => {
-                        field.onChange(new Date(e.target.value));
+                        field.onChange(
+                          e.target.value ? new Date(e.target.value) : undefined,
+                        );
                       }}
                       className="w-full"
                     />
