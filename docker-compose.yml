@@ -116,7 +116,7 @@ services:
       - ./frontend:/app
       - frontend-node-modules:/app/node_modules
     command: >
-      bash -c "if [ ! -d node_modules/.vite ] && [ ! -f node_modules/.package-lock.json ]; then npm install --ignore-scripts && npm run postinstall; fi && npm run dev -- --host 0.0.0.0 --port 4000"
+      bash -c "if [ ! -f .env ] && [ -f .env.example ]; then cp .env.example .env; fi && if [ ! -d node_modules/.vite ] && [ ! -f node_modules/.package-lock.json ]; then npm install --ignore-scripts && npm run postinstall; fi && npm run dev -- --host 0.0.0.0 --port 4000"
     ports:
       - "3000:4000"
     restart: unless-stopped
