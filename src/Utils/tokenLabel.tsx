@@ -88,7 +88,7 @@ export const TOKEN_LABEL_FORMATS: TokenLabelFormat[] = [
 /** Base designs, in millimetres. Everything below is drawn at this size. */
 const BASE = {
   wide: { widthMm: 100, heightMm: 60 },
-  roll: { widthMm: 50, heightMm: 90 },
+  roll: { widthMm: 50, heightMm: 78 },
 } as const;
 
 /** A4 sheets hold the label at its natural size instead of blowing it up. */
@@ -122,55 +122,42 @@ const buildQrSvg = (value: string) =>
   );
 
 const facilityBlock = (facility: FacilityRead) => `
-  <p class="facility">${escapeHtml(facility.name)}</p>
-  ${facility.address ? `<p class="small">${escapeHtml(facility.address.replace(/,\s*/g, ", "))}</p>` : ""}
-  ${facility.phone_number ? `<p class="small">${escapeHtml(facility.phone_number)}</p>` : ""}`;
+  <p class="facility">${escapeHtml(facility.name)}</p>`;
 
-const patientBlock = (data: TokenPrintData, label: string) =>
-  data.patientName
-    ? `<div class="patient">
-         <p class="caption">${escapeHtml(label)}</p>
-         <p class="name">${escapeHtml(data.patientName)}</p>
-       </div>`
-    : "";
-
-const resourceLine = (data: TokenPrintData) => `
-  <p class="small">${escapeHtml(
-    data.resourceTypeLabel
-      ? `${data.resourceTypeLabel}: ${data.resourceLabel}`
-      : data.resourceLabel,
-  )}</p>
-  <p class="small">${escapeHtml(data.dateLabel)}</p>`;
+const detailsBlock = (data: TokenPrintData) => `
+  <div class="details">
+    <p class="detail-row"><strong>Turno:</strong> ${escapeHtml(data.tokenNumber)}</p>
+    ${data.patientName ? `<p class="detail-row"><strong>Paciente:</strong> ${escapeHtml(data.patientName)}</p>` : ""}
+    <p class="detail-row"><strong>Especialista:</strong> ${escapeHtml(data.resourceLabel)}</p>
+    ${data.dateLabel ? `<p class="detail-row"><strong>Fecha:</strong> ${escapeHtml(data.dateLabel)}</p>` : ""}
+  </div>`;
 
 /** Horizontal design: header on top, token number large, QR on the right. */
-const wideDesign = (data: TokenPrintData, label: string) => `
+const wideDesign = (data: TokenPrintData) => `
   <div class="fit wide">
     <div class="col">
       <div>${facilityBlock(data.facility)}</div>
       <div data-token-box>
         ${data.categoryName ? `<p class="category">${escapeHtml(data.categoryName)}</p>` : ""}
-        <p class="number" data-token-number data-max="64">${escapeHtml(data.tokenNumber)}</p>
+        <p class="number" data-token-number data-max="68">${escapeHtml(data.tokenNumber)}</p>
       </div>
-      <div>
-        ${patientBlock(data, label)}
-        ${resourceLine(data)}
-      </div>
+      ${detailsBlock(data)}
     </div>
     <div class="qr wide-qr">${buildQrSvg(data.qrValue)}</div>
   </div>`;
 
 /** Vertical design for rolls and tall labels: everything stacked and centred. */
-const rollDesign = (data: TokenPrintData, label: string) => `
+const rollDesign = (data: TokenPrintData) => `
   <div class="fit roll">
     ${facilityBlock(data.facility)}
+    ${data.dateLabel ? `<p class="small">${escapeHtml(data.dateLabel)}</p>` : ""}
     <div class="rule"></div>
     <div data-token-box>
       ${data.categoryName ? `<p class="category">${escapeHtml(data.categoryName)}</p>` : ""}
-      <p class="number" data-token-number data-max="44">${escapeHtml(data.tokenNumber)}</p>
+      <p class="number" data-token-number data-max="54">${escapeHtml(data.tokenNumber)}</p>
     </div>
     <div class="rule"></div>
-    ${patientBlock(data, label)}
-    ${resourceLine(data)}
+    ${detailsBlock(data)}
     <div class="qr roll-qr">${buildQrSvg(data.qrValue)}</div>
   </div>`;
 
@@ -181,28 +168,27 @@ const STYLES = `
   .slot { display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .fit { display: flex; color: #000; }
   .fit.wide { width: ${BASE.wide.widthMm}mm; height: ${BASE.wide.heightMm}mm; padding: 4mm; gap: 4mm; }
-  .fit.roll { width: ${BASE.roll.widthMm}mm; height: ${BASE.roll.heightMm}mm; padding: 3mm; flex-direction: column; align-items: center; text-align: center; }
+  .fit.roll { width: ${BASE.roll.widthMm}mm; height: ${BASE.roll.heightMm}mm; padding: 2mm; gap: 0.8mm; flex-direction: column; align-items: center; text-align: center; }
   .col { display: flex; flex: 1; min-width: 0; flex-direction: column; justify-content: space-between; }
-  .facility { font-size: 12pt; font-weight: 700; line-height: 1.05; }
+  .facility { font-size: 14pt; font-weight: 800; line-height: 1.05; }
   .small { font-size: 8pt; line-height: 1.25; }
-  .caption { font-size: 7pt; letter-spacing: 0.08em; text-transform: uppercase; }
-  .name { font-size: 13pt; font-weight: 700; line-height: 1.1; word-break: break-word; }
-  .category { font-size: 9pt; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .details { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 0.6mm; }
+  .detail-row { font-size: 8.5pt; line-height: 1.2; word-break: break-word; }
+  .category { font-size: 8.5pt; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
   /* A flex column centres children, so the box would otherwise grow with the
      text and the fit script would never see an overflow. */
   [data-token-box] { width: 100%; }
-  .number { font-weight: 700; line-height: 0.9; letter-spacing: -0.01em; white-space: nowrap; }
-  .patient { margin-bottom: 1mm; }
-  .rule { width: 100%; border-top: 1px dashed #000; margin: 1.5mm 0; }
+  .number { font-weight: 800; line-height: 0.92; letter-spacing: -0.01em; white-space: nowrap; }
+  .rule { width: 100%; border-top: 1px dashed #000; margin: 1mm 0; }
   .qr svg { display: block; }
   .wide-qr { width: 40mm; display: flex; align-items: center; }
   .wide-qr svg { width: 100%; height: auto; }
-  .roll-qr { width: 34mm; margin-top: auto; }
+  .roll-qr { width: 31mm; margin-top: 1.2mm; }
   .roll-qr svg { width: 100%; height: auto; }
-  .roll .facility { font-size: 9pt; }
-  .roll .small { font-size: 6.5pt; text-align: center; }
-  .roll .name { font-size: 9pt; }
-  .roll .category { font-size: 7pt; }
+  .roll .facility { font-size: 13pt; font-weight: 800; }
+  .roll .small { font-size: 6.8pt; text-align: center; }
+  .roll .detail-row { font-size: 7.2pt; }
+  .roll .category { font-size: 6.8pt; }
 `;
 
 /**
@@ -227,13 +213,11 @@ const FIT_SCRIPT = `
 export function renderTokenLabelHtml(
   data: TokenPrintData,
   format: TokenLabelFormat,
-  patientLabel: string,
+  _patientLabel?: string,
 ): string {
   const scale = scaleFor(format);
   const design =
-    format.layout === "wide"
-      ? wideDesign(data, patientLabel)
-      : rollDesign(data, patientLabel);
+    format.layout === "wide" ? wideDesign(data) : rollDesign(data);
 
   return `<!DOCTYPE html>
 <html lang="es">

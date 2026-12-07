@@ -229,9 +229,21 @@ export default function CreateScheduleTemplateSheet({
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    const validFromStr = dayjs(values.valid_from).isSame(dayjs(), "day")
+      ? new Date(Date.now() + 60_000).toISOString().slice(0, 19)
+      : `${dateQueryString(values.valid_from)}T00:00:00`;
+    const validToEndMs = new Date(
+      `${dateQueryString(values.valid_to)}T23:59:59Z`,
+    ).getTime();
+    const validToStr = new Date(
+      Math.max(validToEndMs, Date.now() + 120_000),
+    )
+      .toISOString()
+      .slice(0, 19);
+
     createTemplate({
-      valid_from: dateQueryString(values.valid_from),
-      valid_to: dateQueryString(values.valid_to),
+      valid_from: validFromStr,
+      valid_to: validToStr,
       name: values.name,
       resource_type: resourceType,
       resource_id: resourceId,
@@ -636,8 +648,8 @@ export default function CreateScheduleTemplateSheet({
                                             inputMode="numeric"
                                             pattern="[0-9]*"
                                             min={1}
-                                            defaultValue={1}
                                             {...field}
+                                            value={field.value ?? ""}
                                             className="shadow-none"
                                             onChange={(e) => {
                                               const value =

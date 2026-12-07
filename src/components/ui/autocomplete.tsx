@@ -29,7 +29,6 @@ import { CardListSkeleton } from "@/components/Common/SkeletonLoading";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
-import { isIOSDevice } from "@/Utils/utils";
 
 interface AutoCompleteOption {
   label: string;
@@ -151,7 +150,6 @@ export default function Autocomplete({
         disabled={disabled}
         onValueChange={handleInputChange}
         className="outline-hidden border-none ring-0 shadow-none text-base sm:text-sm md:pr-0"
-        autoFocus={!isIOSDevice}
       />
       <CommandList className="overflow-y-auto">
         {isLoading ? (
@@ -264,9 +262,10 @@ export default function Autocomplete({
 
   return (
     <div className="flex relative w-full">
-      <Popover open={open} onOpenChange={setOpen} modal={true}>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild className={popoverClassName}>
           <Button
+            type="button"
             title={selectedOption ? selectedOption.label : undefined}
             variant="outline"
             role="combobox"
@@ -278,7 +277,6 @@ export default function Autocomplete({
               selectedOption && "rounded-r-none",
             )}
             disabled={disabled}
-            onClick={() => setOpen(!open)}
             ref={ref}
             data-shortcut-id={shortcutId}
           >
@@ -293,6 +291,7 @@ export default function Autocomplete({
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          collisionPadding={16}
           className={cn(
             "p-0 pointer-events-auto w-(--radix-popover-trigger-width)",
             popoverContentClassName,

@@ -73,7 +73,8 @@ import { format, isBefore, subYears } from "date-fns";
 import { TFunction } from "i18next";
 import { isValidPhoneNumber } from "libphonenumber-js";
 import { ArrowLeft, CheckIcon } from "lucide-react";
-import { navigate, useNavigationPrompt, useQueryParams } from "raviger";
+import { navigate, useQueryParams } from "raviger";
+import { useUnsavedChangesPrompt } from "@/hooks/useUnsavedChangesPrompt";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -94,6 +95,7 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
 
   const [suppressDuplicateWarning, setSuppressDuplicateWarning] =
     useState(!!patientId);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
 
   const quickRegistration =
     careConfig.patientRegistration.minimalPatientRegistration;
@@ -332,7 +334,7 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
     !!isValidPhoneNumber(phoneNumber) &&
     !suppressDuplicateWarning;
 
-  useNavigationPrompt(
+  const { unsavedChangesDialog } = useUnsavedChangesPrompt(
     form.formState.isDirty && !isPending && !showDuplicate,
     t("unsaved_changes"),
   );
@@ -405,6 +407,7 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
 
   return (
     <Page title={pageTitle} hideTitleOnPage>
+      {unsavedChangesDialog}
       <div className="flex flex-col gap-4 max-w-2xl mx-auto">
         <div>
           <BackButton data-shortcut-id="go-back">
@@ -425,71 +428,216 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
-            <Accordion
-              type="multiple"
-              className="flex flex-col gap-6"
-              defaultValue={
-                quickRegistration
-                  ? ["patient-basics"]
-                  : ["patient-basics", "additional-details"]
-              }
-            >
-              <PLUGIN_Component
-                __name="PatientRegistrationForm"
-                form={form}
-                facilityId={facilityId}
-                patientId={patientId}
-                submitForm={form.handleSubmit(onSubmit)}
-              />
-              <AccordionItem
-                value="patient-basics"
-                className="bg-white flex flex-col gap-4 p-6 shadow rounded-md"
-              >
-                <AccordionTrigger className="flex justify-between">
-                  <div className="flex gap-3 items-center w-full">
+            {!patientId ? (
+              <div className="flex flex-col gap-6">
+                <ol className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 1 as const, label: "1. Identidad" },
+                    { id: 2 as const, label: "2. Dirección" },
+                    { id: 3 as const, label: "3. Clínico" },
+                  ].map((item) => {
+                    const active = wizardStep === item.id;
+                    const done = wizardStep > item.id;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (item.id < wizardStep) {
+                              setWizardStep(item.id);
+                            }
+                          }}
+                          disabled={item.id > wizardStep}
+                          className={`w-full rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition ${
+                            active
+                              ? "border-primary-600 bg-primary-50 text-primary-900 shadow-xs"
+                              : done
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800 cursor-pointer"
+                                : "border-gray-200 bg-white text-gray-400 cursor-not-allowed"
+                          }`}
+                        >
+                          {done ? `✓ ${item.label}` : item.label}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+
+                <PLUGIN_Component
+                  __name="PatientRegistrationForm"
+                  form={form}
+                  facilityId={facilityId}
+                  patientId={patientId}
+                  submitForm={form.handleSubmit(onSubmit)}
+                />
+
+                {wizardStep === 1 && (
+                  <div className="bg-white flex flex-col gap-6 p-6 shadow rounded-md">
                     <h5 className="text-lg font-semibold">
-                      1: {t("patient_basics")}
+                      1. {t("patient_basics")}
                     </h5>
-                    {/* TODO: add progress bar */}
+                    <PatientBasicsContent
+                      form={form}
+                      isCreate={true}
+                      section="identity"
+                    />
                   </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-1 flex flex-col gap-6">
-                  <PatientBasicsContent form={form} isCreate={!patientId} />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem
-                value="additional-details"
-                className="bg-white flex flex-col gap-4 p-6 shadow rounded-md"
-              >
-                <AccordionTrigger className="flex justify-between">
-                  <div className="flex gap-3 items-center w-full">
+                )}
+
+                {wizardStep === 2 && (
+                  <div className="bg-white flex flex-col gap-6 p-6 shadow rounded-md">
                     <h5 className="text-lg font-semibold">
-                      2: {t("additional_details")}{" "}
-                      {quickRegistration && `(${t("optional")})`}
+                      2. {t("address")} y ubicación
                     </h5>
-                    {/* TODO: add progress bar */}
+                    <AdditionalDetailsContent form={form} section="location" />
                   </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-1 flex flex-col gap-6">
-                  <AdditionalDetailsContent form={form} />
-                  {extensions.fields}
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-            <div className="w-full border-t border-gray-200 py-6 mt-6">
-              <div className="max-w-2xl mx-auto flex justify-end">
-                <Button
-                  variant="primary_gradient"
-                  disabled={
-                    !form.formState.isDirty || isPending || isExtensionsLoading
+                )}
+
+                {wizardStep === 3 && (
+                  <div className="bg-white flex flex-col gap-6 p-6 shadow rounded-md">
+                    <h5 className="text-lg font-semibold">
+                      3. {t("additional_details")}
+                    </h5>
+                    <PatientBasicsContent
+                      form={form}
+                      isCreate={true}
+                      section="clinical"
+                    />
+                    <AdditionalDetailsContent form={form} section="extra" />
+                    {extensions.fields}
+                  </div>
+                )}
+
+                <div className="w-full border-t border-gray-200 py-4 flex items-center justify-between gap-3">
+                  {wizardStep > 1 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setWizardStep((s) => (s === 3 ? 2 : 1))}
+                    >
+                      <ArrowLeft />
+                      Anterior
+                    </Button>
+                  ) : (
+                    <div />
+                  )}
+
+                  {wizardStep < 3 ? (
+                    <Button
+                      type="button"
+                      variant="primary_gradient"
+                      onClick={async () => {
+                        const fields =
+                          wizardStep === 1
+                            ? ([
+                                "name",
+                                "phone_number",
+                                "emergency_phone_number",
+                                "gender",
+                                "date_of_birth",
+                                "age",
+                              ] as const)
+                            : ([
+                                "address",
+                                "permanent_address",
+                                "pincode",
+                                "geo_organization",
+                              ] as const);
+                        const ok = await form.trigger([...fields]);
+                        if (ok) {
+                          setWizardStep((s) => (s === 1 ? 2 : 3));
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }
+                      }}
+                    >
+                      Siguiente
+                    </Button>
+                  ) : (
+                    <Button
+                      type="submit"
+                      variant="primary_gradient"
+                      disabled={
+                        !form.formState.isDirty ||
+                        isPending ||
+                        isExtensionsLoading
+                      }
+                    >
+                      <CheckIcon />
+                      {t("register_patient")}
+                      <ShortcutBadge actionId="submit-action" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                <Accordion
+                  type="multiple"
+                  className="flex flex-col gap-6"
+                  defaultValue={
+                    quickRegistration
+                      ? ["patient-basics"]
+                      : ["patient-basics", "additional-details"]
                   }
                 >
-                  <CheckIcon />
-                  {patientId ? t("update") : t("register_patient")}
-                  <ShortcutBadge actionId="submit-action" />
-                </Button>
-              </div>
-            </div>
+                  <PLUGIN_Component
+                    __name="PatientRegistrationForm"
+                    form={form}
+                    facilityId={facilityId}
+                    patientId={patientId}
+                    submitForm={form.handleSubmit(onSubmit)}
+                  />
+                  <AccordionItem
+                    value="patient-basics"
+                    className="bg-white flex flex-col gap-4 p-6 shadow rounded-md"
+                  >
+                    <AccordionTrigger className="flex justify-between">
+                      <div className="flex gap-3 items-center w-full">
+                        <h5 className="text-lg font-semibold">
+                          1: {t("patient_basics")}
+                        </h5>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="px-1 flex flex-col gap-6">
+                      <PatientBasicsContent form={form} isCreate={false} />
+                    </AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem
+                    value="additional-details"
+                    className="bg-white flex flex-col gap-4 p-6 shadow rounded-md"
+                  >
+                    <AccordionTrigger className="flex justify-between">
+                      <div className="flex gap-3 items-center w-full">
+                        <h5 className="text-lg font-semibold">
+                          2: {t("additional_details")}{" "}
+                          {quickRegistration && `(${t("optional")})`}
+                        </h5>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="px-1 flex flex-col gap-6">
+                      <AdditionalDetailsContent form={form} />
+                      {extensions.fields}
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+                <div className="w-full border-t border-gray-200 py-6 mt-6">
+                  <div className="max-w-2xl mx-auto flex justify-end">
+                    <Button
+                      variant="primary_gradient"
+                      disabled={
+                        !form.formState.isDirty ||
+                        isPending ||
+                        isExtensionsLoading
+                      }
+                    >
+                      <CheckIcon />
+                      {t("update")}
+                      <ShortcutBadge actionId="submit-action" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
           </form>
         </Form>
       </div>
@@ -517,9 +665,11 @@ export const PatientRegistration = ({ patientId }: { patientId?: string }) => {
 const PatientBasicsContent = ({
   form,
   isCreate,
+  section = "all",
 }: {
   form: UseFormReturn<z.infer<ReturnType<typeof getFormSchema>>>;
   isCreate: boolean;
+  section?: "identity" | "clinical" | "all";
 }) => {
   const { t } = useTranslation();
   const { facilityId, facility } = useCurrentFacility();
@@ -529,12 +679,17 @@ const PatientBasicsContent = ({
     .map(({ data }) => data)
     .filter(Boolean) as TagConfig[];
 
+  const showIdentity = section === "all" || section === "identity";
+  const showClinical = section === "all" || section === "clinical";
+
   return (
     <>
-      {isCreate && <CedulaLookupCard form={form} facilityId={facilityId} />}
-      <FormField
-        control={form.control}
-        name="name"
+      {showIdentity && (
+        <>
+          {isCreate && <CedulaLookupCard form={form} facilityId={facilityId} />}
+          <FormField
+            control={form.control}
+            name="name"
         render={({ field }) => (
           <FormItem>
             <FormLabel aria-required>{t("name")}</FormLabel>
@@ -718,36 +873,74 @@ const PatientBasicsContent = ({
             </FormItem>
           )}
         />
-        <FormField
-          control={form.control}
-          name="blood_group"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("blood_group")}</FormLabel>
-              <Select
-                {...field}
-                value={field.value ?? ""}
-                onValueChange={field.onChange}
-                defaultValue={field.value}
-              >
-                <FormControl>
-                  <SelectTrigger ref={field.ref}>
-                    <SelectValue placeholder={t("select_blood_group")} />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {BLOOD_GROUP_CHOICES.map((bg) => (
-                    <SelectItem key={bg.id} value={bg.id}>
-                      {bg.text}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        {showClinical && (
+          <FormField
+            control={form.control}
+            name="blood_group"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("blood_group")}</FormLabel>
+                <Select
+                  {...field}
+                  value={field.value ?? ""}
+                  onValueChange={field.onChange}
+                  defaultValue={field.value}
+                >
+                  <FormControl>
+                    <SelectTrigger ref={field.ref}>
+                      <SelectValue placeholder={t("select_blood_group")} />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {BLOOD_GROUP_CHOICES.map((bg) => (
+                      <SelectItem key={bg.id} value={bg.id}>
+                        {bg.text}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
       </div>
+        </>
+      )}
+
+      {showClinical && (
+        <>
+          {section === "clinical" && (
+            <FormField
+              control={form.control}
+              name="blood_group"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("blood_group")}</FormLabel>
+                  <Select
+                    {...field}
+                    value={field.value ?? ""}
+                    onValueChange={field.onChange}
+                    defaultValue={field.value}
+                  >
+                    <FormControl>
+                      <SelectTrigger ref={field.ref}>
+                        <SelectValue placeholder={t("select_blood_group")} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {BLOOD_GROUP_CHOICES.map((bg) => (
+                        <SelectItem key={bg.id} value={bg.id}>
+                          {bg.text}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
 
       {facility &&
         getRequiredIdentifierConfigs(facility).map(({ id, config }, idx) =>
@@ -802,14 +995,18 @@ const PatientBasicsContent = ({
           )}
         />
       )}
+        </>
+      )}
     </>
   );
 };
 
 const AdditionalDetailsContent = ({
   form,
+  section = "all",
 }: {
   form: UseFormReturn<z.infer<ReturnType<typeof getFormSchema>>>;
+  section?: "location" | "extra" | "all";
 }) => {
   const { t } = useTranslation();
   const { facility } = useCurrentFacility();
@@ -819,9 +1016,14 @@ const AdditionalDetailsContent = ({
   const quickRegistration =
     careConfig.patientRegistration.minimalPatientRegistration;
 
+  const showLocation = section === "all" || section === "location";
+  const showExtra = section === "all" || section === "extra";
+
   return (
     <>
-      <div className="flex flex-col gap-4">
+      {showLocation && (
+        <>
+        <div className="flex flex-col gap-4">
         <FormField
           control={form.control}
           name="address"
@@ -948,6 +1150,11 @@ const AdditionalDetailsContent = ({
           )}
         />
       </div>
+        </>
+      )}
+
+      {showExtra && (
+        <>
 
       {facility &&
         getOptionalIdentifierConfigs(facility).map(({ id, config }, idx) =>
@@ -1042,6 +1249,8 @@ const AdditionalDetailsContent = ({
             />
           ),
         )}
+        </>
+      )}
     </>
   );
 };

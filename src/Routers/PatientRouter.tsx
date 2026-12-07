@@ -15,6 +15,7 @@ import useSidebarState from "@/hooks/useSidebarState";
 
 import PatientUserProvider from "@/Providers/PatientUserProvider";
 import { FacilitiesPage } from "@/pages/Facility/FacilitiesPage";
+import { FacilityDetailsPage } from "@/pages/Facility/FacilityDetailsPage";
 import PatientIndex from "@/pages/Patient/index";
 import PublicPatientRegistration from "@/pages/PublicAppointments/PatientRegistration";
 import PatientSelect from "@/pages/PublicAppointments/PatientSelect";
@@ -25,6 +26,8 @@ import PublicRouter from "./PublicRouter";
 
 const DashboardRoutes = {
   "/nearby_facilities": () => <FacilitiesPage />,
+  "/facilities": () => <FacilitiesPage />,
+  "/facility/:id": ({ id }: { id: string }) => <FacilityDetailsPage id={id} />,
   "/facility/:facilityId/appointments/:appointmentId/success": ({
     appointmentId,
   }: {

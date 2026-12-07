@@ -488,10 +488,74 @@ export default function UserForm({
 
   const isSubmitting = updatePending || createPending;
   const selectedUserType = form.watch("user_type");
+  const isWizard = !isEditMode && !isServiceAccount;
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+
+  const handleNextWizardStep = async () => {
+    if (wizardStep === 1) {
+      const ok = await form.trigger([
+        "first_name",
+        "last_name",
+        "user_type",
+        "qualification",
+        "mpps_code",
+        "doctor_medical_council_registration",
+        "phone_number",
+        "gender",
+      ]);
+      if (ok) setWizardStep(2);
+      return;
+    }
+    if (wizardStep === 2) {
+      const ok = await form.trigger([
+        "username",
+        "email",
+        "password",
+        "c_password",
+      ]);
+      if (ok && !isUsernameTaken) setWizardStep(3);
+    }
+  };
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {isWizard && (
+          <ol className="grid grid-cols-3 gap-2 pb-2">
+            {[
+              { id: 1 as const, label: "1. Identidad" },
+              { id: 2 as const, label: "2. Acceso" },
+              { id: 3 as const, label: "3. Roles" },
+            ].map((item) => {
+              const active = wizardStep === item.id;
+              const done = wizardStep > item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    disabled={item.id > wizardStep}
+                    onClick={() => {
+                      if (item.id < wizardStep) setWizardStep(item.id);
+                    }}
+                    className={cn(
+                      "w-full rounded-lg border px-2.5 py-2 text-left text-xs sm:text-sm font-medium transition",
+                      active
+                        ? "border-primary-600 bg-primary-50 text-primary-900 shadow-xs"
+                        : done
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-800 cursor-pointer"
+                          : "border-gray-200 bg-white text-gray-400 cursor-not-allowed",
+                    )}
+                  >
+                    {done ? `✓ ${item.label}` : item.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        {(!isWizard || wizardStep === 1) && (
+          <>
         {!isEditMode && !isServiceAccount && (
           <UserCedulaLookupField form={form} />
         )}
@@ -666,8 +730,10 @@ export default function UserForm({
             )}
           </div>
         )}
+          </>
+        )}
 
-        {!isEditMode && (
+        {(!isWizard || wizardStep === 2) && !isEditMode && (
           <>
             <FormField
               control={form.control}
@@ -908,6 +974,7 @@ export default function UserForm({
           </>
         )}
 
+        {(!isWizard || wizardStep === 1) && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-start">
           <FormField
             control={form.control}
@@ -945,7 +1012,7 @@ export default function UserForm({
                   <SelectContent>
                     {GENDER_TYPES.map((gender) => (
                       <SelectItem key={gender.id} value={gender.id}>
-                        {gender.text}
+                        {t(`GENDER__${gender.id}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -955,7 +1022,10 @@ export default function UserForm({
             )}
           />
         </div>
+        )}
 
+        {(!isWizard || wizardStep === 3) && (
+          <>
         {/* Role org assignments — only shown in create mode */}
         {!isEditMode && (
           <FormField
@@ -1004,23 +1074,63 @@ export default function UserForm({
             </FormItem>
           )}
         />
+          </>
+        )}
 
-        <Button
-          type="submit"
-          className="w-full"
-          variant="primary"
-          disabled={isLoadingUser || !form.formState.isDirty || isSubmitting}
-        >
-          {isSubmitting
-            ? isEditMode
-              ? t("updating")
-              : t("creating")
-            : isEditMode
-              ? t("update_user")
-              : isServiceAccount
-                ? t("create_service_account")
-                : t("create_user")}
-        </Button>
+        {isWizard ? (
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-gray-200">
+            {wizardStep > 1 ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSubmitting}
+                onClick={() => setWizardStep((s) => (s === 3 ? 2 : 1))}
+              >
+                Anterior
+              </Button>
+            ) : (
+              <div />
+            )}
+
+            {wizardStep < 3 ? (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={isLoadingUser || isSubmitting}
+                onClick={() => void handleNextWizardStep()}
+              >
+                Siguiente
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={
+                  isLoadingUser || !form.formState.isDirty || isSubmitting
+                }
+              >
+                {isSubmitting ? t("creating") : t("create_user")}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <Button
+            type="submit"
+            className="w-full"
+            variant="primary"
+            disabled={isLoadingUser || !form.formState.isDirty || isSubmitting}
+          >
+            {isSubmitting
+              ? isEditMode
+                ? t("updating")
+                : t("creating")
+              : isEditMode
+                ? t("update_user")
+                : isServiceAccount
+                  ? t("create_service_account")
+                  : t("create_user")}
+          </Button>
+        )}
       </form>
     </Form>
   );

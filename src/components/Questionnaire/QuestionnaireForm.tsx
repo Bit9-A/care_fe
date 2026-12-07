@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { navigate, useNavigationPrompt, useQueryParams } from "raviger";
+import { navigate, useQueryParams } from "raviger";
+import { useUnsavedChangesPrompt } from "@/hooks/useUnsavedChangesPrompt";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -570,9 +571,10 @@ export function QuestionnaireForm({
     );
   }, [questionnaireSlug, questionnaireForms]);
 
-  // TODO: Use useBlocker hook after switching to tanstack router
-  // https://tanstack.com/router/latest/docs/framework/react/guide/navigation-blocking#how-do-i-use-navigation-blocking
-  useNavigationPrompt(isDirty && !import.meta.env.DEV, t("unsaved_changes"));
+  const { unsavedChangesDialog } = useUnsavedChangesPrompt(
+    isDirty && !import.meta.env.DEV,
+    t("unsaved_changes"),
+  );
 
   useEffect(() => {
     if (!isInitialized && questionnaireSlug) {
@@ -955,6 +957,7 @@ export function QuestionnaireForm({
 
   return (
     <div className="flex gap-4">
+      {unsavedChangesDialog}
       {/* Left Navigation */}
       <div className="w-64 border-r border-gray-200 p-4 space-y-4 overflow-y-auto sticky top-6 h-screen lg:block hidden">
         <BackButton className="w-full">

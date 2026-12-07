@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { navigate, useNavigationPrompt, useQueryParams } from "raviger";
+import { navigate, useQueryParams } from "raviger";
+import { useUnsavedChangesPrompt } from "@/hooks/useUnsavedChangesPrompt";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -166,9 +167,7 @@ export default function PublicPatientRegistration(
     createPatient(formattedData);
   });
 
-  // TODO: Use useBlocker hook after switching to tanstack router
-  // https://tanstack.com/router/latest/docs/framework/react/guide/navigation-blocking#how-do-i-use-navigation-blocking
-  useNavigationPrompt(
+  const { unsavedChangesDialog } = useUnsavedChangesPrompt(
     form.formState.isDirty && !isCreatingAppointment,
     t("unsaved_changes"),
   );
@@ -177,6 +176,7 @@ export default function PublicPatientRegistration(
 
   return (
     <>
+      {unsavedChangesDialog}
       <div className="container mx-auto p-4 max-w-4xl flex justify-start">
         <Button
           variant="outline"
