@@ -1,7 +1,7 @@
+import careConfig from "@careConfig";
 import { format, parseISO } from "date-fns";
 import { ChevronDown, Plus, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
-import careConfig from "@careConfig";
 import { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
@@ -412,17 +412,21 @@ export function SmartExternalDeliveryRow({
             {needsCategorySelection ? (
               <ResourceCategoryPicker
                 facilityId={facilityId}
-                resourceType={ResourceCategoryResourceType.charge_item_definition}
+                resourceType={
+                  ResourceCategoryResourceType.charge_item_definition
+                }
                 value={chargeItemCategory}
                 onValueChange={(category) => {
                   setField("charge_item_category", category?.slug || "");
 
                   // Auto-apply configured monetary components from category
                   if (category?.configured_monetary_components) {
-                    const taxes = category.configured_monetary_components.filter(
-                      (c): c is MonetaryComponent =>
-                        c.monetary_component_type === MonetaryComponentType.tax,
-                    );
+                    const taxes =
+                      category.configured_monetary_components.filter(
+                        (c): c is MonetaryComponent =>
+                          c.monetary_component_type ===
+                          MonetaryComponentType.tax,
+                      );
                     setField("tax_components", taxes);
                   } else {
                     // Clear components when category is cleared

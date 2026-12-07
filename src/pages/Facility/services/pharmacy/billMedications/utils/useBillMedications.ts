@@ -96,11 +96,13 @@ export default function useBillMedications({
       ];
 
       const signature = JSON.stringify({
-        items: items.filter((i) => i.isSelected).map((i) => ({
-          ref: i.reference_id,
-          lots: i.lots.map((l) => ({ id: l.item.id, qty: l.quantity })),
-          rec: i.retained_prescription_number,
-        })),
+        items: items
+          .filter((i) => i.isSelected)
+          .map((i) => ({
+            ref: i.reference_id,
+            lots: i.lots.map((l) => ({ id: l.item.id, qty: l.quantity })),
+            rec: i.retained_prescription_number,
+          })),
         prescriptionsToComplete,
       });
       if (

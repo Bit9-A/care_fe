@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import careConfig from "@careConfig";
+import { useQuery } from "@tanstack/react-query";
 import { formatDate } from "date-fns";
 import { useTranslation } from "react-i18next";
 
@@ -103,7 +103,9 @@ export function DispensedItemsSheet({
                           {item.item.product.product_knowledge.name}
                         </TableCell>
                         <TableCell>
-                          {round(item.quantity ?? item.charge_item?.quantity ?? "0")}{" "}
+                          {round(
+                            item.quantity ?? item.charge_item?.quantity ?? "0",
+                          )}{" "}
                           {/* Unit label from first instruction (unit is consistent across instructions) */}
                           {
                             item.dosage_instruction?.find(

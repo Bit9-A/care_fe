@@ -51,8 +51,8 @@ export function ControlledDispensePanel({
         </span>
       </div>
       <p className="text-xs text-purple-800">
-        Obligatorio para el Libro Oficial MPPS. Verifique el récipe retenido,
-        el médico prescriptor y la cédula de quien retira.
+        Obligatorio para el Libro Oficial MPPS. Verifique el récipe retenido, el
+        médico prescriptor y la cédula de quien retira.
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -174,7 +174,7 @@
   body {
     font-family: var(--font-sans);
     color: #1e293b;
-    @apply text-slate-800 size-full font-sans antialiased;
+    @apply size-full font-sans text-slate-800 antialiased;
   }
 
   h1,
@@ -399,7 +399,8 @@
     }
 
     /* Collapse everything else for multi-print, and suppress any open single-print card */
-    body:not(.token-printing):has(#multi-print) *:not(#multi-print):not(#multi-print *) {
+    body:not(.token-printing):has(#multi-print)
+      *:not(#multi-print):not(#multi-print *) {
       height: 0 !important;
       min-height: 0 !important;
       max-height: 0 !important;
@@ -578,7 +579,11 @@
   .login-hero {
     overflow: hidden;
     background:
-      radial-gradient(circle at 20% 20%, rgba(0, 163, 255, 0.45), transparent 50%),
+      radial-gradient(
+        circle at 20% 20%,
+        rgba(0, 163, 255, 0.45),
+        transparent 50%
+      ),
       linear-gradient(
         135deg,
         rgba(3, 37, 76, 0.96) 0%,
@@ -594,8 +599,16 @@
   @media screen and (max-width: 767px) {
     .login-hero-form {
       background:
-        radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.45), transparent 55%),
-        radial-gradient(circle at 85% 85%, rgba(0, 163, 255, 0.4), transparent 50%),
+        radial-gradient(
+          circle at 15% 10%,
+          rgba(56, 189, 248, 0.45),
+          transparent 55%
+        ),
+        radial-gradient(
+          circle at 85% 85%,
+          rgba(0, 163, 255, 0.4),
+          transparent 50%
+        ),
         linear-gradient(155deg, #03254c 0%, #006cc7 48%, #00a3ff 100%),
         url("/images/wave_scene_square.png");
       background-size: cover;
@@ -629,7 +642,9 @@
     background: url("/images/wave_long.png");
     opacity: 0.55;
     background-position: bottom right;
-    transition: filter 0.4s ease, opacity 0.4s ease;
+    transition:
+      filter 0.4s ease,
+      opacity 0.4s ease;
     animation: 120s linear infinite wave_2 alternate-reverse;
     -webkit-filter: drop-shadow(-24px 10px 14px rgba(0, 163, 255, 0.25));
   }

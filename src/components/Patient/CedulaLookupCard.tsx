@@ -263,45 +263,48 @@ export function CedulaLookupCard({ form, facilityId }: CedulaLookupCardProps) {
         </div>
       )}
 
-      {result && result.lookup_status === "found_local" && result.existing_patient && (
-        <div className="rounded-md border border-gray-200 bg-gray-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <UserCheck className="size-4 text-gray-700 shrink-0 mt-0.5" />
-            <div className="text-sm">
-              <p className="font-medium text-gray-900">
-                Paciente ya registrado: {result.existing_patient.name}
-              </p>
-              <p className="text-gray-600 text-xs">
-                {result.normalized_cedula}
-                {result.existing_patient.year_of_birth
-                  ? ` · Año nac: ${result.existing_patient.year_of_birth}`
-                  : ""}
-              </p>
+      {result &&
+        result.lookup_status === "found_local" &&
+        result.existing_patient && (
+          <div className="rounded-md border border-gray-200 bg-gray-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <UserCheck className="size-4 text-gray-700 shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-medium text-gray-900">
+                  Paciente ya registrado: {result.existing_patient.name}
+                </p>
+                <p className="text-gray-600 text-xs">
+                  {result.normalized_cedula}
+                  {result.existing_patient.year_of_birth
+                    ? ` · Año nac: ${result.existing_patient.year_of_birth}`
+                    : ""}
+                </p>
+              </div>
             </div>
+            {result.existing_patient.can_open_directly &&
+              result.existing_patient.id && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    navigate(`/facility/${facilityId}/patients/home`, {
+                      query: {
+                        config: result.identifier.config_id || "",
+                        value: result.normalized_cedula,
+                        year_of_birth:
+                          result.existing_patient?.year_of_birth?.toString() ||
+                          "",
+                        partial_id: result.existing_patient?.partial_id || "",
+                      },
+                    })
+                  }
+                >
+                  Abrir ficha
+                </Button>
+              )}
           </div>
-          {result.existing_patient.can_open_directly &&
-            result.existing_patient.id && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  navigate(`/facility/${facilityId}/patients/home`, {
-                    query: {
-                      config: result.identifier.config_id || "",
-                      value: result.normalized_cedula,
-                      year_of_birth:
-                        result.existing_patient?.year_of_birth?.toString() || "",
-                      partial_id: result.existing_patient?.partial_id || "",
-                    },
-                  })
-                }
-              >
-                Abrir ficha
-              </Button>
-            )}
-        </div>
-      )}
+        )}
     </div>
   );
 }

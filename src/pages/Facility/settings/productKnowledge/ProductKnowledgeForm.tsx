@@ -696,451 +696,465 @@ function ProductKnowledgeFormContent({
 
             {showAdvanced && (
               <div className="space-y-4">
-
-            {/* Alternative Names Section */}
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-medium text-gray-900">
-                      {t("alternative_names")}
-                    </h2>
-                    <p className="mt-0.5 text-sm text-gray-500">
-                      {t("add_product_alternative name")}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      namesArray.append({
-                        name_type: ProductNameTypes.trade_name,
-                        name: "",
-                      });
-                    }}
-                  >
-                    <PlusCircle className="mr-2 size-4" />
-                    {t("add_name")}
-                  </Button>
-                </div>
-
-                {namesArray.fields.length > 0 ? (
+                {/* Alternative Names Section */}
+                <div className="rounded-lg border border-gray-200 bg-white p-4">
                   <div className="space-y-4">
-                    {namesArray.fields.map((field, index) => (
-                      <div
-                        key={field.id}
-                        className="flex items-end gap-2 rounded-md border p-3"
-                      >
-                        <div className="flex-1 space-y-3">
-                          <div className="grid gap-3 md:grid-cols-2">
-                            <FormField
-                              control={form.control}
-                              name={`names.${index}.name_type`}
-                              render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                  <FormLabel>{t("name_type")}</FormLabel>
-                                  <Select
-                                    value={field.value}
-                                    onValueChange={field.onChange}
-                                  >
-                                    <FormControl>
-                                      <SelectTrigger ref={field.ref}>
-                                        <SelectValue
-                                          placeholder={t("select_name_type")}
-                                        />
-                                      </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                      {Object.values(ProductNameTypes).map(
-                                        (type) => (
-                                          <SelectItem key={type} value={type}>
-                                            {t(type)}
-                                          </SelectItem>
-                                        ),
-                                      )}
-                                    </SelectContent>
-                                  </Select>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-
-                            <FormField
-                              control={form.control}
-                              name={`names.${index}.name`}
-                              render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                  <FormLabel aria-required>
-                                    {t("name")}
-                                  </FormLabel>
-                                  <FormControl>
-                                    <Input {...field} />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => namesArray.remove(index)}
-                        >
-                          <X className="size-4" />
-                        </Button>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-base font-medium text-gray-900">
+                          {t("alternative_names")}
+                        </h2>
+                        <p className="mt-0.5 text-sm text-gray-500">
+                          {t("add_product_alternative name")}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-md bg-gray-50 p-4 text-center text-sm text-gray-500">
-                    {t("no_alternative_names_added")}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Storage Guidelines Section */}
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-medium text-gray-900">
-                      {t("storage_guidelines")}
-                    </h2>
-                    <p className="mt-0.5 text-sm text-gray-500">
-                      {t("pk_form_storage_guidelines_description")}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      storageGuidelinesArray.append({
-                        note: "",
-                        stability_duration: {
-                          value: undefined,
-                          unit: defaultUnitCode,
-                        },
-                      });
-                    }}
-                  >
-                    <PlusCircle className="size-4" />
-                    {t("add_guideline")}
-                  </Button>
-                </div>
-
-                {storageGuidelinesArray.fields.length > 0 ? (
-                  <div className="space-y-4">
-                    {storageGuidelinesArray.fields.map((field, index) => (
-                      <div
-                        key={field.id}
-                        className="flex items-start gap-2 rounded-md border p-3"
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          namesArray.append({
+                            name_type: ProductNameTypes.trade_name,
+                            name: "",
+                          });
+                        }}
                       >
-                        <div className="flex-1 space-y-3">
-                          <FormField
-                            control={form.control}
-                            name={`storage_guidelines.${index}.note`}
-                            render={({ field }) => (
-                              <FormItem className="flex flex-col">
-                                <FormLabel aria-required>{t("note")}</FormLabel>
-                                <FormControl>
-                                  <Textarea
-                                    {...field}
-                                    className="min-h-[60px]"
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <div className="grid gap-3 md:grid-cols-2">
-                            <FormField
-                              control={form.control}
-                              name={`storage_guidelines.${index}.stability_duration.value`}
-                              render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                  <FormLabel aria-required>
-                                    {t("duration_value")}
-                                  </FormLabel>
-                                  <FormControl>
-                                    <Input
-                                      {...field}
-                                      pattern="[0-9]*"
-                                      type="number"
-                                      value={field.value ?? ""}
-                                      onChange={(e) =>
-                                        field.onChange(
-                                          e.target.value
-                                            ? parseInt(e.target.value)
-                                            : "",
-                                        )
-                                      }
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-
-                            <FormField
-                              control={form.control}
-                              name={`storage_guidelines.${index}.stability_duration.unit`}
-                              render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                  <FormLabel aria-required>
-                                    {t("duration_unit")}
-                                  </FormLabel>
-                                  <Select
-                                    value={field.value?.code}
-                                    onValueChange={(value) => {
-                                      const selectedUnit =
-                                        UCUM_TIME_UNITS_CODES.find(
-                                          (unit) => unit.code === value,
-                                        );
-                                      if (selectedUnit)
-                                        field.onChange({
-                                          code: selectedUnit.code,
-                                          display: selectedUnit.display,
-                                          system: selectedUnit.system,
-                                        });
-                                    }}
-                                  >
-                                    <FormControl>
-                                      <SelectTrigger ref={field.ref}>
-                                        <SelectValue
-                                          placeholder={t(
-                                            "duration_unit_placeholder",
-                                          )}
-                                        />
-                                      </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                      {UCUM_TIME_UNITS_CODES.map((duration) => (
-                                        <SelectItem
-                                          key={duration.code}
-                                          value={duration.code}
-                                        >
-                                          <span>
-                                            {t(`unit_${duration.code}`)}
-                                            <span className="text-sm ml-1 text-gray-500">
-                                              ({duration.code})
-                                            </span>
-                                          </span>
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => storageGuidelinesArray.remove(index)}
-                        >
-                          <X className="size-4" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-md bg-gray-50 p-4 text-center text-sm text-gray-500">
-                    {t("no_storage_guidelines_added")}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Product Definition Section */}
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="space-y-2">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-medium text-gray-900">
-                      {t("product_definition")}
-                    </h2>
-                    <p className="mt-0.5 text-sm text-gray-500">
-                      {t("pk_form_definitional_description")}
-                    </p>
-                  </div>
-                  {form.watch("definitional") ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        form.setValue("definitional", null, {
-                          shouldValidate: true,
-                          shouldDirty: true,
-                          shouldTouch: true,
-                        })
-                      }
-                      className="w-full sm:w-auto flex items-center justify-center gap-1 "
-                    >
-                      <X className="size-4 " />
-                      {t("remove_definition")}
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        form.setValue(
-                          "definitional",
-                          {
-                            intended_routes: [],
-                          },
-                          {
-                            shouldValidate: true,
-                            shouldDirty: true,
-                            shouldTouch: true,
-                          },
-                        )
-                      }
-                    >
-                      <PlusCircle className="mr-2 size-4" />
-                      {t("add_definition")}
-                    </Button>
-                  )}
-                </div>
-
-                {form.watch("definitional") ? (
-                  <div className="space-y-4">
-                    <div>
-                      <FormField
-                        control={form.control}
-                        name="definitional.dosage_form"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-col">
-                            <FormLabel aria-required>
-                              {t("dosage_form")}
-                            </FormLabel>
-                            <FormControl>
-                              <ValueSetSelect
-                                system="system-medication-form-codes"
-                                value={field.value}
-                                placeholder={t("dosage_form_placeholder")}
-                                onSelect={(code) => {
-                                  field.onChange({
-                                    code: code.code,
-                                    display: code.display,
-                                    system: code.system,
-                                  });
-                                }}
-                                showCode={true}
-                              />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-                      <FormMessage>
-                        {form.formState.errors.definitional && t("required")}
-                      </FormMessage>
+                        <PlusCircle className="mr-2 size-4" />
+                        {t("add_name")}
+                      </Button>
                     </div>
 
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h3 className="text-sm font-medium text-gray-900">
-                            {t("intended_routes")}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-gray-500">
-                            {t("pk_form_intended_routes_description")}
-                          </p>
-                        </div>
+                    {namesArray.fields.length > 0 ? (
+                      <div className="space-y-4">
+                        {namesArray.fields.map((field, index) => (
+                          <div
+                            key={field.id}
+                            className="flex items-end gap-2 rounded-md border p-3"
+                          >
+                            <div className="flex-1 space-y-3">
+                              <div className="grid gap-3 md:grid-cols-2">
+                                <FormField
+                                  control={form.control}
+                                  name={`names.${index}.name_type`}
+                                  render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                      <FormLabel>{t("name_type")}</FormLabel>
+                                      <Select
+                                        value={field.value}
+                                        onValueChange={field.onChange}
+                                      >
+                                        <FormControl>
+                                          <SelectTrigger ref={field.ref}>
+                                            <SelectValue
+                                              placeholder={t(
+                                                "select_name_type",
+                                              )}
+                                            />
+                                          </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                          {Object.values(ProductNameTypes).map(
+                                            (type) => (
+                                              <SelectItem
+                                                key={type}
+                                                value={type}
+                                              >
+                                                {t(type)}
+                                              </SelectItem>
+                                            ),
+                                          )}
+                                        </SelectContent>
+                                      </Select>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+
+                                <FormField
+                                  control={form.control}
+                                  name={`names.${index}.name`}
+                                  render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                      <FormLabel aria-required>
+                                        {t("name")}
+                                      </FormLabel>
+                                      <FormControl>
+                                        <Input {...field} />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => namesArray.remove(index)}
+                            >
+                              <X className="size-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="rounded-md bg-gray-50 p-4 text-center text-sm text-gray-500">
+                        {t("no_alternative_names_added")}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Storage Guidelines Section */}
+                <div className="rounded-lg border border-gray-200 bg-white p-4">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-base font-medium text-gray-900">
+                          {t("storage_guidelines")}
+                        </h2>
+                        <p className="mt-0.5 text-sm text-gray-500">
+                          {t("pk_form_storage_guidelines_description")}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          storageGuidelinesArray.append({
+                            note: "",
+                            stability_duration: {
+                              value: undefined,
+                              unit: defaultUnitCode,
+                            },
+                          });
+                        }}
+                      >
+                        <PlusCircle className="size-4" />
+                        {t("add_guideline")}
+                      </Button>
+                    </div>
+
+                    {storageGuidelinesArray.fields.length > 0 ? (
+                      <div className="space-y-4">
+                        {storageGuidelinesArray.fields.map((field, index) => (
+                          <div
+                            key={field.id}
+                            className="flex items-start gap-2 rounded-md border p-3"
+                          >
+                            <div className="flex-1 space-y-3">
+                              <FormField
+                                control={form.control}
+                                name={`storage_guidelines.${index}.note`}
+                                render={({ field }) => (
+                                  <FormItem className="flex flex-col">
+                                    <FormLabel aria-required>
+                                      {t("note")}
+                                    </FormLabel>
+                                    <FormControl>
+                                      <Textarea
+                                        {...field}
+                                        className="min-h-[60px]"
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+
+                              <div className="grid gap-3 md:grid-cols-2">
+                                <FormField
+                                  control={form.control}
+                                  name={`storage_guidelines.${index}.stability_duration.value`}
+                                  render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                      <FormLabel aria-required>
+                                        {t("duration_value")}
+                                      </FormLabel>
+                                      <FormControl>
+                                        <Input
+                                          {...field}
+                                          pattern="[0-9]*"
+                                          type="number"
+                                          value={field.value ?? ""}
+                                          onChange={(e) =>
+                                            field.onChange(
+                                              e.target.value
+                                                ? parseInt(e.target.value)
+                                                : "",
+                                            )
+                                          }
+                                        />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+
+                                <FormField
+                                  control={form.control}
+                                  name={`storage_guidelines.${index}.stability_duration.unit`}
+                                  render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                      <FormLabel aria-required>
+                                        {t("duration_unit")}
+                                      </FormLabel>
+                                      <Select
+                                        value={field.value?.code}
+                                        onValueChange={(value) => {
+                                          const selectedUnit =
+                                            UCUM_TIME_UNITS_CODES.find(
+                                              (unit) => unit.code === value,
+                                            );
+                                          if (selectedUnit)
+                                            field.onChange({
+                                              code: selectedUnit.code,
+                                              display: selectedUnit.display,
+                                              system: selectedUnit.system,
+                                            });
+                                        }}
+                                      >
+                                        <FormControl>
+                                          <SelectTrigger ref={field.ref}>
+                                            <SelectValue
+                                              placeholder={t(
+                                                "duration_unit_placeholder",
+                                              )}
+                                            />
+                                          </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                          {UCUM_TIME_UNITS_CODES.map(
+                                            (duration) => (
+                                              <SelectItem
+                                                key={duration.code}
+                                                value={duration.code}
+                                              >
+                                                <span>
+                                                  {t(`unit_${duration.code}`)}
+                                                  <span className="text-sm ml-1 text-gray-500">
+                                                    ({duration.code})
+                                                  </span>
+                                                </span>
+                                              </SelectItem>
+                                            ),
+                                          )}
+                                        </SelectContent>
+                                      </Select>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() =>
+                                storageGuidelinesArray.remove(index)
+                              }
+                            >
+                              <X className="size-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="rounded-md bg-gray-50 p-4 text-center text-sm text-gray-500">
+                        {t("no_storage_guidelines_added")}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Product Definition Section */}
+                <div className="rounded-lg border border-gray-200 bg-white p-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div>
+                        <h2 className="text-base font-medium text-gray-900">
+                          {t("product_definition")}
+                        </h2>
+                        <p className="mt-0.5 text-sm text-gray-500">
+                          {t("pk_form_definitional_description")}
+                        </p>
+                      </div>
+                      {form.watch("definitional") ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => {
-                            intendedRoutesArray.append({
-                              code: "",
-                              display: "",
-                              system: "",
-                            });
-                          }}
+                          onClick={() =>
+                            form.setValue("definitional", null, {
+                              shouldValidate: true,
+                              shouldDirty: true,
+                              shouldTouch: true,
+                            })
+                          }
+                          className="w-full sm:w-auto flex items-center justify-center gap-1 "
+                        >
+                          <X className="size-4 " />
+                          {t("remove_definition")}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            form.setValue(
+                              "definitional",
+                              {
+                                intended_routes: [],
+                              },
+                              {
+                                shouldValidate: true,
+                                shouldDirty: true,
+                                shouldTouch: true,
+                              },
+                            )
+                          }
                         >
                           <PlusCircle className="mr-2 size-4" />
-                          {t("add_route")}
+                          {t("add_definition")}
                         </Button>
-                      </div>
-
-                      {intendedRoutesArray.fields.length > 0 ? (
-                        <div className="space-y-4">
-                          {intendedRoutesArray.fields.map((field, index) => (
-                            <div
-                              key={field.id}
-                              className="flex items-start gap-2 rounded-md border p-3"
-                            >
-                              <div className="flex-1">
-                                <FormField
-                                  control={form.control}
-                                  name={`definitional.intended_routes.${index}`}
-                                  render={({ field: routeField }) => (
-                                    <FormItem className="flex flex-col">
-                                      <FormLabel aria-required>
-                                        {t("route")}
-                                      </FormLabel>
-                                      <FormControl>
-                                        <ValueSetSelect
-                                          system="system-route"
-                                          value={routeField.value}
-                                          placeholder={t("select_route")}
-                                          onSelect={(code) => {
-                                            routeField.onChange({
-                                              code: code.code,
-                                              display: code.display,
-                                              system: code.system,
-                                            });
-                                          }}
-                                          showCode={true}
-                                        />
-                                      </FormControl>
-                                    </FormItem>
-                                  )}
-                                />
-                                <FormMessage>
-                                  {form.formState.errors.definitional
-                                    ?.intended_routes?.[index] && t("required")}
-                                </FormMessage>
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() =>
-                                  intendedRoutesArray.remove(index)
-                                }
-                              >
-                                <X className="size-4" />
-                              </Button>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-md bg-gray-50 p-4 text-center text-sm text-gray-500">
-                          {t("no_routes_added")}
-                        </div>
                       )}
                     </div>
+
+                    {form.watch("definitional") ? (
+                      <div className="space-y-4">
+                        <div>
+                          <FormField
+                            control={form.control}
+                            name="definitional.dosage_form"
+                            render={({ field }) => (
+                              <FormItem className="flex flex-col">
+                                <FormLabel aria-required>
+                                  {t("dosage_form")}
+                                </FormLabel>
+                                <FormControl>
+                                  <ValueSetSelect
+                                    system="system-medication-form-codes"
+                                    value={field.value}
+                                    placeholder={t("dosage_form_placeholder")}
+                                    onSelect={(code) => {
+                                      field.onChange({
+                                        code: code.code,
+                                        display: code.display,
+                                        system: code.system,
+                                      });
+                                    }}
+                                    showCode={true}
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+                          <FormMessage>
+                            {form.formState.errors.definitional &&
+                              t("required")}
+                          </FormMessage>
+                        </div>
+
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <h3 className="text-sm font-medium text-gray-900">
+                                {t("intended_routes")}
+                              </h3>
+                              <p className="mt-0.5 text-xs text-gray-500">
+                                {t("pk_form_intended_routes_description")}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                intendedRoutesArray.append({
+                                  code: "",
+                                  display: "",
+                                  system: "",
+                                });
+                              }}
+                            >
+                              <PlusCircle className="mr-2 size-4" />
+                              {t("add_route")}
+                            </Button>
+                          </div>
+
+                          {intendedRoutesArray.fields.length > 0 ? (
+                            <div className="space-y-4">
+                              {intendedRoutesArray.fields.map(
+                                (field, index) => (
+                                  <div
+                                    key={field.id}
+                                    className="flex items-start gap-2 rounded-md border p-3"
+                                  >
+                                    <div className="flex-1">
+                                      <FormField
+                                        control={form.control}
+                                        name={`definitional.intended_routes.${index}`}
+                                        render={({ field: routeField }) => (
+                                          <FormItem className="flex flex-col">
+                                            <FormLabel aria-required>
+                                              {t("route")}
+                                            </FormLabel>
+                                            <FormControl>
+                                              <ValueSetSelect
+                                                system="system-route"
+                                                value={routeField.value}
+                                                placeholder={t("select_route")}
+                                                onSelect={(code) => {
+                                                  routeField.onChange({
+                                                    code: code.code,
+                                                    display: code.display,
+                                                    system: code.system,
+                                                  });
+                                                }}
+                                                showCode={true}
+                                              />
+                                            </FormControl>
+                                          </FormItem>
+                                        )}
+                                      />
+                                      <FormMessage>
+                                        {form.formState.errors.definitional
+                                          ?.intended_routes?.[index] &&
+                                          t("required")}
+                                      </FormMessage>
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() =>
+                                        intendedRoutesArray.remove(index)
+                                      }
+                                    >
+                                      <X className="size-4" />
+                                    </Button>
+                                  </div>
+                                ),
+                              )}
+                            </div>
+                          ) : (
+                            <div className="rounded-md bg-gray-50 p-4 text-center text-sm text-gray-500">
+                              {t("no_routes_added")}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-md bg-gray-50 p-4 text-center text-sm text-gray-500">
+                        {t("no_product_definition_added")}
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="rounded-md bg-gray-50 p-4 text-center text-sm text-gray-500">
-                    {t("no_product_definition_added")}
-                  </div>
-                )}
-              </div>
-            </div>
+                </div>
               </div>
             )}
 

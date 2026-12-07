@@ -1,4 +1,3 @@
-import careConfig from "@careConfig";
 import BackButton from "@/components/Common/BackButton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -8,6 +7,7 @@ import { calculateTotalPriceWithQuantity } from "@/types/base/monetaryComponent/
 import { MAX_DISPENSES_PER_DISPENSE_ORDER } from "@/types/emr/dispenseOrder/dispenseOrder";
 import { add } from "@/Utils/decimal";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import careConfig from "@careConfig";
 import { AlertTriangleIcon, ArrowRightIcon, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 

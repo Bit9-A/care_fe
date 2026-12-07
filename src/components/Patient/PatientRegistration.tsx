@@ -1,11 +1,11 @@
 import { BLOOD_GROUP_CHOICES, GENDER_TYPES, GENDERS } from "@/common/constants";
 import BackButton from "@/components/Common/BackButton";
-import { CedulaLookupCard } from "@/components/Patient/CedulaLookupCard";
 import { DateTimeInput } from "@/components/Common/DateTimeInput";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import DuplicatePatientDialog from "@/components/Facility/DuplicatePatientDialog";
 import GovtOrganizationPicker from "@/components/Organization/GovtOrganizationPicker";
+import { CedulaLookupCard } from "@/components/Patient/CedulaLookupCard";
 import { TagSelectorPopover } from "@/components/Tags/TagAssignmentSheet";
 import {
   Accordion,
@@ -751,26 +751,27 @@ const PatientBasicsContent = ({
 
       {facility &&
         getRequiredIdentifierConfigs(facility).map(({ id, config }, idx) =>
-          isCreate && config.system === "system.care.ohc.network/ve-cedula" ? null : (
-          <FormField
-            key={id}
-            control={form.control}
-            name={`required_identifiers.${idx}.value`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel aria-required>{config.display}</FormLabel>
-                <FormDescription>{config.description}</FormDescription>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    placeholder={t("enter_identifier_value")}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          isCreate &&
+          config.system === "system.care.ohc.network/ve-cedula" ? null : (
+            <FormField
+              key={id}
+              control={form.control}
+              name={`required_identifiers.${idx}.value`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel aria-required>{config.display}</FormLabel>
+                  <FormDescription>{config.description}</FormDescription>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      value={field.value ?? ""}
+                      placeholder={t("enter_identifier_value")}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           ),
         )}
 
@@ -951,25 +952,25 @@ const AdditionalDetailsContent = ({
       {facility &&
         getOptionalIdentifierConfigs(facility).map(({ id, config }, idx) =>
           config.system === "system.care.ohc.network/ve-cedula" ? null : (
-          <FormField
-            key={id}
-            control={form.control}
-            name={`optional_identifiers.${idx}.value`}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{config.display}</FormLabel>
-                <FormDescription>{config.description}</FormDescription>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    placeholder={t("enter_identifier_value")}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <FormField
+              key={id}
+              control={form.control}
+              name={`optional_identifiers.${idx}.value`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{config.display}</FormLabel>
+                  <FormDescription>{config.description}</FormDescription>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      value={field.value ?? ""}
+                      placeholder={t("enter_identifier_value")}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           ),
         )}
 

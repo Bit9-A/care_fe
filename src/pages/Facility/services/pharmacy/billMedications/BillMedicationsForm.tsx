@@ -3,13 +3,13 @@ import { Form } from "@/components/ui/form";
 import useCurrentLocation from "@/pages/Facility/locations/utils/useCurrentLocation";
 import { BillMedicationsFooter } from "@/pages/Facility/services/pharmacy/billMedications/BillMedicationsFooter";
 import {
-  ControlledDispensePanel,
-  ControlledMetadata,
-} from "@/pages/Facility/services/pharmacy/billMedications/ControlledDispensePanel";
-import {
   BillMedicationsOtherItemsCard,
   BillMedicationsPrescriptionCard,
 } from "@/pages/Facility/services/pharmacy/billMedications/BillMedicationsPrescriptionCard";
+import {
+  ControlledDispensePanel,
+  ControlledMetadata,
+} from "@/pages/Facility/services/pharmacy/billMedications/ControlledDispensePanel";
 import { billMedicationsFormSchema } from "@/pages/Facility/services/pharmacy/billMedications/formSchema";
 import { BillMedicationsMode } from "@/pages/Facility/services/pharmacy/billMedications/modes/types";
 import { AddMedicationSheet } from "@/pages/Facility/services/pharmacy/components/AddMedicationSheet";
@@ -69,7 +69,10 @@ export default function BillMedicationsForm({ facilityId, mode }: Props) {
 
   const isItemControlled = (item: {
     isSelected?: boolean;
-    productKnowledge?: { is_controlled?: boolean; control_type?: string | null } | null;
+    productKnowledge?: {
+      is_controlled?: boolean;
+      control_type?: string | null;
+    } | null;
     substitution?: {
       substitutedProductKnowledge?: {
         is_controlled?: boolean;

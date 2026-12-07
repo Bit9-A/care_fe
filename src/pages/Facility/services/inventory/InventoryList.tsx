@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import careConfig from "@careConfig";
+import { useQuery } from "@tanstack/react-query";
 import { Plus, TriangleAlertIcon } from "lucide-react";
 import { Link } from "raviger";
 import { useEffect, useMemo, useState } from "react";
@@ -78,10 +78,7 @@ const QUARANTINE_REASON_LABELS: Record<string, string> = {
   investigation: "En revisión de calidad",
 };
 
-const ROTATION_BADGE: Record<
-  string,
-  { label: string; className: string }
-> = {
+const ROTATION_BADGE: Record<string, { label: string; className: string }> = {
   high: {
     label: "Alta rot.",
     className: "bg-red-50 text-red-700 border-red-200",
@@ -199,7 +196,9 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
 
   return (
     <Page
-      title={careConfig.inventory.freePublicHealth ? "Existencias" : t("inventory")}
+      title={
+        careConfig.inventory.freePublicHealth ? "Existencias" : t("inventory")
+      }
       options={
         <Button asChild variant="primary" size="sm" className="gap-1.5">
           <Link href={newDeliveryUrl} basePath="/">
@@ -270,9 +269,7 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
           </Select>
           <Select
             value={rotationWindow}
-            onValueChange={(val) =>
-              updateQuery({ rotation_window_days: val })
-            }
+            onValueChange={(val) => updateQuery({ rotation_window_days: val })}
           >
             <SelectTrigger className="h-9 w-[105px] text-xs">
               <SelectValue />

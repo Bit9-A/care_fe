@@ -1,6 +1,6 @@
+import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import careConfig from "@careConfig";
 import { format } from "date-fns";
 import { navigate } from "raviger";
 import { useImperativeHandle, useState } from "react";
@@ -462,101 +462,105 @@ export function ProductFormContent({
         </div>
         {!careConfig.inventory.freePublicHealth && (
           <div className="rounded-lg border border-gray-200 bg-white p-6">
-          <div className="mb-4">
-            <h2 className="text-lg font-medium text-gray-900">
-              {t("billing_information")}
-            </h2>
-            <p className="text-sm text-gray-500">
-              {t("product_charge_item_definition_selection_description")}
-            </p>
-          </div>
-          <div className="space-y-4">
-            <FormField
-              control={form.control}
-              name="charge_item_definition"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("charge_item_definition")}</FormLabel>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <div className="flex-1 min-w-0">
-                      <FormControl>
-                        <ResourceDefinitionCategoryPicker<ChargeItemDefinitionBase>
-                          facilityId={facilityId}
-                          value={selectedChargeItemDefinition || undefined}
-                          onValueChange={(selectedDef) => {
-                            if (!selectedDef) {
-                              setSelectedChargeItemDefinition(null);
-                              field.onChange("");
-                              return;
-                            }
-                            const def = selectedDef as ChargeItemDefinitionRead;
-                            setSelectedChargeItemDefinition(def);
-                            field.onChange(def.slug);
-                          }}
-                          placeholder={t("select_charge_item_definition")}
-                          className="w-full"
-                          resourceType={
-                            ResourceCategoryResourceType.charge_item_definition
-                          }
-                          listDefinitions={{
-                            queryFn:
-                              chargeItemDefinitionApi.listChargeItemDefinition,
-                            pathParams: { facilityId },
-                            queryParams: {
-                              status: ChargeItemDefinitionStatus.active,
-                            },
-                          }}
-                          translationBaseKey="charge_item_definition"
-                        />
-                      </FormControl>
-                    </div>
-                    <Sheet open={createCidOpen} onOpenChange={setCreateCidOpen}>
-                      <SheetTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full sm:w-auto"
-                        >
-                          {t("create_new")}
-                        </Button>
-                      </SheetTrigger>
-                      <SheetContent className="w-[90%] sm:max-w-2xl flex min-w-full flex-col bg-gray-100 sm:min-w-fit overflow-y-auto">
-                        <SheetHeader>
-                          <SheetTitle>
-                            {t("create_charge_item_definition")}
-                          </SheetTitle>
-                          <SheetDescription>
-                            {t("create_charge_item_definition_description")}
-                          </SheetDescription>
-                        </SheetHeader>
-                        <div className="mt-6">
-                          <ChargeItemDefinitionForm
+            <div className="mb-4">
+              <h2 className="text-lg font-medium text-gray-900">
+                {t("billing_information")}
+              </h2>
+              <p className="text-sm text-gray-500">
+                {t("product_charge_item_definition_selection_description")}
+              </p>
+            </div>
+            <div className="space-y-4">
+              <FormField
+                control={form.control}
+                name="charge_item_definition"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("charge_item_definition")}</FormLabel>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <div className="flex-1 min-w-0">
+                        <FormControl>
+                          <ResourceDefinitionCategoryPicker<ChargeItemDefinitionBase>
                             facilityId={facilityId}
-                            minimal={true}
-                            onSuccess={(
-                              chargeItemDefinition: ChargeItemDefinitionRead,
-                            ) => {
-                              queryClient.invalidateQueries({
-                                queryKey: ["chargeItemDefinitions"],
-                              });
-                              setCreateCidOpen(false);
-                              form.setValue(
-                                "charge_item_definition",
-                                chargeItemDefinition.slug,
-                              );
+                            value={selectedChargeItemDefinition || undefined}
+                            onValueChange={(selectedDef) => {
+                              if (!selectedDef) {
+                                setSelectedChargeItemDefinition(null);
+                                field.onChange("");
+                                return;
+                              }
+                              const def =
+                                selectedDef as ChargeItemDefinitionRead;
+                              setSelectedChargeItemDefinition(def);
+                              field.onChange(def.slug);
                             }}
-                            onCancel={() => setCreateCidOpen(false)}
+                            placeholder={t("select_charge_item_definition")}
+                            className="w-full"
+                            resourceType={
+                              ResourceCategoryResourceType.charge_item_definition
+                            }
+                            listDefinitions={{
+                              queryFn:
+                                chargeItemDefinitionApi.listChargeItemDefinition,
+                              pathParams: { facilityId },
+                              queryParams: {
+                                status: ChargeItemDefinitionStatus.active,
+                              },
+                            }}
+                            translationBaseKey="charge_item_definition"
                           />
-                        </div>
-                      </SheetContent>
-                    </Sheet>
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                        </FormControl>
+                      </div>
+                      <Sheet
+                        open={createCidOpen}
+                        onOpenChange={setCreateCidOpen}
+                      >
+                        <SheetTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                          >
+                            {t("create_new")}
+                          </Button>
+                        </SheetTrigger>
+                        <SheetContent className="w-[90%] sm:max-w-2xl flex min-w-full flex-col bg-gray-100 sm:min-w-fit overflow-y-auto">
+                          <SheetHeader>
+                            <SheetTitle>
+                              {t("create_charge_item_definition")}
+                            </SheetTitle>
+                            <SheetDescription>
+                              {t("create_charge_item_definition_description")}
+                            </SheetDescription>
+                          </SheetHeader>
+                          <div className="mt-6">
+                            <ChargeItemDefinitionForm
+                              facilityId={facilityId}
+                              minimal={true}
+                              onSuccess={(
+                                chargeItemDefinition: ChargeItemDefinitionRead,
+                              ) => {
+                                queryClient.invalidateQueries({
+                                  queryKey: ["chargeItemDefinitions"],
+                                });
+                                setCreateCidOpen(false);
+                                form.setValue(
+                                  "charge_item_definition",
+                                  chargeItemDefinition.slug,
+                                );
+                              }}
+                              onCancel={() => setCreateCidOpen(false)}
+                            />
+                          </div>
+                        </SheetContent>
+                      </Sheet>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
           </div>
-        </div>
         )}
         {!disableButtons && (
           <div className="flex justify-end gap-4">

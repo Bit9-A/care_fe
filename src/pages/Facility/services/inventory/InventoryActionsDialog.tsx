@@ -238,7 +238,8 @@ export function InventoryRowActions({
                         )
                       }
                     >
-                      Todo el lote ({Number.isInteger(maxQty) ? maxQty : maxQty})
+                      Todo el lote ({Number.isInteger(maxQty) ? maxQty : maxQty}
+                      )
                     </Button>
                   </div>
                   <Input
@@ -301,9 +302,7 @@ export function InventoryRowActions({
             </Button>
             <Button
               variant={mode === "release" ? "primary" : "destructive"}
-              disabled={
-                isPending || (mode === "write_off" && !isWriteOffValid)
-              }
+              disabled={isPending || (mode === "write_off" && !isWriteOffValid)}
               onClick={() => {
                 if (mode === "quarantine") {
                   quarantineMutation.mutate({

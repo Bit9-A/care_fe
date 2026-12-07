@@ -49,7 +49,12 @@ import validators from "@/Utils/validators";
 import GovtOrganizationPicker from "@/components/Organization/GovtOrganizationPicker";
 import { Organization } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
-import { UserCreate, UserReadMinimal, UserType, UserUpdate } from "@/types/user/user";
+import {
+  UserCreate,
+  UserReadMinimal,
+  UserType,
+  UserUpdate,
+} from "@/types/user/user";
 import userApi from "@/types/user/userApi";
 import careConfig from "@careConfig";
 
@@ -122,7 +127,10 @@ export default function UserForm({
         !isEditMode && !isServiceAccount
           ? z
               .string()
-              .regex(/^(V|E)-[1-9][0-9]{4,8}$/, "Ingrese una cédula válida (V- o E-)")
+              .regex(
+                /^(V|E)-[1-9][0-9]{4,8}$/,
+                "Ingrese una cédula válida (V- o E-)",
+              )
           : z.string().optional(),
       mpps_code: z.string().optional(),
       doctor_medical_council_registration: z.string().optional(),
@@ -582,10 +590,16 @@ export default function UserForm({
                       <SelectContent>
                         <SelectItem value="doctor">Médico</SelectItem>
                         <SelectItem value="nurse">Enfermero/a</SelectItem>
-                        <SelectItem value="pharmacist">Farmacéutico/a</SelectItem>
-                        <SelectItem value="staff">Personal administrativo</SelectItem>
+                        <SelectItem value="pharmacist">
+                          Farmacéutico/a
+                        </SelectItem>
+                        <SelectItem value="staff">
+                          Personal administrativo
+                        </SelectItem>
                         <SelectItem value="volunteer">Voluntario</SelectItem>
-                        <SelectItem value="administrator">Administrador</SelectItem>
+                        <SelectItem value="administrator">
+                          Administrador
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />

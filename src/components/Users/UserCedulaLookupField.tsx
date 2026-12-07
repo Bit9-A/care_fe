@@ -162,23 +162,26 @@ export function UserCedulaLookupField({ form }: UserCedulaLookupFieldProps) {
         </Button>
       </div>
 
-      {result && result.lookup_status === "found_local" && result.existing_user && (
-        <div className="rounded-md border border-gray-200 bg-gray-50 p-3 flex items-start gap-2.5">
-          <UserCheck className="size-4 text-gray-700 shrink-0 mt-0.5" />
-          <div className="text-sm">
-            <p className="font-medium text-gray-900">
-              Usuario ya registrado: {result.existing_user.first_name}{" "}
-              {result.existing_user.last_name} (@{result.existing_user.username})
-            </p>
-            <p className="text-gray-600 text-xs">
-              {result.normalized_cedula}
-              {result.existing_user.mpps_code
-                ? ` · MPPS ${result.existing_user.mpps_code}`
-                : ""}
-            </p>
+      {result &&
+        result.lookup_status === "found_local" &&
+        result.existing_user && (
+          <div className="rounded-md border border-gray-200 bg-gray-50 p-3 flex items-start gap-2.5">
+            <UserCheck className="size-4 text-gray-700 shrink-0 mt-0.5" />
+            <div className="text-sm">
+              <p className="font-medium text-gray-900">
+                Usuario ya registrado: {result.existing_user.first_name}{" "}
+                {result.existing_user.last_name} (@
+                {result.existing_user.username})
+              </p>
+              <p className="text-gray-600 text-xs">
+                {result.normalized_cedula}
+                {result.existing_user.mpps_code
+                  ? ` · MPPS ${result.existing_user.mpps_code}`
+                  : ""}
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
     </div>
   );
 }
