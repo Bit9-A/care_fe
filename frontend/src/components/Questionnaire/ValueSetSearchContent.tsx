@@ -21,6 +21,10 @@ import ConfirmActionDialog from "@/components/Common/ConfirmActionDialog";
 
 import { Code, CodeConceptMinimal, Designation } from "@/types/base/code/code";
 import valueSetApi from "@/types/valueSet/valueSetApi";
+import {
+  translateAllergyDisplay,
+  translateAllergySearchQuery,
+} from "@/Utils/allergyTranslations";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { Loader2 } from "lucide-react";
@@ -102,6 +106,7 @@ interface ItemProps {
   onSelect: () => void;
   showCode: boolean;
   search: string;
+  system: string;
 }
 
 const Item = ({
@@ -111,8 +116,13 @@ const Item = ({
   isFavourite,
   showCode,
   search,
+  system,
 }: ItemProps) => {
   const { primary, secondary } = getBestMatchDisplay(option, search);
+  const displayPrimary =
+    system === "system-allergy-code"
+      ? translateAllergyDisplay(primary)
+      : primary;
 
   return (
     <CommandItem
@@ -124,7 +134,7 @@ const Item = ({
       <div className="flex items-center justify-between w-full gap-4">
         <div className="flex flex-col">
           <span>
-            {primary} {showCode && `(${option.code})`}
+            {displayPrimary} {showCode && `(${option.code})`}
           </span>
           {secondary && (
             <span className="text-xs text-gray-500">{secondary}</span>
@@ -166,13 +176,18 @@ export default function ValueSetSearchContent({
   );
   const [showBulkClearConfirm, setShowBulkClearConfirm] = useState(false);
 
+  const translatedSearch =
+    system === "system-allergy-code"
+      ? translateAllergySearchQuery(search)
+      : search;
+
   const searchQuery = useQuery({
-    queryKey: ["valueset", system, "expand", count, search],
+    queryKey: ["valueset", system, "expand", count, translatedSearch],
     queryFn: query.debounced(valueSetApi.expand, {
       pathParams: { slug: system },
       body: {
         count,
-        search: search + searchPostFix,
+        search: translatedSearch + searchPostFix,
       },
     }),
   });
@@ -324,6 +339,7 @@ export default function ValueSetSearchContent({
                     option={option}
                     showCode={showCode}
                     search={search}
+                    system={system}
                     onSelect={() => {
                       const { primary } = getBestMatchDisplay(option, search);
                       onSelect({
@@ -394,6 +410,7 @@ export default function ValueSetSearchContent({
                     option={option}
                     showCode={showCode}
                     search={search}
+                    system={system}
                     onSelect={() => {
                       onSelect({
                         code: option.code,

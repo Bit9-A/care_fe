@@ -1,4 +1,4 @@
-import { API_BASE, API_ROOT, IS_DEMO } from "./config";
+import { API_BASE, API_ROOT, IS_DEMO, IS_KIOSK } from "./config";
 import { demo, normalizeCedula } from "./mock/db";
 
 export interface Patient {
@@ -73,6 +73,19 @@ export interface EmailOtpVerifyResult {
   hasPassword: boolean;
 }
 
+export interface KioskQrResult {
+  patient: Patient;
+  appointment: Appointment | null;
+}
+
+export interface KioskConfirmResult {
+  appointmentId: string;
+  tokenNumber: number;
+  tokenCode: string;
+  delivery: "print" | "digital";
+  emailSent: boolean;
+}
+
 export interface ApiClient {
   sendEmailOtp: (email: string, phone?: string) => Promise<{ hasPassword: boolean }>;
   verifyEmailOtp: (
@@ -81,6 +94,13 @@ export interface ApiClient {
     phone?: string,
   ) => Promise<EmailOtpVerifyResult>;
   setPassword: (password: string) => Promise<void>;
+  setPin: (cedula: string, pin: string) => Promise<void>;
+  kioskLogin: (cedula: string, pin: string) => Promise<Patient[]>;
+  kioskQrLogin: (qrData: string) => Promise<KioskQrResult>;
+  kioskConfirm: (
+    appointmentId: string,
+    delivery: "print" | "digital",
+  ) => Promise<KioskConfirmResult>;
   loginWithPassword: (email: string, password: string) => Promise<Patient[]>;
   sendOtp: (phone: string) => Promise<void>;
   verifyOtp: (phone: string, otp: string) => Promise<Patient[]>;
@@ -120,6 +140,42 @@ export interface ApiClient {
 const TOKEN_STORAGE_KEY = "spns_patient_token";
 const PATIENT_STORAGE_KEY = "spns_patient_id";
 const CONFIRMED_STORAGE_KEY = "spns_confirmed_appointments";
+
+let memoryToken: string | null = null;
+let memoryPatientId: string | null = null;
+
+function getToken(): string | null {
+  return IS_KIOSK ? memoryToken : localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+function setToken(token: string) {
+  if (IS_KIOSK) {
+    memoryToken = token;
+  } else {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  }
+}
+
+function getSavedPatientId(): string | null {
+  return IS_KIOSK ? memoryPatientId : localStorage.getItem(PATIENT_STORAGE_KEY);
+}
+
+function setSavedPatientId(patientId: string) {
+  if (IS_KIOSK) {
+    memoryPatientId = patientId;
+  } else {
+    localStorage.setItem(PATIENT_STORAGE_KEY, patientId);
+  }
+}
+
+function clearSession() {
+  memoryToken = null;
+  memoryPatientId = null;
+  if (!IS_KIOSK) {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(PATIENT_STORAGE_KEY);
+  }
+}
 
 export function normalizePhone(raw: string): string {
   const cleaned = raw.replace(/[\s()-]/g, "");
@@ -181,7 +237,7 @@ async function httpRequest<T>(
     headers.set("Content-Type", "application/json");
   }
   if (auth) {
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const token = getToken();
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
@@ -200,8 +256,7 @@ async function httpRequest<T>(
   }
 
   if (response.status === 401 && auth) {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(PATIENT_STORAGE_KEY);
+    clearSession();
   }
 
   const text = await response.text();
@@ -359,7 +414,7 @@ const httpApi: ApiClient = {
       false,
       API_ROOT,
     );
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.access);
+    setToken(res.access);
     const patientsRes = await httpRequest<{
       results?: Record<string, unknown>[];
     }>("/otp/patient/");
@@ -378,6 +433,85 @@ const httpApi: ApiClient = {
     );
   },
 
+  async setPin(cedula: string, pin: string) {
+    await httpRequest(
+      "/api/patient_auth/set-pin/",
+      { method: "POST", body: JSON.stringify({ cedula, pin }) },
+      true,
+      API_ROOT,
+    );
+  },
+
+  async kioskLogin(cedula: string, pin: string) {
+    const res = await httpRequest<{ access: string }>(
+      "/api/patient_auth/kiosk-login/",
+      { method: "POST", body: JSON.stringify({ cedula, pin }) },
+      false,
+      API_ROOT,
+    );
+    setToken(res.access);
+    const patientsRes = await httpRequest<{
+      results?: Record<string, unknown>[];
+    }>("/otp/patient/");
+    return (patientsRes.results ?? []).map(mapPatient);
+  },
+
+  async kioskQrLogin(qrData: string) {
+    const res = await httpRequest<{
+      access: string;
+      appointment_id: string;
+      patient_id: string;
+    }>(
+      "/api/patient_auth/kiosk-qr/",
+      { method: "POST", body: JSON.stringify({ qr_data: qrData }) },
+      false,
+      API_ROOT,
+    );
+    setToken(res.access);
+    const [patientsRes, apptsRes] = await Promise.all([
+      httpRequest<{ results?: Record<string, unknown>[] }>("/otp/patient/"),
+      httpRequest<{ results?: Record<string, unknown>[] }>(
+        "/otp/slots/get_appointments/",
+      ),
+    ]);
+    const patients = (patientsRes.results ?? []).map(mapPatient);
+    const patient =
+      patients.find((p) => p.id === res.patient_id) ?? patients[0];
+    if (!patient) {
+      throw new Error("No se encontró el perfil del paciente de esa cita.");
+    }
+    setSavedPatientId(patient.id);
+    const appointments = (apptsRes.results ?? []).map(mapAppointment);
+    const appointment =
+      appointments.find((a) => a.id === res.appointment_id) ?? null;
+    return { patient, appointment };
+  },
+
+  async kioskConfirm(appointmentId: string, delivery: "print" | "digital") {
+    const res = await httpRequest<{
+      appointment_id: string;
+      token_number: number;
+      token_code: string;
+      delivery: "print" | "digital";
+      email_sent: boolean;
+    }>(
+      "/api/patient_auth/kiosk-confirm/",
+      {
+        method: "POST",
+        body: JSON.stringify({ appointment_id: appointmentId, delivery }),
+      },
+      true,
+      API_ROOT,
+    );
+    return {
+      appointmentId: res.appointment_id,
+      tokenNumber: res.token_number,
+      tokenCode: res.token_code,
+      delivery: res.delivery,
+      emailSent: res.email_sent,
+    };
+  },
+
   async loginWithPassword(email: string, password: string) {
     const res = await httpRequest<{ access: string }>(
       "/api/patient_auth/login/",
@@ -391,7 +525,7 @@ const httpApi: ApiClient = {
       false,
       API_ROOT,
     );
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.access);
+    setToken(res.access);
     const patientsRes = await httpRequest<{
       results?: Record<string, unknown>[];
     }>("/otp/patient/");
@@ -445,12 +579,13 @@ const httpApi: ApiClient = {
       }),
     });
     const patient = mapPatient(created);
-    localStorage.setItem(PATIENT_STORAGE_KEY, patient.id);
+    setSavedPatientId(patient.id);
     return patient;
   },
 
   async restoreSession() {
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (IS_KIOSK) return null;
+    const token = getToken();
     if (!token) return null;
     try {
       const patientsRes = await httpRequest<{
@@ -458,7 +593,7 @@ const httpApi: ApiClient = {
       }>("/otp/patient/");
       const list = (patientsRes.results ?? []).map(mapPatient);
       if (list.length === 0) return null;
-      const savedId = localStorage.getItem(PATIENT_STORAGE_KEY);
+      const savedId = getSavedPatientId();
       return list.find((p) => p.id === savedId) ?? list[0];
     } catch {
       return null;
@@ -466,12 +601,11 @@ const httpApi: ApiClient = {
   },
 
   selectPatient(patientId: string) {
-    localStorage.setItem(PATIENT_STORAGE_KEY, patientId);
+    setSavedPatientId(patientId);
   },
 
   logout() {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(PATIENT_STORAGE_KEY);
+    clearSession();
   },
 
   async patients() {
@@ -620,6 +754,24 @@ const demoApi: ApiClient = {
     return { patients: demo.patients(), hasPassword: false };
   },
   async setPassword() {},
+  async setPin() {},
+  async kioskLogin() {
+    return demo.patients();
+  },
+  async kioskQrLogin() {
+    const p = demo.patients()[0];
+    const appts = demo.appointments(p.id);
+    return { patient: p, appointment: appts[0] ?? null };
+  },
+  async kioskConfirm(appointmentId: string, delivery: "print" | "digital") {
+    return {
+      appointmentId,
+      tokenNumber: 1,
+      tokenCode: "TUR-001",
+      delivery,
+      emailSent: delivery === "digital",
+    };
+  },
   async loginWithPassword() {
     return demo.patients();
   },

@@ -9,7 +9,7 @@ class PatientAuthTests(TestCase):
     def setUp(self):
         self.client = APIClient()
 
-    def test_email_otp_set_password_and_password_login(self):
+    def test_email_otp_set_password_pin_and_kiosk_login(self):
         res = self.client.post(
             "/api/patient_auth/send-email-otp/",
             {"email": "Paciente@Ejemplo.com", "phone_number": "+584141234567"},
@@ -48,6 +48,14 @@ class PatientAuthTests(TestCase):
         )
         self.assertEqual(pw_res.status_code, 200)
 
+        pin_res = self.client.post(
+            "/api/patient_auth/set-pin/",
+            {"cedula": "V-22345678", "pin": "4321"},
+            format="json",
+        )
+        self.assertEqual(pin_res.status_code, 200)
+        self.assertEqual(pin_res.data["cedula"], "V-22345678")
+
         self.client.credentials()
         bad_login = self.client.post(
             "/api/patient_auth/login/",
@@ -63,4 +71,25 @@ class PatientAuthTests(TestCase):
         )
         self.assertEqual(good_login.status_code, 200)
         self.assertIn("access", good_login.data)
+
+        kiosk_ok = self.client.post(
+            "/api/patient_auth/kiosk-login/",
+            {"cedula": "v22345678", "pin": "4321"},
+            format="json",
+        )
+        self.assertEqual(kiosk_ok.status_code, 200)
+        self.assertIn("access", kiosk_ok.data)
+
+        for _ in range(5):
+            self.client.post(
+                "/api/patient_auth/kiosk-login/",
+                {"cedula": "V-22345678", "pin": "0000"},
+                format="json",
+            )
+        kiosk_locked = self.client.post(
+            "/api/patient_auth/kiosk-login/",
+            {"cedula": "V-22345678", "pin": "4321"},
+            format="json",
+        )
+        self.assertEqual(kiosk_locked.status_code, 429)
         self.assertTrue(PatientAccount.objects.filter(email="paciente@ejemplo.com").exists())

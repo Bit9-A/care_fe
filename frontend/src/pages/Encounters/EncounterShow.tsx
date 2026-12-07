@@ -36,6 +36,7 @@ import {
 } from "@/types/emr/encounter/encounter";
 import { PatientRead } from "@/types/emr/patient/patient";
 import { LocationTypeIcons } from "@/types/location/location";
+import { filterEncounterTabs } from "@/Utils/encounterTabs";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import { entriesOf, goBack } from "@/Utils/utils";
 import { navigate } from "raviger";
@@ -79,8 +80,8 @@ export const EncounterShow = (props: Props) => {
   const { t } = useTranslation();
   const pluginTabs = useCareAppTabs<PluginEncounterTabProps>("encounterTabs");
   const showMoreAfterIndex = useBreakpoints({
-    default: 2,
-    xs: 2,
+    default: 4,
+    xs: 4,
     sm: 6,
     xl: 9,
     "2xl": 12,
@@ -117,7 +118,7 @@ export const EncounterShow = (props: Props) => {
     return <Loading />;
   }
 
-  const tabs = {
+  const allTabs = {
     updates: {
       label: t(`ENCOUNTER_TAB__updates`),
       component: <EncounterOverviewTab />,
@@ -200,6 +201,8 @@ export const EncounterShow = (props: Props) => {
       ]),
     ),
   } as const;
+
+  const tabs = filterEncounterTabs(allTabs);
 
   if (!props.tab || !Object.keys(tabs).includes(props.tab)) {
     return <ErrorPage />;
@@ -351,6 +354,7 @@ export const EncounterShow = (props: Props) => {
           <NavTabs
             showMoreAfterIndex={showMoreAfterIndex}
             className="@container w-full"
+            tabTriggerClassName="min-h-[48px] px-3.5 sm:px-5 py-2.5 text-sm sm:text-base font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 data-[state=active]:border-b-sky-600 data-[state=active]:bg-sky-50 data-[state=active]:text-sky-900 rounded-t-lg whitespace-nowrap shrink-0"
             tabContentClassName="flex-none overflow-x-auto overflow-y-hidden lg:overflow-y-auto lg:h-[calc(100vh-14rem-var(--encounter-header-offset))]"
             tabs={tabs}
             currentTab={props.tab}

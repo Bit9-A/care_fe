@@ -26,6 +26,7 @@ backend/care-backups/
 # Node / Frontend / Mobile
 node_modules/
 dist/
+dist-kiosk/
 .vite/
 *.tsbuildinfo
 playwright-report/

@@ -80,27 +80,6 @@ function generateFacilityLinks(
         permissions.canWriteAppointment ||
         permissions.canListEncounters ||
         permissions.canCreateEncounter,
-      children: [
-        {
-          name: t("search_patients"),
-          url: `${baseUrl}/patients`,
-        },
-        {
-          name: t("all_encounters"),
-          url: `${baseUrl}/encounters/patients/all`,
-          visibility: encounterClasses.length > 1,
-        },
-        ...encounterClasses.map((encounterClass) => ({
-          name: t(`encounter_class_encounters`, {
-            encounterClassName: t(`encounter_class__${encounterClass}`),
-          }),
-          url: `${baseUrl}/encounters/patients/${encounterClass}`,
-        })),
-        {
-          name: t("locations"),
-          url: `${baseUrl}/encounters/locations`,
-        },
-      ],
     },
     {
       name: t("services"),
@@ -125,6 +104,7 @@ function generateFacilityLinks(
       url: `${baseUrl}/billing`,
       section: t("nav_section_admin"),
       icon: <Receipt className="size-4" />,
+      visibility: false,
       children: [
         {
           name: t("accounts"),
@@ -181,10 +161,12 @@ function generateFacilityLinks(
         {
           name: t("billing"),
           url: `${baseUrl}/settings/billing`,
+          visibility: false,
         },
         {
           name: t("charge_item_definitions"),
           url: `${baseUrl}/settings/charge_item_definitions`,
+          visibility: false,
         },
         {
           name: t("healthcare_services"),

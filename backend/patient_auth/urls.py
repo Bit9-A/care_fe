@@ -1,9 +1,13 @@
 from django.urls import path
 
 from .views import (
+    KioskConfirmView,
+    KioskLoginView,
+    KioskQRLoginView,
     PasswordLoginView,
     SendEmailOTPView,
     SetPasswordView,
+    SetPinView,
     VerifyEmailOTPView,
 )
 
@@ -12,4 +16,8 @@ urlpatterns = [
     path("verify-email-otp/", VerifyEmailOTPView.as_view(), name="verify-email-otp"),
     path("set-password/", SetPasswordView.as_view(), name="set-password"),
     path("login/", PasswordLoginView.as_view(), name="password-login"),
+    path("set-pin/", SetPinView.as_view(), name="set-pin"),
+    path("kiosk-login/", KioskLoginView.as_view(), name="kiosk-login"),
+    path("kiosk-qr/", KioskQRLoginView.as_view(), name="kiosk-qr"),
+    path("kiosk-confirm/", KioskConfirmView.as_view(), name="kiosk-confirm"),
 ]

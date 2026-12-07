@@ -18,6 +18,20 @@ export const API_BASE = normalizeApiBase(import.meta.env.VITE_API_URL);
 export const API_ROOT = API_BASE.replace(/\/api\/v1$/, "");
 
 /**
+ * App target profile: "public" (mobile/tablet) or "kiosk" (hospital totem).
+ */
+export const APP_TARGET: "public" | "kiosk" =
+  import.meta.env.VITE_APP_TARGET === "kiosk" ? "kiosk" : "public";
+
+export const IS_KIOSK = APP_TARGET === "kiosk";
+
+export const KIOSK_IDLE_MS =
+  Math.max(15, Number(import.meta.env.VITE_KIOSK_IDLE_SECONDS ?? 60) || 60) *
+  1000;
+
+export const KIOSK_PRINT_URL = (import.meta.env.VITE_KIOSK_PRINT_URL ?? "").trim();
+
+/**
  * When true, uses local cold data (src/mock/db.ts) instead of HTTP requests.
  */
 export const IS_DEMO = import.meta.env.VITE_DEMO_MODE === "true";

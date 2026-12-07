@@ -121,6 +121,15 @@ const careConfig = {
     ? parseInt(env.REACT_ENCOUNTER_DEFAULT_DATE_FILTER)
     : 0,
 
+  /**
+   * Pestañas del episodio clínico que se muestran. Vacío = todas.
+   * Ej: REACT_ENABLED_ENCOUNTER_TABS=updates,observations,medicines,notes
+   */
+  enabledEncounterTabs: (env.REACT_ENABLED_ENCOUNTER_TABS || "")
+    .split(",")
+    .map((tab: string) => tab.trim())
+    .filter(Boolean),
+
   appointments: {
     /**
      * Relative number of days to show in the appointments page by default.

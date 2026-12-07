@@ -54,6 +54,7 @@ import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 import useBreakpoints from "@/hooks/useBreakpoints";
 
 import query from "@/Utils/request/query";
+import { translateAllergyDisplay } from "@/Utils/allergyTranslations";
 import { dateQueryString } from "@/Utils/utils";
 import type { Code } from "@/types/base/code/code";
 import {
@@ -92,10 +93,10 @@ const ALLERGY_INITIAL_VALUE: Partial<AllergyIntoleranceRequest> = {
 type AllergyCategory = "food" | "medication" | "environment" | "biologic";
 
 const ALLERGY_CATEGORIES: Record<AllergyCategory, string> = {
-  food: "Food",
-  medication: "Medication",
-  environment: "Environment",
-  biologic: "Biologic",
+  food: "food",
+  medication: "medication",
+  environment: "environment",
+  biologic: "biologic",
 };
 
 function CategorySelect({
@@ -125,7 +126,7 @@ function CategorySelect({
             <div className="flex items-center gap-2">
               {CATEGORY_ICONS[category]}
               <span className="block lg:hidden">
-                {ALLERGY_CATEGORIES[category]}
+                {t(ALLERGY_CATEGORIES[category])}
               </span>
             </div>
           )}
@@ -138,7 +139,7 @@ function CategorySelect({
           <SelectItem key={value} value={value}>
             <div className="flex items-center gap-2">
               {CATEGORY_ICONS[value]}
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </div>
           </SelectItem>
         ))}
@@ -200,10 +201,10 @@ function StatusSelect({
       </SelectTrigger>
       <SelectContent>
         {Object.entries(ALLERGY_VERIFICATION_STATUS).map(
-          ([value, label]) =>
+          ([value]) =>
             (isExistingRecord || value !== "entered_in_error") && (
               <SelectItem key={value} value={value}>
-                {t(label)}
+                {t(value)}
               </SelectItem>
             ),
         )}
@@ -358,7 +359,7 @@ const AllergyItem = ({
             />
           </TableCell>
           <TableCell className="font-medium py-1 pl-1">
-            {allergy.code.display}
+            {translateAllergyDisplay(allergy.code.display)}
           </TableCell>
           <TableCell className="py-1 px-0.5">
             <CriticalitySelect
@@ -762,9 +763,11 @@ export function AllergyQuestion({
                                 allergy.clinical_status === "inactive" &&
                                   "opacity-60",
                               )}
-                              title={allergy.code.display}
+                              title={translateAllergyDisplay(
+                                allergy.code.display,
+                              )}
                             >
-                              {allergy.code.display}
+                              {translateAllergyDisplay(allergy.code.display)}
                             </CardTitle>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">

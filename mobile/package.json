@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5174 --host",
+    "dev:kiosk": "VITE_APP_TARGET=kiosk vite --port 5175 --host",
     "build": "tsc -b && vite build",
+    "build:kiosk": "VITE_APP_TARGET=kiosk tsc -b && VITE_APP_TARGET=kiosk vite build --outDir dist-kiosk",
     "preview": "vite preview --port 5174",
     "cap:sync": "cap sync",
     "cap:android": "cap add android",

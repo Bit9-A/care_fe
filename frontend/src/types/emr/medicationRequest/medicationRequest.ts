@@ -24,42 +24,42 @@ export const MEDICATION_REQUEST_STATUS_COLORS = {
 export const DOSAGE_UNITS_CODES = [
   {
     code: "{tbl}",
-    display: "tablets",
+    display: "tabletas",
     system: "http://unitsofmeasure.org",
   },
   {
     code: "g",
-    display: "gram",
+    display: "gramo",
     system: "http://unitsofmeasure.org",
   },
   {
     code: "mg",
-    display: "milligram",
+    display: "miligramo",
     system: "http://unitsofmeasure.org",
   },
   {
     code: "ug",
-    display: "microgram",
+    display: "microgramo",
     system: "http://unitsofmeasure.org",
   },
   {
     code: "mL",
-    display: "milliliter",
+    display: "mililitro",
     system: "http://unitsofmeasure.org",
   },
   {
     code: "[drp]",
-    display: "drop",
+    display: "gota",
     system: "http://unitsofmeasure.org",
   },
   {
     code: "[iU]",
-    display: "international unit",
+    display: "unidad internacional",
     system: "http://unitsofmeasure.org",
   },
   {
     code: "{count}",
-    display: "count",
+    display: "unidad",
     system: "http://unitsofmeasure.org",
   },
 ] as const;
@@ -660,7 +660,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   QD: {
-    display: "QD (Once a day)",
+    display: "QD (1 vez al día)",
     timing: {
       repeat: {
         frequency: 1,
@@ -679,7 +679,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   QOD: {
-    display: "QOD (Alternate days)",
+    display: "QOD (Días alternos)",
     timing: {
       repeat: {
         frequency: 1,
@@ -698,7 +698,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   Q1H: {
-    display: "Q1H (Every 1 hour)",
+    display: "Q1H (Cada 1 hora)",
     timing: {
       repeat: {
         frequency: 1,
@@ -717,7 +717,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   Q2H: {
-    display: "Q2H (Every 2 hours)",
+    display: "Q2H (Cada 2 horas)",
     timing: {
       repeat: {
         frequency: 1,
@@ -736,7 +736,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   Q3H: {
-    display: "Q3H (Every 3 hours)",
+    display: "Q3H (Cada 3 horas)",
     timing: {
       repeat: {
         frequency: 1,
@@ -755,7 +755,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   Q4H: {
-    display: "Q4H (Every 4 hours)",
+    display: "Q4H (Cada 4 horas)",
     timing: {
       repeat: {
         frequency: 1,
@@ -774,7 +774,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   Q6H: {
-    display: "Q6H (Every 6 hours)",
+    display: "Q6H (Cada 6 horas)",
     timing: {
       repeat: {
         frequency: 1,
@@ -793,7 +793,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   Q8H: {
-    display: "Q8H (Every 8 hours)",
+    display: "Q8H (Cada 8 horas)",
     timing: {
       repeat: {
         frequency: 1,
@@ -812,7 +812,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   Q12H: {
-    display: "Q12H (Every 12 hours)",
+    display: "Q12H (Cada 12 horas)",
     timing: {
       repeat: {
         frequency: 1,
@@ -831,7 +831,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   BED: {
-    display: "BED (0-0-1)",
+    display: "BED (Al acostarse)",
     timing: {
       repeat: {
         frequency: 1,
@@ -850,7 +850,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   WK: {
-    display: "WK (Weekly)",
+    display: "WK (Semanal)",
     timing: {
       repeat: {
         frequency: 1,
@@ -869,7 +869,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   MO: {
-    display: "MO (Monthly)",
+    display: "MO (Mensual)",
     timing: {
       repeat: {
         frequency: 1,
@@ -888,7 +888,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   HS: {
-    display: "HS (At bedtime)",
+    display: "HS (Al acostarse)",
     timing: {
       repeat: {
         frequency: 1,
@@ -907,7 +907,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   AC: {
-    display: "AC (Before meals)",
+    display: "AC (Antes de las comidas)",
     timing: {
       repeat: {
         frequency: 3,
@@ -926,7 +926,7 @@ export const MEDICATION_REQUEST_TIMING_OPTIONS: Record<
     },
   },
   PC: {
-    display: "PC (After meals)",
+    display: "PC (Después de las comidas)",
     timing: {
       repeat: {
         frequency: 3,
@@ -1054,14 +1054,14 @@ export const MAN_FREQUENCY_PRESETS: {
   label: string;
   timingKey: string;
 }[] = [
-  { man: "1-0-1", label: "Twice a day", timingKey: "BID" },
-  { man: "1-1-1", label: "Thrice a day", timingKey: "TID" },
-  { man: "1-0-0", label: "Morning only", timingKey: "AM" },
-  { man: "0-0-1", label: "Night only", timingKey: "PM" },
-  { man: "0-1-0", label: "Noon only", timingKey: "NOON" },
-  { man: "1-1-0", label: "Morning & Noon", timingKey: "BID_MORNING_NOON" },
-  { man: "0-1-1", label: "Noon & Night", timingKey: "BID_NOON_NIGHT" },
-  { man: "1-1-1-1", label: "Four times a day", timingKey: "QID" },
+  { man: "1-0-1", label: "2 veces al día", timingKey: "BID" },
+  { man: "1-1-1", label: "3 veces al día", timingKey: "TID" },
+  { man: "1-0-0", label: "Solo mañana", timingKey: "AM" },
+  { man: "0-0-1", label: "Solo noche", timingKey: "PM" },
+  { man: "0-1-0", label: "Solo mediodía", timingKey: "NOON" },
+  { man: "1-1-0", label: "Mañana y mediodía", timingKey: "BID_MORNING_NOON" },
+  { man: "0-1-1", label: "Mediodía y noche", timingKey: "BID_NOON_NIGHT" },
+  { man: "1-1-1-1", label: "4 veces al día", timingKey: "QID" },
 ];
 
 /**
@@ -1431,46 +1431,63 @@ export const DURATION_UNIT_LABELS: Record<
   (typeof UCUM_TIME_UNITS)[number],
   { singular: string; plural: string; shorthand: string }
 > = {
-  d: { singular: "day", plural: "days", shorthand: "d" },
-  h: { singular: "hour", plural: "hours", shorthand: "h" },
-  wk: { singular: "week", plural: "weeks", shorthand: "w" },
-  mo: { singular: "month", plural: "months", shorthand: "m" },
-  a: { singular: "year", plural: "years", shorthand: "y" },
+  d: { singular: "día", plural: "días", shorthand: "d" },
+  h: { singular: "hora", plural: "horas", shorthand: "h" },
+  wk: { singular: "semana", plural: "semanas", shorthand: "sem" },
+  mo: { singular: "mes", plural: "meses", shorthand: "m" },
+  a: { singular: "año", plural: "años", shorthand: "a" },
 };
 
 /**
- * Parse a duration string like "5 days", "2w", "3 months" into BoundsDuration.
+ * Parse a duration string like "5 días", "5 days", "2w", "3 meses" into BoundsDuration.
  */
 export function parseDurationString(input: string): BoundsDuration | undefined {
-  const trimmed = input.trim().toLowerCase();
+  const trimmed = input
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
   if (!trimmed) return undefined;
 
-  // Try patterns: "5 days", "5d", "5days", "2 weeks", "2w"
   const match = trimmed.match(/^(\d+\.?\d*)\s*([a-z]*)/);
   if (!match) return undefined;
 
   const numStr = match[1];
   const unitStr = match[2] || "";
 
-  // Map common strings to UCUM units
+  // Map common Spanish and English strings to UCUM units
   const unitMap: Record<string, (typeof UCUM_TIME_UNITS)[number]> = {
     d: "d",
+    dia: "d",
+    dias: "d",
     day: "d",
     days: "d",
     h: "h",
     hr: "h",
     hrs: "h",
+    hora: "h",
+    horas: "h",
     hour: "h",
     hours: "h",
+    s: "wk",
+    sem: "wk",
+    semana: "wk",
+    semanas: "wk",
     w: "wk",
     wk: "wk",
     wks: "wk",
     week: "wk",
     weeks: "wk",
+    m: "mo",
+    mes: "mo",
+    meses: "mo",
     mo: "mo",
     mos: "mo",
     month: "mo",
     months: "mo",
+    a: "a",
+    ano: "a",
+    anos: "a",
     y: "a",
     yr: "a",
     yrs: "a",
@@ -1495,12 +1512,12 @@ export function generateDurationSuggestions(
   // Default popular durations when empty
   if (!trimmed) {
     return [
-      { value: "3-d", label: "3 days" },
-      { value: "5-d", label: "5 days" },
-      { value: "7-d", label: "7 days" },
-      { value: "10-d", label: "10 days" },
-      { value: "14-d", label: "14 days" },
-      { value: "1-mo", label: "1 month" },
+      { value: "3-d", label: "3 días" },
+      { value: "5-d", label: "5 días" },
+      { value: "7-d", label: "7 días" },
+      { value: "10-d", label: "10 días" },
+      { value: "14-d", label: "14 días" },
+      { value: "1-mo", label: "1 mes" },
     ];
   }
 
@@ -1509,7 +1526,11 @@ export function generateDurationSuggestions(
   if (!numMatch) return [];
 
   const num = numMatch[1];
-  const unitHint = numMatch[2]?.toLowerCase() || "";
+  const unitHint =
+    numMatch[2]
+      ?.toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "") || "";
   const numVal = parseFloat(num);
   if (isNaN(numVal) || numVal <= 0) return [];
 
@@ -1526,10 +1547,16 @@ export function generateDurationSuggestions(
 
     // If user typed a unit hint, filter to matching units
     if (unitHint) {
+      const normalizedSingular = info.singular
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+      const normalizedPlural = info.plural
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
       if (
         info.shorthand.startsWith(unitHint) ||
-        info.singular.startsWith(unitHint) ||
-        info.plural.startsWith(unitHint) ||
+        normalizedSingular.startsWith(unitHint) ||
+        normalizedPlural.startsWith(unitHint) ||
         unit.startsWith(unitHint)
       ) {
         suggestions.push({ value: encodedValue, label });
@@ -1539,7 +1566,7 @@ export function generateDurationSuggestions(
     }
   }
 
-  // Smart equivalent: if typing "14", also suggest "2 weeks"
+  // Smart equivalent: if typing "14", also suggest "2 semanas"
   if (!unitHint) {
     if (numVal % 7 === 0 && numVal >= 7) {
       const weeks = numVal / 7;
@@ -1547,7 +1574,7 @@ export function generateDurationSuggestions(
       if (!suggestions.find((s) => s.value === key)) {
         suggestions.push({
           value: key,
-          label: `${weeks} ${weeks === 1 ? "week" : "weeks"}`,
+          label: `${weeks} ${weeks === 1 ? "semana" : "semanas"}`,
         });
       }
     }
@@ -1557,7 +1584,7 @@ export function generateDurationSuggestions(
       if (!suggestions.find((s) => s.value === key)) {
         suggestions.push({
           value: key,
-          label: `${months} ${months === 1 ? "month" : "months"}`,
+          label: `${months} ${months === 1 ? "mes" : "meses"}`,
         });
       }
     }

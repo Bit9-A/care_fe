@@ -7,11 +7,13 @@ import {
   normalizeCedula,
   type Appointment,
   type Facility,
+  type KioskConfirmResult,
   type Patient,
   type Practitioner,
   type Slot,
 } from "./api";
 import { useQueuePosition, type QueueNotice } from "./hooks/useQueuePosition";
+import { IS_KIOSK, KIOSK_IDLE_MS, KIOSK_PRINT_URL } from "./config";
 import {
   getCurrentLocation,
   haversineKm,
@@ -259,7 +261,619 @@ function DemoLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   );
 }
 
+type KioskStep = "welcome" | "qr" | "nationality" | "cedula" | "pin" | "pick";
+
+function NumericKeypad({
+  onDigit,
+  onBackspace,
+  onClear,
+  disabled,
+}: {
+  onDigit: (digit: string) => void;
+  onBackspace: () => void;
+  onClear: () => void;
+  disabled?: boolean;
+}) {
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+  return (
+    <div className="keypad" role="group" aria-label="Teclado numérico">
+      {keys.map((k) => (
+        <button
+          key={k}
+          type="button"
+          className="keypad-btn"
+          disabled={disabled}
+          onClick={() => onDigit(k)}
+        >
+          {k}
+        </button>
+      ))}
+      <button
+        type="button"
+        className="keypad-btn keypad-btn--muted"
+        disabled={disabled}
+        onClick={onClear}
+      >
+        Borrar
+      </button>
+      <button
+        type="button"
+        className="keypad-btn"
+        disabled={disabled}
+        onClick={() => onDigit("0")}
+      >
+        0
+      </button>
+      <button
+        type="button"
+        className="keypad-btn keypad-btn--muted"
+        disabled={disabled}
+        onClick={onBackspace}
+        aria-label="Retroceder"
+      >
+        ⌫
+      </button>
+    </div>
+  );
+}
+
+function KioskLogin({
+  onLogin,
+  onQrLogin,
+}: {
+  onLogin: (patient: Patient) => void;
+  onQrLogin: (patient: Patient, appointment: Appointment | null) => void;
+}) {
+  const [step, setStep] = useState<KioskStep>("welcome");
+  const [letter, setLetter] = useState<"V" | "E">("V");
+  const [cedulaDigits, setCedulaDigits] = useState("");
+  const [pin, setPin] = useState("");
+  const [qrInput, setQrInput] = useState("");
+  const [cameraError, setCameraError] = useState("");
+  const [scanFailures, setScanFailures] = useState(0);
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const scanBufferRef = useRef("");
+  const scanLastAtRef = useRef(0);
+
+  const submitQr = useCallback(
+    async (raw: string) => {
+      if (!raw.trim() || loading) return;
+      setError("");
+      setLoading(true);
+      try {
+        const result = await api.kioskQrLogin(raw);
+        setScanFailures(0);
+        onQrLogin(result.patient, result.appointment);
+      } catch (err) {
+        setScanFailures((n) => n + 1);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo leer ese código. Intente acercarlo nuevamente.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loading, onQrLogin],
+  );
+
+  // Escucha continua del lector físico QR/código de barras en la portada
+  useEffect(() => {
+    if (step !== "welcome") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (loading) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+      const now = Date.now();
+      if (now - scanLastAtRef.current > 350) {
+        scanBufferRef.current = "";
+      }
+      scanLastAtRef.current = now;
+
+      if (event.key === "Enter" || event.key === "Tab") {
+        const payload = scanBufferRef.current.trim();
+        scanBufferRef.current = "";
+        if (payload.length >= 4) {
+          event.preventDefault();
+          void submitQr(payload);
+        }
+        return;
+      }
+
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        scanBufferRef.current += event.key;
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [step, loading, submitQr]);
+
+  useEffect(() => {
+    if (step !== "qr") return;
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    let raf = 0;
+
+    const startScanner = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError("Cámara no disponible. Use el lector o pegue el código.");
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        const DetectorCtor = (
+          window as unknown as {
+            BarcodeDetector?: new (opts: { formats: string[] }) => {
+              detect: (source: HTMLVideoElement) => Promise<{ rawValue?: string }[]>;
+            };
+          }
+        ).BarcodeDetector;
+        if (!DetectorCtor) {
+          setCameraError(
+            "Escáner automático no soportado en este navegador. Use el lector USB o el campo de código.",
+          );
+          return;
+        }
+        const detector = new DetectorCtor({ formats: ["qr_code"] });
+        const tick = async () => {
+          if (cancelled || !videoRef.current) return;
+          try {
+            const found = await detector.detect(videoRef.current);
+            if (found[0]?.rawValue) {
+              void submitQr(found[0].rawValue);
+              return;
+            }
+          } catch {
+            // Ignore per-frame decode errors.
+          }
+          raf = window.requestAnimationFrame(() => void tick());
+        };
+        raf = window.requestAnimationFrame(() => void tick());
+      } catch {
+        setCameraError(
+          "No se pudo abrir la cámara. Use el lector USB o escriba su cédula y PIN.",
+        );
+      }
+    };
+
+    void startScanner();
+    return () => {
+      cancelled = true;
+      if (raf) window.cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [step, submitQr]);
+
+  const handlePinSubmit = async (enteredPin: string) => {
+    if (loading || enteredPin.length !== 4) return;
+    setError("");
+    setLoading(true);
+    try {
+      const list = await api.kioskLogin(`${letter}-${cedulaDigits}`, enteredPin);
+      if (list.length === 1) {
+        api.selectPatient(list[0].id);
+        onLogin(list[0]);
+        return;
+      }
+      if (list.length > 1) {
+        setPatients(list);
+        setStep("pick");
+        return;
+      }
+      setError("No encontramos un perfil de paciente para esa cédula.");
+    } catch (err) {
+      setPin("");
+      setError(
+        err instanceof Error ? err.message : "Cédula o PIN incorrectos.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <main className="login-backdrop">
+      <div className="login-shell">
+        {step === "welcome" && (
+          <section key="kiosk-welcome" className="login-card login-card--animate">
+            <header className="login-header">
+              <img src="/logo.png" alt="SPNS Táchira" className="login-logo" />
+              <h1>¡Bienvenido!</h1>
+            </header>
+
+            <div className="scan-visual" aria-live="polite">
+              <div className="scan-card-icon" aria-hidden="true">
+                <svg
+                  width="76"
+                  height="76"
+                  viewBox="0 0 64 64"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <rect x="8" y="8" width="18" height="18" rx="3" stroke="#03254c" strokeWidth="4" />
+                  <rect x="14" y="14" width="6" height="6" rx="1" fill="#03254c" />
+                  <rect x="38" y="8" width="18" height="18" rx="3" stroke="#03254c" strokeWidth="4" />
+                  <rect x="44" y="14" width="6" height="6" rx="1" fill="#03254c" />
+                  <rect x="8" y="38" width="18" height="18" rx="3" stroke="#03254c" strokeWidth="4" />
+                  <rect x="14" y="44" width="6" height="6" rx="1" fill="#03254c" />
+                  <rect x="38" y="38" width="7" height="7" rx="1" fill="#03254c" />
+                  <rect x="49" y="38" width="7" height="7" rx="1" fill="#03254c" />
+                  <rect x="38" y="49" width="7" height="7" rx="1" fill="#03254c" />
+                  <rect x="49" y="49" width="7" height="7" rx="1" fill="#03254c" />
+                </svg>
+                <span className="scan-laser" />
+              </div>
+
+              <strong className="scan-title">
+                {loading ? "Leyendo su cita..." : "Acerque su código QR al lector"}
+              </strong>
+
+              <div className="scan-arrow" aria-hidden="true">
+                <svg
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 5v14" />
+                  <path d="m19 12-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+
+            {error && (
+              <div className={scanFailures >= 2 ? "scanner-help" : ""} role="alert">
+                <p className="error">{error}</p>
+                {scanFailures >= 2 && (
+                  <p className="scanner-help-text">
+                    Toque el botón de abajo para entrar con su cédula.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              className={`welcome-btn ${
+                scanFailures >= 2 ? "welcome-btn--primary" : "welcome-btn--secondary"
+              }`}
+              onClick={() => {
+                setError("");
+                setScanFailures(0);
+                setCedulaDigits("");
+                setPin("");
+                setStep("nationality");
+              }}
+            >
+              <div className="welcome-btn-text">
+                <strong>Ingresar con cédula</strong>
+                <span>Si no tiene su código QR</span>
+              </div>
+              <span className="welcome-btn-arrow" aria-hidden="true">
+                →
+              </span>
+            </button>
+          </section>
+        )}
+
+        {step === "qr" && (
+          <form
+            key="kiosk-qr"
+            className="login-card login-card--animate"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitQr(qrInput);
+            }}
+          >
+            <div className="login-top">
+              <button
+                type="button"
+                className="back-pill"
+                disabled={loading}
+                onClick={() => {
+                  setError("");
+                  setStep("welcome");
+                }}
+              >
+                <IconChevronLeft />
+                <span>Volver</span>
+              </button>
+              <span className="step-pill">Lector QR</span>
+            </div>
+
+            <header className="login-header">
+              <h1>Acerque su código QR</h1>
+              <p>Coloque el QR frente a la cámara o páselo por el lector.</p>
+            </header>
+
+            {!cameraError ? (
+              <div className="qr-scanner">
+                <video ref={videoRef} muted playsInline />
+              </div>
+            ) : (
+              <p className="field-hint">{cameraError}</p>
+            )}
+
+            <label className="field">
+              <span>Lector USB / Código manual</span>
+              <input
+                className="text-input"
+                placeholder="Escanee aquí o pegue el código de la cita"
+                value={qrInput}
+                autoFocus
+                disabled={loading}
+                onChange={(e) => {
+                  setQrInput(e.target.value);
+                  if (error) setError("");
+                }}
+              />
+            </label>
+
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={loading || !qrInput.trim()}
+            >
+              {loading ? (
+                <>
+                  <Spinner />
+                  <span>Buscando cita...</span>
+                </>
+              ) : (
+                <span>Buscar cita</span>
+              )}
+            </button>
+          </form>
+        )}
+
+        {step === "nationality" && (
+          <section key="kiosk-nationality" className="login-card login-card--animate">
+            <div className="login-top">
+              <button
+                type="button"
+                className="back-pill"
+                onClick={() => {
+                  setError("");
+                  setStep("welcome");
+                }}
+              >
+                <IconChevronLeft />
+                <span>Volver</span>
+              </button>
+            </div>
+
+            <header className="login-header">
+              <h1>¿Cuál es su documento?</h1>
+              <p>Seleccione si su cédula es nacional o de extranjero.</p>
+            </header>
+
+            <div className="welcome-actions">
+              <button
+                type="button"
+                className="welcome-btn welcome-btn--primary"
+                onClick={() => {
+                  setLetter("V");
+                  setCedulaDigits("");
+                  setError("");
+                  setStep("cedula");
+                }}
+              >
+                <div className="welcome-btn-text">
+                  <strong>Nacional (V)</strong>
+                  <span>Cédula venezolana</span>
+                </div>
+                <span className="welcome-btn-arrow" aria-hidden="true">
+                  →
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="welcome-btn welcome-btn--secondary"
+                onClick={() => {
+                  setLetter("E");
+                  setCedulaDigits("");
+                  setError("");
+                  setStep("cedula");
+                }}
+              >
+                <div className="welcome-btn-text">
+                  <strong>Extranjero (E)</strong>
+                  <span>Cédula de extranjero</span>
+                </div>
+                <span className="welcome-btn-arrow" aria-hidden="true">
+                  →
+                </span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {step === "cedula" && (
+          <section key="kiosk-cedula" className="login-card login-card--animate">
+            <div className="login-top">
+              <button
+                type="button"
+                className="back-pill"
+                onClick={() => {
+                  setError("");
+                  setStep("nationality");
+                }}
+              >
+                <IconChevronLeft />
+                <span>Volver</span>
+              </button>
+              <span className="step-pill">
+                {letter === "V" ? "Nacional" : "Extranjero"}
+              </span>
+            </div>
+
+            <header className="login-header">
+              <h1>Escriba su número de cédula</h1>
+              <p>Toque los números en pantalla.</p>
+            </header>
+
+            <div className="kiosk-display" aria-live="polite">
+              {cedulaDigits ? `${letter}-${cedulaDigits}` : `${letter}-________`}
+            </div>
+
+            <NumericKeypad
+              onDigit={(d) => {
+                if (cedulaDigits.length < 9) {
+                  setCedulaDigits((prev) => prev + d);
+                  if (error) setError("");
+                }
+              }}
+              onBackspace={() => setCedulaDigits((prev) => prev.slice(0, -1))}
+              onClear={() => setCedulaDigits("")}
+            />
+
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={cedulaDigits.length < 6}
+              onClick={() => {
+                setError("");
+                setPin("");
+                setStep("pin");
+              }}
+            >
+              Continuar al PIN →
+            </button>
+          </section>
+        )}
+
+        {step === "pin" && (
+          <section key="kiosk-pin" className="login-card login-card--animate">
+            <div className="login-top">
+              <button
+                type="button"
+                className="back-pill"
+                disabled={loading}
+                onClick={() => {
+                  setError("");
+                  setPin("");
+                  setStep("cedula");
+                }}
+              >
+                <IconChevronLeft />
+                <span>Cambiar cédula</span>
+              </button>
+              <span className="step-pill">
+                {letter === "V" ? "Nacional" : "Extranjero"}
+              </span>
+            </div>
+
+            <header className="login-header">
+              <h1>Ingrese su PIN de 4 dígitos</h1>
+              <p>{letter}-{cedulaDigits}</p>
+            </header>
+
+            <div className="pin-dots" aria-label={`PIN ${pin.length} de 4 dígitos`}>
+              {[0, 1, 2, 3].map((i) => (
+                <span
+                  key={i}
+                  className={`pin-dot ${i < pin.length ? "pin-dot--on" : ""}`}
+                />
+              ))}
+            </div>
+
+            <NumericKeypad
+              disabled={loading}
+              onDigit={(d) => {
+                if (pin.length >= 4 || loading) return;
+                const next = pin + d;
+                setPin(next);
+                if (error) setError("");
+                if (next.length === 4) {
+                  void handlePinSubmit(next);
+                }
+              }}
+              onBackspace={() => setPin((prev) => prev.slice(0, -1))}
+              onClear={() => setPin("")}
+            />
+
+            {loading && (
+              <div className="loading-box" role="status" aria-live="polite">
+                <Spinner />
+                <span>Verificando...</span>
+              </div>
+            )}
+
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+          </section>
+        )}
+
+        {step === "pick" && (
+          <section key="kiosk-pick" className="login-card login-card--animate">
+            <header className="login-header">
+              <h1>Seleccione el paciente</h1>
+              <p>Toque su nombre para continuar.</p>
+            </header>
+            <div className="demo">
+              {patients.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="demo-patient"
+                  onClick={() => {
+                    api.selectPatient(p.id);
+                    onLogin(p);
+                  }}
+                >
+                  <span>{p.name}</span>
+                  <small>{p.phone}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <p className="login-footer">MPPS · IVSS · Dirección de Salud Regional</p>
+      </div>
+    </main>
+  );
+}
+
 type LiveLoginStep =
+  | "welcome"
   | "password"
   | "email"
   | "otp"
@@ -267,13 +881,150 @@ type LiveLoginStep =
   | "pick"
   | "register";
 
+function PasswordInput({
+  value,
+  onChange,
+  placeholder = "••••••••",
+  disabled,
+  autoComplete = "current-password",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  autoComplete?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="input-wrap">
+      <input
+        className="text-input text-input--password"
+        type={visible ? "text" : "password"}
+        placeholder={placeholder}
+        value={value}
+        disabled={disabled}
+        autoComplete={autoComplete}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        className="input-eye"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
+        disabled={disabled}
+      >
+        {visible ? (
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        ) : (
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
+function OtpBoxes({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+}) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const digits = Array.from({ length: 6 }, (_, i) => value[i] ?? "");
+
+  const updateAt = (index: number, char: string) => {
+    const clean = char.replace(/\D/g, "");
+    if (!clean) {
+      const next = digits.map((d, i) => (i === index ? "" : d)).join("");
+      onChange(next);
+      return;
+    }
+    if (clean.length > 1) {
+      const sliced = clean.slice(0, 6);
+      onChange(sliced);
+      const focusIdx = Math.min(sliced.length, 5);
+      refs.current[focusIdx]?.focus();
+      return;
+    }
+    const nextArr = [...digits];
+    nextArr[index] = clean;
+    onChange(nextArr.join(""));
+    if (index < 5) {
+      refs.current[index + 1]?.focus();
+    }
+  };
+
+  return (
+    <div className="otp-grid" role="group" aria-label="Código de 6 dígitos">
+      {digits.map((digit, index) => (
+        <input
+          key={index}
+          ref={(el) => {
+            refs.current[index] = el;
+          }}
+          className={`otp-box ${digit ? "otp-box--filled" : ""}`}
+          type="text"
+          inputMode="numeric"
+          autoComplete={index === 0 ? "one-time-code" : "off"}
+          maxLength={6}
+          value={digit}
+          disabled={disabled}
+          aria-label={`Dígito ${index + 1}`}
+          onChange={(e) => updateAt(index, e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace" && !digit && index > 0) {
+              refs.current[index - 1]?.focus();
+            }
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+const LAST_EMAIL_KEY = "spns_last_email";
+
 function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
-  const [step, setStep] = useState<LiveLoginStep>("password");
-  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<LiveLoginStep>("welcome");
+  const [email, setEmail] = useState(
+    () => localStorage.getItem(LAST_EMAIL_KEY) ?? "",
+  );
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
+  const [resendIn, setResendIn] = useState(0);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [fullName, setFullName] = useState("");
   const [gender, setGender] = useState<"female" | "male">("female");
@@ -282,7 +1033,16 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
+
   const finishAuthWithPatients = (list: Patient[]) => {
+    if (email.trim()) {
+      localStorage.setItem(LAST_EMAIL_KEY, email.trim().toLowerCase());
+    }
     if (list.length === 1) {
       api.selectPatient(list[0].id);
       onLogin(list[0]);
@@ -317,9 +1077,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
     }
   };
 
-  const handleSendEmailOtp = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (loading) return;
+  const sendOtpRequest = async () => {
     if (!email.includes("@")) {
       setError("Ingrese un correo electrónico válido.");
       return;
@@ -328,6 +1086,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
     setLoading(true);
     try {
       await api.sendEmailOtp(email, phone);
+      setResendIn(30);
       setStep("otp");
     } catch (err) {
       setError(
@@ -336,6 +1095,12 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSendEmailOtp = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (loading) return;
+    await sendOtpRequest();
   };
 
   const handleVerifyEmailOtp = async (event: React.FormEvent) => {
@@ -418,40 +1183,82 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   return (
     <main className="login-backdrop">
       <div className="login-shell">
-        {step === "password" && (
-          <form className="login-card" onSubmit={handlePasswordLogin} noValidate>
+        {step === "welcome" && (
+          <section key="welcome" className="login-card login-card--animate">
             <header className="login-header">
               <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
               <h1>Sus citas médicas</h1>
-              <p>
-                Ingrese en segundos para agendar su cita y obtener su pase QR.
-              </p>
+              <p>Toque una opción para comenzar:</p>
             </header>
 
-            <div className="auth-tabs" role="tablist" aria-label="Modo de ingreso">
+            <div className="welcome-actions">
               <button
                 type="button"
-                role="tab"
-                aria-selected="true"
-                className="auth-tab auth-tab--on"
+                className="welcome-btn welcome-btn--primary"
+                onClick={() => {
+                  setError("");
+                  setStep("password");
+                }}
               >
-                Ya tengo clave
+                <div className="welcome-btn-text">
+                  <strong>Ingresar</strong>
+                  <span>Ya tengo correo y contraseña</span>
+                </div>
+                <span className="welcome-btn-arrow" aria-hidden="true">
+                  →
+                </span>
               </button>
+
               <button
                 type="button"
-                role="tab"
-                aria-selected="false"
-                className="auth-tab"
-                disabled={loading}
+                className="welcome-btn welcome-btn--secondary"
                 onClick={() => {
                   setError("");
                   setPassword("");
+                  setConfirmPassword("");
+                  setOtp("");
                   setStep("email");
                 }}
               >
-                Soy nuevo / Código
+                <div className="welcome-btn-text">
+                  <strong>Crear cuenta</strong>
+                  <span>Primera vez · Paso a paso</span>
+                </div>
+                <span className="welcome-btn-arrow" aria-hidden="true">
+                  →
+                </span>
               </button>
             </div>
+          </section>
+        )}
+
+        {step === "password" && (
+          <form
+            key="password"
+            className="login-card login-card--animate"
+            onSubmit={handlePasswordLogin}
+            noValidate
+          >
+            <div className="login-top">
+              <button
+                type="button"
+                className="back-pill"
+                disabled={loading}
+                onClick={() => {
+                  setError("");
+                  setStep("welcome");
+                }}
+              >
+                <IconChevronLeft />
+                <span>Volver</span>
+              </button>
+            </div>
+
+            <header className="login-header">
+              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+              <h1>Ingresar</h1>
+              <p>Escriba su correo electrónico y su contraseña.</p>
+            </header>
 
             <label className="field">
               <span>Correo electrónico</span>
@@ -459,6 +1266,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 className="text-input"
                 type="email"
                 inputMode="email"
+                autoComplete="email"
                 placeholder="correo@ejemplo.com"
                 value={email}
                 disabled={loading}
@@ -471,14 +1279,11 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
 
             <label className="field">
               <span>Contraseña</span>
-              <input
-                className="text-input"
-                type="password"
-                placeholder="••••••••"
+              <PasswordInput
                 value={password}
                 disabled={loading}
-                onChange={(e) => {
-                  setPassword(e.target.value);
+                onChange={(val) => {
+                  setPassword(val);
                   if (error) setError("");
                 }}
               />
@@ -511,19 +1316,39 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 setStep("email");
               }}
             >
-              Primera vez o ingresar con código al correo
+              Entrar con código a mi correo
             </button>
           </form>
         )}
 
         {step === "email" && (
-          <form className="login-card" onSubmit={handleSendEmailOtp} noValidate>
+          <form
+            key="email"
+            className="login-card login-card--animate"
+            onSubmit={handleSendEmailOtp}
+            noValidate
+          >
+            <div className="login-top">
+              <button
+                type="button"
+                className="back-pill"
+                disabled={loading}
+                onClick={() => {
+                  setError("");
+                  setStep("welcome");
+                }}
+              >
+                <IconChevronLeft />
+                <span>Volver</span>
+              </button>
+              <span className="step-pill">Paso 1 de 4</span>
+            </div>
+
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
-              <h1>Acceso por correo</h1>
+              <h1>Su correo y teléfono</h1>
               <p>
-                Le enviaremos un código de 6 dígitos a su correo. Si es su
-                primera vez, luego podrá crear una contraseña.
+                Le enviaremos un código de 6 dígitos al correo para verificar su
+                identidad.
               </p>
             </header>
 
@@ -533,6 +1358,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 className="text-input"
                 type="email"
                 inputMode="email"
+                autoComplete="email"
                 placeholder="correo@ejemplo.com"
                 value={email}
                 disabled={loading}
@@ -549,6 +1375,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 className="text-input"
                 type="tel"
                 inputMode="tel"
+                autoComplete="tel"
                 placeholder="Ej. 04141234567"
                 value={phone}
                 disabled={loading}
@@ -557,6 +1384,9 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                   if (error) setError("");
                 }}
               />
+              <small className="field-hint">
+                Sirve para vincular sus citas y enviarle recordatorios.
+              </small>
             </label>
 
             {error && (
@@ -575,44 +1405,52 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 <span>Enviar código al correo</span>
               )}
             </button>
-
-            <button
-              type="button"
-              className="btn btn--ghost"
-              disabled={loading}
-              onClick={() => {
-                setError("");
-                setStep("password");
-              }}
-            >
-              Ya tengo contraseña
-            </button>
           </form>
         )}
 
         {step === "otp" && (
-          <form className="login-card" onSubmit={handleVerifyEmailOtp} noValidate>
+          <form
+            key="otp"
+            className="login-card login-card--animate"
+            onSubmit={handleVerifyEmailOtp}
+            noValidate
+          >
+            <div className="login-top">
+              <button
+                type="button"
+                className="back-pill"
+                disabled={loading}
+                onClick={() => {
+                  setError("");
+                  setOtp("");
+                  setStep("email");
+                }}
+              >
+                <IconChevronLeft />
+                <span>Volver</span>
+              </button>
+              <span className="step-pill">Paso 2 de 4</span>
+            </div>
+
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
-              <h1>Verificar correo</h1>
-              <p>Ingrese el código de 6 dígitos enviado a {email}.</p>
+              <h1>Revise su correo</h1>
+              <p>
+                Escriba el código de 6 dígitos que enviamos a{" "}
+                <strong>{email}</strong>.
+              </p>
             </header>
 
-            <label className="field">
+            <div className="field">
               <span>Código de verificación</span>
-              <input
-                className="text-input text-input--code"
-                inputMode="numeric"
-                maxLength={6}
-                placeholder="000000"
+              <OtpBoxes
                 value={otp}
                 disabled={loading}
-                onChange={(e) => {
-                  setOtp(e.target.value);
+                onChange={(val) => {
+                  setOtp(val);
                   if (error) setError("");
                 }}
               />
-            </label>
+            </div>
 
             {error && (
               <p className="error" role="alert">
@@ -620,53 +1458,74 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
               </p>
             )}
 
-            <button className="btn btn--primary" type="submit" disabled={loading}>
+            <button
+              className="btn btn--primary"
+              type="submit"
+              disabled={loading || otp.length < 6}
+            >
               {loading ? (
                 <>
                   <Spinner />
                   <span>Verificando...</span>
                 </>
               ) : (
-                <span>Verificar código</span>
+                <span>Verificar y continuar</span>
               )}
             </button>
 
-            <button
-              type="button"
-              className="btn btn--ghost"
-              disabled={loading}
-              onClick={() => {
-                setError("");
-                setOtp("");
-                setStep("email");
-              }}
-            >
-              Cambiar correo
-            </button>
+            <div className="otp-actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                disabled={loading || resendIn > 0}
+                onClick={() => void sendOtpRequest()}
+              >
+                {resendIn > 0
+                  ? `Reenviar en ${resendIn}s`
+                  : "Reenviar código"}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                disabled={loading}
+                onClick={() => {
+                  setError("");
+                  setOtp("");
+                  setStep("email");
+                }}
+              >
+                Cambiar correo
+              </button>
+            </div>
           </form>
         )}
 
         {step === "set_password" && (
-          <form className="login-card" onSubmit={handleSetPassword} noValidate>
+          <form
+            key="set_password"
+            className="login-card login-card--animate"
+            onSubmit={handleSetPassword}
+            noValidate
+          >
+            <div className="login-top">
+              <span className="step-pill">Paso 3 de 4</span>
+            </div>
+
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
               <h1>Cree su contraseña</h1>
               <p>
-                Para sus próximos ingresos podrá entrar directo con su correo y
-                contraseña sin esperar códigos.
+                Así la próxima vez entra directo tocando <strong>Ingresar</strong>.
               </p>
             </header>
 
             <label className="field">
-              <span>Nueva contraseña (mínimo 8 caracteres)</span>
-              <input
-                className="text-input"
-                type="password"
-                placeholder="••••••••"
+              <span>Nueva contraseña</span>
+              <PasswordInput
                 value={password}
                 disabled={loading}
-                onChange={(e) => {
-                  setPassword(e.target.value);
+                autoComplete="new-password"
+                onChange={(val) => {
+                  setPassword(val);
                   if (error) setError("");
                 }}
               />
@@ -674,18 +1533,32 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
 
             <label className="field">
               <span>Confirmar contraseña</span>
-              <input
-                className="text-input"
-                type="password"
-                placeholder="••••••••"
+              <PasswordInput
                 value={confirmPassword}
                 disabled={loading}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
+                autoComplete="new-password"
+                onChange={(val) => {
+                  setConfirmPassword(val);
                   if (error) setError("");
                 }}
               />
             </label>
+
+            <div className="pw-rules" aria-live="polite">
+              <span className={`pw-rule ${password.length >= 8 ? "pw-rule--ok" : ""}`}>
+                {password.length >= 8 ? "✓" : "○"} Mínimo 8 caracteres
+              </span>
+              <span
+                className={`pw-rule ${
+                  password.length > 0 && password === confirmPassword
+                    ? "pw-rule--ok"
+                    : ""
+                }`}
+              >
+                {password.length > 0 && password === confirmPassword ? "✓" : "○"}{" "}
+                Las contraseñas coinciden
+              </span>
+            </div>
 
             {error && (
               <p className="error" role="alert">
@@ -751,11 +1624,19 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
         )}
 
         {step === "register" && (
-          <form className="login-card" onSubmit={handleRegister} noValidate>
+          <form
+            key="register"
+            className="login-card login-card--animate"
+            onSubmit={handleRegister}
+            noValidate
+          >
+            <div className="login-top">
+              <span className="step-pill">Paso 4 de 4</span>
+            </div>
+
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
-              <h1>Complete sus datos</h1>
-              <p>Solo la primera vez para poder agendar su cita.</p>
+              <h1>Datos del paciente</h1>
+              <p>Último paso para poder agendar su primera cita.</p>
             </header>
 
             <label className="field">
@@ -933,6 +1814,109 @@ function Toast({
         <IconClose />
       </button>
     </div>
+  );
+}
+
+function KioskPinCard({ onNotify }: { onNotify: (notice: QueueNotice) => void }) {
+  const [open, setOpen] = useState(false);
+  const [letter, setLetter] = useState("V");
+  const [digits, setDigits] = useState("");
+  const [pin, setPin] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const savePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    if (digits.length < 6 || digits.length > 9) {
+      setError("Ingrese una cédula válida (6 a 9 dígitos).");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      setError("El PIN debe tener exactamente 4 dígitos.");
+      return;
+    }
+    setError("");
+    setSaving(true);
+    try {
+      await api.setPin(`${letter}-${digits}`, pin);
+      setOpen(false);
+      setPin("");
+      onNotify({
+        title: "PIN de tótem guardado",
+        body: "Ya puede ingresar en cualquier tótem con su cédula y PIN.",
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo guardar el PIN.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="btn btn--ghost"
+        onClick={() => setOpen(true)}
+      >
+        Configurar PIN para Tótem
+      </button>
+    );
+  }
+
+  return (
+    <form className="card pin-setup-card" onSubmit={savePin} noValidate>
+      <div className="pin-setup-head">
+        <strong>PIN para Tótem presencial</strong>
+        <button
+          type="button"
+          className="toast-close"
+          onClick={() => setOpen(false)}
+          aria-label="Cerrar"
+        >
+          <IconClose />
+        </button>
+      </div>
+      <p className="field-hint">
+        Permite consultar citas en un tótem usando solo su cédula y 4 dígitos.
+      </p>
+      <div className="cedula">
+        <select
+          value={letter}
+          onChange={(e) => setLetter(e.target.value)}
+          disabled={saving}
+          aria-label="Nacionalidad"
+        >
+          <option value="V">V</option>
+          <option value="E">E</option>
+        </select>
+        <input
+          inputMode="numeric"
+          placeholder="Cédula (ej. 22345678)"
+          value={digits}
+          disabled={saving}
+          onChange={(e) => setDigits(e.target.value.replace(/\D/g, ""))}
+        />
+      </div>
+      <input
+        className="text-input text-input--code"
+        inputMode="numeric"
+        maxLength={4}
+        placeholder="PIN 4 dígitos"
+        value={pin}
+        disabled={saving}
+        onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+      />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn btn--primary" disabled={saving}>
+        {saving ? "Guardando..." : "Guardar PIN"}
+      </button>
+    </form>
   );
 }
 
@@ -1130,6 +2114,8 @@ function Home({
           <button className="btn btn--primary btn--floating" onClick={onBook}>
             + Agendar cita
           </button>
+
+          {!IS_KIOSK && !isDemo && <KioskPinCard onNotify={onNotify} />}
 
           {isDemo && (
             <button
@@ -1865,6 +2851,307 @@ function Detail({
   );
 }
 
+function KioskCheckIn({
+  patient,
+  initialAppointment,
+  onLogout,
+  onNotify,
+}: {
+  patient: Patient;
+  initialAppointment: Appointment | null;
+  onLogout: () => void;
+  onNotify: (notice: QueueNotice) => void;
+}) {
+  const [loading, setLoading] = useState(!initialAppointment);
+  const [todayAppt, setTodayAppt] = useState<Appointment | null>(
+    initialAppointment,
+  );
+  const [choosingDelivery, setChoosingDelivery] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [ticket, setTicket] = useState<KioskConfirmResult | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (initialAppointment) return;
+    let active = true;
+    setLoading(true);
+    api
+      .appointments(patient.id)
+      .then((list) => {
+        if (!active) return;
+        const found =
+          list.find((a) => a.status === "booked" && isToday(a.startsAt)) ??
+          null;
+        setTodayAppt(found);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "No se pudieron consultar sus citas.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [patient.id, initialAppointment]);
+
+  const printTicketDirect = useCallback(
+    async (res: KioskConfirmResult) => {
+      if (!todayAppt) return;
+      if (KIOSK_PRINT_URL) {
+        const response = await fetch(KIOSK_PRINT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            facility: todayAppt.facilityName ?? "Centro de Salud",
+            date: longDate(todayAppt.startsAt),
+            turnCode: res.tokenCode,
+            turnNumber: res.tokenNumber,
+            patientName: patient.name,
+            practitionerName: todayAppt.practitionerName ?? "Por asignar",
+          }),
+        });
+        if (!response.ok) {
+          throw new Error("No se pudo imprimir en la impresora del tótem.");
+        }
+        return;
+      }
+      window.setTimeout(() => window.print(), 200);
+    },
+    [todayAppt, patient.name],
+  );
+
+  const handleDelivery = async (delivery: "print" | "digital") => {
+    if (!todayAppt || confirming) return;
+    setError("");
+    setConfirming(true);
+    try {
+      const res = await api.kioskConfirm(todayAppt.id, delivery);
+      setTicket(res);
+      if (delivery === "print") {
+        await printTicketDirect(res);
+      } else {
+        onNotify({
+          title: "Turno enviado",
+          body: res.emailSent
+            ? `Turno ${res.tokenCode} enviado a su correo.`
+            : `Turno ${res.tokenCode} generado.`,
+        });
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo confirmar la cita.",
+      );
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <main className="login-backdrop">
+      <div className="login-shell">
+        <section className="login-card login-card--animate">
+          <div className="login-top">
+            <Logo />
+            <button type="button" className="back-pill" onClick={onLogout}>
+              Salir
+            </button>
+          </div>
+
+          {loading ? (
+            <div className="loading-box" role="status" aria-live="polite">
+              <Spinner />
+              <span>Buscando su cita de hoy...</span>
+            </div>
+          ) : ticket && todayAppt ? (
+            <div className="kiosk-ticket">
+              <header className="login-header">
+                <h1>¡Turno listo!</h1>
+                <p>
+                  {ticket.delivery === "print"
+                    ? "Retire su ticket impreso y espere su llamado."
+                    : "Enviamos este turno a su correo electrónico."}
+                </p>
+              </header>
+
+              <div className="ticket-print-area">
+                <p className="ticket-facility">
+                  {todayAppt.facilityName ?? "Centro de Salud"}
+                </p>
+                <p className="ticket-date">
+                  {new Date(todayAppt.startsAt).toLocaleDateString("es-VE", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+                <div className="ticket-rule" />
+                <p className="ticket-turn">{ticket.tokenCode}</p>
+                <div className="ticket-rule" />
+                <div className="ticket-rows">
+                  <p>
+                    <strong>Turno:</strong> {ticket.tokenCode}
+                  </p>
+                  <p>
+                    <strong>Paciente:</strong> {patient.name}
+                  </p>
+                  <p>
+                    <strong>Especialista:</strong>{" "}
+                    {todayAppt.practitionerName ?? "Por asignar"}
+                  </p>
+                  <p>
+                    <strong>Fecha:</strong>{" "}
+                    {new Date(todayAppt.startsAt).toLocaleDateString("es-VE", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </p>
+                </div>
+                <div className="ticket-qr">
+                  <QRCodeSVG
+                    value={todayAppt.id}
+                    size={120}
+                    level="M"
+                    bgColor="#ffffff"
+                    fgColor="#000000"
+                  />
+                </div>
+              </div>
+
+              <div className="welcome-actions no-print">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void printTicketDirect(ticket)}
+                >
+                  Volver a imprimir
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={onLogout}
+                >
+                  Finalizar
+                </button>
+              </div>
+            </div>
+          ) : todayAppt ? (
+            <>
+              <header className="login-header">
+                <h1>Hola, {patient.name.split(" ")[0]}</h1>
+                <p>Tiene una cita programada para hoy:</p>
+              </header>
+
+              <div className="card detail-card">
+                <p className="detail-date">{longDate(todayAppt.startsAt)}</p>
+                <strong className="detail-time">{time(todayAppt.startsAt)}</strong>
+                <div className="detail-rows">
+                  <div>
+                    <span>Especialista</span>
+                    <strong>{todayAppt.practitionerName ?? "Por asignar"}</strong>
+                  </div>
+                  <div>
+                    <span>Especialidad</span>
+                    <strong>{todayAppt.practitionerSpecialty ?? "Consulta"}</strong>
+                  </div>
+                  <div>
+                    <span>Centro</span>
+                    <strong>{todayAppt.facilityName ?? "Establecimiento"}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+
+              {!choosingDelivery ? (
+                <button
+                  type="button"
+                  className="welcome-btn welcome-btn--primary"
+                  onClick={() => setChoosingDelivery(true)}
+                >
+                  <div className="welcome-btn-text">
+                    <strong>Confirmar asistencia</strong>
+                    <span>Generar su turno para la cola de atención</span>
+                  </div>
+                  <span className="welcome-btn-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </button>
+              ) : (
+                <div className="welcome-actions">
+                  <button
+                    type="button"
+                    className="welcome-btn welcome-btn--primary"
+                    disabled={confirming}
+                    onClick={() => void handleDelivery("print")}
+                  >
+                    <div className="welcome-btn-text">
+                      <strong>Imprimir turno</strong>
+                      <span>Entregar ticket en papel</span>
+                    </div>
+                    <span className="welcome-btn-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="welcome-btn welcome-btn--secondary"
+                    disabled={confirming}
+                    onClick={() => void handleDelivery("digital")}
+                  >
+                    <div className="welcome-btn-text">
+                      <strong>Enviar en digital</strong>
+                      <span>Recibir su turno por correo</span>
+                    </div>
+                    <span className="welcome-btn-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <header className="login-header">
+                <h1>Hola, {patient.name.split(" ")[0]}</h1>
+                <p>No tiene citas programadas para el día de hoy.</p>
+              </header>
+
+              {error ? (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              ) : (
+                <p className="field-hint">
+                  Si necesita agendar una cita, puede hacerlo desde la app móvil
+                  o en recepción.
+                </p>
+              )}
+
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={onLogout}
+              >
+                Finalizar
+              </button>
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
 export default function App() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [booting, setBooting] = useState(!isDemo);
@@ -1904,6 +3191,27 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!IS_KIOSK || !patient) return;
+    let timer = 0;
+    const reset = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        api.logout();
+        setPatient(null);
+        setSelected(null);
+        setScreen("login");
+      }, KIOSK_IDLE_MS);
+    };
+    reset();
+    const events = ["pointerdown", "keydown", "touchstart"] as const;
+    events.forEach((ev) => window.addEventListener(ev, reset, { passive: true }));
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, reset));
+    };
+  }, [patient]);
+
+  useEffect(() => {
     document.documentElement.dataset.screen = screen;
   }, [screen]);
 
@@ -1929,6 +3237,21 @@ export default function App() {
   }
 
   if (!patient) {
+    if (IS_KIOSK) {
+      return (
+        <KioskLogin
+          onLogin={(value) => {
+            setPatient(value);
+            setScreen("home");
+          }}
+          onQrLogin={(value, appointment) => {
+            setPatient(value);
+            setSelected(appointment);
+            setScreen("home");
+          }}
+        />
+      );
+    }
     return isDemo ? (
       <DemoLogin
         onLogin={(value) => {
@@ -1949,7 +3272,19 @@ export default function App() {
   return (
     <>
       <Toast notice={toast} onClose={() => setToast(null)} />
-      {screen === "book" ? (
+      {IS_KIOSK ? (
+        <KioskCheckIn
+          patient={patient}
+          initialAppointment={selected}
+          onNotify={showToast}
+          onLogout={() => {
+            api.logout();
+            setPatient(null);
+            setSelected(null);
+            setScreen("login");
+          }}
+        />
+      ) : screen === "book" ? (
         <Book
           patient={patient}
           onBack={() => setScreen("home")}
