@@ -61,8 +61,6 @@ services:
       timeout: 10s
 
   backend:
-    image: spns_backend
-    pull_policy: build
     build:
       context: ./backend
       dockerfile: docker/dev.Dockerfile
@@ -88,8 +86,6 @@ services:
         condition: service_healthy
 
   celery:
-    image: spns_backend
-    pull_policy: build
     build:
       context: ./backend
       dockerfile: docker/dev.Dockerfile
