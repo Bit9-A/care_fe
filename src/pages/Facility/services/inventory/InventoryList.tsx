@@ -1,6 +1,6 @@
 import careConfig from "@careConfig";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, TriangleAlertIcon } from "lucide-react";
+import { PackagePlus, TriangleAlertIcon } from "lucide-react";
 import { Link } from "raviger";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -48,9 +48,13 @@ import {
 import { MonetaryComponentType } from "@/types/base/monetaryComponent/monetaryComponent";
 import { INVENTORY_STATUS_COLORS } from "@/types/inventory/product/inventory";
 import inventoryApi from "@/types/inventory/product/inventoryApi";
-import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
+import {
+  ProductKnowledgeBase,
+  ProductKnowledgeType,
+} from "@/types/inventory/productKnowledge/productKnowledge";
 import { InventoryRowActions } from "./InventoryActionsDialog";
 import { ProductKnowledgeSelect } from "./ProductKnowledgeSelect";
+import { QuickReceiveDialog } from "./QuickReceiveDialog";
 
 const UNIT_LABELS_ES: Record<string, [string, string]> = {
   tablets: ["tableta", "tabletas"],
@@ -183,6 +187,7 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
         product_expiration_date_after: qParams.product_expiration_date_after,
         product_expiration_date_before: qParams.product_expiration_date_before,
         low_stock: qParams.low_stock === "true" ? true : undefined,
+        product_type: qParams.product_type || undefined,
         rotation: qParams.rotation || undefined,
         rotation_window_days: qParams.rotation_window_days || "30",
         ordering: qParams.ordering,
@@ -190,7 +195,9 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
     }),
   });
 
+  const [quickReceiveOpen, setQuickReceiveOpen] = useState(false);
   const isLowStockFilter = qParams.low_stock === "true";
+  const activeProductType = qParams.product_type || "all";
   const rotationWindow = qParams.rotation_window_days || "30";
   const newDeliveryUrl = `/facility/${facilityId}/locations/${locationId}/inventory/external/deliveries/incoming/new`;
 
@@ -200,14 +207,52 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
         careConfig.inventory.freePublicHealth ? "Existencias" : t("inventory")
       }
       options={
-        <Button asChild variant="primary" size="sm" className="gap-1.5">
-          <Link href={newDeliveryUrl} basePath="/">
-            <Plus className="size-4" />
-            Ingresar medicamentos
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={newDeliveryUrl} basePath="/">
+              Órdenes de entrega
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => setQuickReceiveOpen(true)}
+          >
+            <PackagePlus className="size-4" />
+            Ingresar existencias
+          </Button>
+        </div>
       }
     >
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {[
+          { value: "all", label: "Todos" },
+          { value: ProductKnowledgeType.medication, label: "Medicamentos" },
+          { value: ProductKnowledgeType.consumable, label: "Insumos" },
+          {
+            value: ProductKnowledgeType.nutritional_product,
+            label: "Nutricionales",
+          },
+        ].map((tab) => (
+          <Button
+            key={tab.value}
+            type="button"
+            variant={activeProductType === tab.value ? "default" : "outline"}
+            size="sm"
+            className="h-8 rounded-full px-3 text-xs"
+            onClick={() =>
+              updateQuery({
+                product_type: tab.value === "all" ? undefined : tab.value,
+                page: 1,
+              })
+            }
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </div>
       <div className="mt-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         <div className="flex flex-col sm:flex-row items-start gap-2 w-full sm:w-auto">
           <ProductKnowledgeSelect
@@ -311,11 +356,15 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
             title={t("no_inventory")}
             description={t("no_inventory_description")}
             action={
-              <Button asChild variant="primary" size="sm" className="gap-1.5">
-                <Link href={newDeliveryUrl} basePath="/">
-                  <Plus className="size-4" />
-                  Ingresar medicamentos
-                </Link>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setQuickReceiveOpen(true)}
+              >
+                <PackagePlus className="size-4" />
+                Ingresar existencias
               </Button>
             }
           />
@@ -354,6 +403,13 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                   : round(inventory.net_content);
                 const unitLabel = formatUnitEs(pk.base_unit.display, qtyNum);
                 const dosageForm = pk.definitional?.dosage_form?.display;
+                const pkSubtitle = [
+                  pk.concentration,
+                  pk.presentation || pk.spec_value || dosageForm,
+                  pk.alternate_identifier || pk.code?.code,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
                 const analytics = inventory.analytics;
                 const rotBadge = analytics
                   ? ROTATION_BADGE[analytics.rotation_level]
@@ -413,9 +469,12 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                             </Badge>
                           )}
                         </div>
-                        {dosageForm && (
-                          <span className="text-xs text-gray-500 truncate max-w-[270px]">
-                            {dosageForm}
+                        {pkSubtitle && (
+                          <span
+                            className="text-xs text-gray-500 truncate max-w-[290px]"
+                            title={pkSubtitle}
+                          >
+                            {pkSubtitle}
                           </span>
                         )}
                       </div>
@@ -503,7 +562,12 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
                               />
                             </>
                           ) : (
-                            <span className="text-gray-400">Sin fecha</span>
+                            <span className="text-gray-400">
+                              {pk.product_type ===
+                              ProductKnowledgeType.medication
+                                ? "Sin fecha"
+                                : "No aplica"}
+                            </span>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
@@ -586,6 +650,13 @@ export function InventoryList({ facilityId, locationId }: InventoryListProps) {
       <div className="mt-8 flex justify-center">
         <Pagination totalCount={data?.count || 0} />
       </div>
+
+      <QuickReceiveDialog
+        open={quickReceiveOpen}
+        onOpenChange={setQuickReceiveOpen}
+        facilityId={facilityId}
+        locationId={locationId}
+      />
     </Page>
   );
 }
