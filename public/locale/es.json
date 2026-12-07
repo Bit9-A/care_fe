@@ -7147,5 +7147,8 @@
  "responsible_email_placeholder": "Ej. nombre@ejemplo.com",
  "invalid_cedula_format": "Ingrese una cédula válida (prefijo opcional V o E seguido de 5 a 9 dígitos)",
  "invalid_responsible_phone": "Ingrese un número de teléfono válido con al menos 7 dígitos",
- "field_max_length_exceeded": "Debe tener como máximo {{max}} caracteres"
+ "field_max_length_exceeded": "Debe tener como máximo {{max}} caracteres",
+ "facility_responsible_person_optional_description": "Opcional. Asigne una persona responsable para este establecimiento. Al desactivarlo durante la edición se cerrará la asignación activa actual manteniendo el historial.",
+ "facility_responsible_phone_number": "Teléfono del responsable",
+ "facility_responsible_email": "Correo electrónico del responsable"
 }

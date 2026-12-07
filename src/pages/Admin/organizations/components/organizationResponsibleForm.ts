@@ -5,6 +5,7 @@ import {
   Organization,
   OrganizationCreate,
   OrganizationResponsible,
+  OrganizationResponsibleInput,
   OrganizationUpdate,
 } from "@/types/organization/organization";
 
@@ -154,6 +155,148 @@ export function getAdminOrganizationFormDefaultValues(
   };
 }
 
+export const responsibleFormFieldsSchema = z.object({
+  cedula: z.string(),
+  first_name: z.string(),
+  second_name: z.string(),
+  first_surname: z.string(),
+  second_surname: z.string(),
+  phone_number: z.string(),
+  email: z.string(),
+});
+
+export function validateResponsibleFormFields(
+  includeResponsible: boolean,
+  responsible: ResponsibleFormFields,
+  ctx: z.RefinementCtx,
+  messages: OrganizationFormValidationMessages,
+): void {
+  if (!includeResponsible) {
+    return;
+  }
+
+  const cedula = responsible.cedula.trim();
+  if (!cedula) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "cedula"],
+      message: messages.required,
+    });
+  } else if (!isValidVeCedula(cedula)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "cedula"],
+      message: messages.invalidCedula,
+    });
+  }
+
+  const firstName = responsible.first_name.trim();
+  if (!firstName) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "first_name"],
+      message: messages.required,
+    });
+  } else if (firstName.length > RESPONSIBLE_NAME_MAX_LENGTH) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "first_name"],
+      message: messages.maxLength(RESPONSIBLE_NAME_MAX_LENGTH),
+    });
+  }
+
+  const secondName = responsible.second_name.trim();
+  if (secondName.length > RESPONSIBLE_NAME_MAX_LENGTH) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "second_name"],
+      message: messages.maxLength(RESPONSIBLE_NAME_MAX_LENGTH),
+    });
+  }
+
+  const firstSurname = responsible.first_surname.trim();
+  if (!firstSurname) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "first_surname"],
+      message: messages.required,
+    });
+  } else if (firstSurname.length > RESPONSIBLE_NAME_MAX_LENGTH) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "first_surname"],
+      message: messages.maxLength(RESPONSIBLE_NAME_MAX_LENGTH),
+    });
+  }
+
+  const secondSurname = responsible.second_surname.trim();
+  if (secondSurname.length > RESPONSIBLE_NAME_MAX_LENGTH) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "second_surname"],
+      message: messages.maxLength(RESPONSIBLE_NAME_MAX_LENGTH),
+    });
+  }
+
+  const phoneNumber = responsible.phone_number.trim();
+  if (!phoneNumber) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "phone_number"],
+      message: messages.required,
+    });
+  } else if (!isValidResponsiblePhone(phoneNumber)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "phone_number"],
+      message: messages.invalidPhone,
+    });
+  }
+
+  const email = responsible.email.trim();
+  if (!email) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "email"],
+      message: messages.required,
+    });
+  } else if (!isValidResponsibleEmail(email)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["responsible", "email"],
+      message: messages.invalidEmail,
+    });
+  }
+}
+
+export function buildResponsibleSubmitValue(
+  includeResponsible: boolean,
+  responsible: ResponsibleFormFields,
+  options: {
+    isEditMode: boolean;
+    hadExistingResponsible: boolean;
+  },
+): OrganizationResponsibleInput | null | undefined {
+  if (includeResponsible) {
+    const normalizedCedula = normalizeVeCedula(responsible.cedula);
+    return {
+      cedula: normalizedCedula ?? responsible.cedula.trim(),
+      first_name: responsible.first_name.trim(),
+      second_name: responsible.second_name.trim(),
+      first_surname: responsible.first_surname.trim(),
+      second_surname: responsible.second_surname.trim(),
+      phone_number: responsible.phone_number.trim(),
+      email: responsible.email.trim().toLowerCase(),
+    };
+  }
+
+  if (options.isEditMode && options.hadExistingResponsible) {
+    return null;
+  }
+
+  return undefined;
+}
+
 export function createAdminOrganizationFormSchema(
   messages: OrganizationFormValidationMessages,
 ) {
@@ -163,115 +306,19 @@ export function createAdminOrganizationFormSchema(
       description: z.string(),
       org_type: z.enum(OrgType),
       include_responsible: z.boolean(),
-      responsible: z.object({
-        cedula: z.string(),
-        first_name: z.string(),
-        second_name: z.string(),
-        first_surname: z.string(),
-        second_surname: z.string(),
-        phone_number: z.string(),
-        email: z.string(),
-      }),
+      responsible: responsibleFormFieldsSchema,
     })
     .superRefine((values, ctx) => {
-      if (values.org_type !== OrgType.GOVT || !values.include_responsible) {
+      if (values.org_type !== OrgType.GOVT) {
         return;
       }
 
-      const { responsible } = values;
-
-      const cedula = responsible.cedula.trim();
-      if (!cedula) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "cedula"],
-          message: messages.required,
-        });
-      } else if (!isValidVeCedula(cedula)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "cedula"],
-          message: messages.invalidCedula,
-        });
-      }
-
-      const firstName = responsible.first_name.trim();
-      if (!firstName) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "first_name"],
-          message: messages.required,
-        });
-      } else if (firstName.length > RESPONSIBLE_NAME_MAX_LENGTH) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "first_name"],
-          message: messages.maxLength(RESPONSIBLE_NAME_MAX_LENGTH),
-        });
-      }
-
-      const secondName = responsible.second_name.trim();
-      if (secondName.length > RESPONSIBLE_NAME_MAX_LENGTH) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "second_name"],
-          message: messages.maxLength(RESPONSIBLE_NAME_MAX_LENGTH),
-        });
-      }
-
-      const firstSurname = responsible.first_surname.trim();
-      if (!firstSurname) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "first_surname"],
-          message: messages.required,
-        });
-      } else if (firstSurname.length > RESPONSIBLE_NAME_MAX_LENGTH) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "first_surname"],
-          message: messages.maxLength(RESPONSIBLE_NAME_MAX_LENGTH),
-        });
-      }
-
-      const secondSurname = responsible.second_surname.trim();
-      if (secondSurname.length > RESPONSIBLE_NAME_MAX_LENGTH) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "second_surname"],
-          message: messages.maxLength(RESPONSIBLE_NAME_MAX_LENGTH),
-        });
-      }
-
-      const phoneNumber = responsible.phone_number.trim();
-      if (!phoneNumber) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "phone_number"],
-          message: messages.required,
-        });
-      } else if (!isValidResponsiblePhone(phoneNumber)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "phone_number"],
-          message: messages.invalidPhone,
-        });
-      }
-
-      const email = responsible.email.trim();
-      if (!email) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "email"],
-          message: messages.required,
-        });
-      } else if (!isValidResponsibleEmail(email)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["responsible", "email"],
-          message: messages.invalidEmail,
-        });
-      }
+      validateResponsibleFormFields(
+        values.include_responsible,
+        values.responsible,
+        ctx,
+        messages,
+      );
     });
 }
 
@@ -296,26 +343,19 @@ export function buildOrganizationSubmitPayload(
     return base;
   }
 
-  if (values.include_responsible) {
-    const normalizedCedula = normalizeVeCedula(values.responsible.cedula);
-    return {
-      ...base,
-      responsible: {
-        cedula: normalizedCedula ?? values.responsible.cedula.trim(),
-        first_name: values.responsible.first_name.trim(),
-        second_name: values.responsible.second_name.trim(),
-        first_surname: values.responsible.first_surname.trim(),
-        second_surname: values.responsible.second_surname.trim(),
-        phone_number: values.responsible.phone_number.trim(),
-        email: values.responsible.email.trim().toLowerCase(),
-      },
-    };
-  }
+  const responsible = buildResponsibleSubmitValue(
+    values.include_responsible,
+    values.responsible,
+    {
+      isEditMode: options.isEditMode,
+      hadExistingResponsible: options.hadResponsible,
+    },
+  );
 
-  if (options.isEditMode && options.hadResponsible) {
+  if (responsible !== undefined) {
     return {
       ...base,
-      responsible: null,
+      responsible,
     };
   }
 

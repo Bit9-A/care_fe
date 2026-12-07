@@ -4,6 +4,7 @@ import {
   DiscountConfiguration,
   MonetaryComponentRead,
 } from "@/types/base/monetaryComponent/monetaryComponent";
+import { OrganizationResponsibleAssignment } from "@/types/organization/organization";
 import { UserReadMinimal } from "@/types/user/user";
 
 import {
@@ -41,6 +42,11 @@ export default {
     path: "/api/v1/facility/{facilityId}/",
     method: HttpMethod.GET,
     TRes: Type<FacilityRead>(),
+  },
+  responsibleHistory: {
+    path: "/api/v1/facility/{facilityId}/responsible_history/",
+    method: HttpMethod.GET,
+    TRes: Type<PaginatedResponse<OrganizationResponsibleAssignment>>(),
   },
   filterOptions: {
     path: "/api/v1/facility/filter_options/",

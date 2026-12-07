@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import * as z from "zod";
 
 import { OrgType, Organization } from "@/types/organization/organization";
 
 import {
   AdminOrganizationFormValues,
+  RESPONSIBLE_NAME_MAX_LENGTH,
   buildOrganizationSubmitPayload,
+  buildResponsibleSubmitValue,
   createAdminOrganizationFormSchema,
   emptyResponsibleFormFields,
   getAdminOrganizationFormDefaultValues,
@@ -13,6 +16,8 @@ import {
   isValidResponsiblePhone,
   isValidVeCedula,
   normalizeVeCedula,
+  responsibleFormFieldsSchema,
+  validateResponsibleFormFields,
 } from "./organizationResponsibleForm";
 
 const TEST_MESSAGES = {
@@ -306,5 +311,184 @@ describe("buildOrganizationSubmitPayload", () => {
       );
       assert.equal("responsible" in payload, false);
     }
+  });
+});
+
+describe("validateResponsibleFormFields (shared facility/org helper)", () => {
+  const facilityResponsibleSchema = z
+    .object({
+      include_responsible: z.boolean(),
+      responsible: responsibleFormFieldsSchema,
+    })
+    .superRefine((values, ctx) => {
+      validateResponsibleFormFields(
+        values.include_responsible,
+        values.responsible,
+        ctx,
+        TEST_MESSAGES,
+      );
+    });
+
+  test("skips validation when toggle is off even with invalid values", () => {
+    const result = facilityResponsibleSchema.safeParse({
+      include_responsible: false,
+      responsible: {
+        cedula: "invalid",
+        first_name: "",
+        second_name: "a".repeat(RESPONSIBLE_NAME_MAX_LENGTH + 1),
+        first_surname: "",
+        second_surname: "",
+        phone_number: "12",
+        email: "bad",
+      },
+    });
+    assert.equal(result.success, true);
+  });
+
+  test("validates required fields and max lengths when toggle is on", () => {
+    const emptyResult = facilityResponsibleSchema.safeParse({
+      include_responsible: true,
+      responsible: emptyResponsibleFormFields(),
+    });
+    assert.equal(emptyResult.success, false);
+    if (!emptyResult.success) {
+      const paths = emptyResult.error.issues.map((issue) =>
+        issue.path.join("."),
+      );
+      assert.deepEqual(paths.sort(), [
+        "responsible.cedula",
+        "responsible.email",
+        "responsible.first_name",
+        "responsible.first_surname",
+        "responsible.phone_number",
+      ]);
+    }
+
+    const tooLong = "A".repeat(RESPONSIBLE_NAME_MAX_LENGTH + 1);
+    const maxLenResult = facilityResponsibleSchema.safeParse({
+      include_responsible: true,
+      responsible: {
+        cedula: "V-12345678",
+        first_name: "Ana",
+        second_name: tooLong,
+        first_surname: "Silva",
+        second_surname: tooLong,
+        phone_number: "+58 412-5551234",
+        email: "ana.silva@salud.gob.ve",
+      },
+    });
+    assert.equal(maxLenResult.success, false);
+    if (!maxLenResult.success) {
+      const byPath = Object.fromEntries(
+        maxLenResult.error.issues.map((issue) => [
+          issue.path.join("."),
+          issue.message,
+        ]),
+      );
+      assert.equal(
+        byPath["responsible.second_name"],
+        `max_${RESPONSIBLE_NAME_MAX_LENGTH}`,
+      );
+      assert.equal(
+        byPath["responsible.second_surname"],
+        `max_${RESPONSIBLE_NAME_MAX_LENGTH}`,
+      );
+    }
+  });
+});
+
+describe("buildResponsibleSubmitValue (create & edit lifecycle)", () => {
+  test("returns undefined on create when toggle is off", () => {
+    const value = buildResponsibleSubmitValue(
+      false,
+      emptyResponsibleFormFields(),
+      {
+        isEditMode: false,
+        hadExistingResponsible: false,
+      },
+    );
+    assert.equal(value, undefined);
+  });
+
+  test("returns trimmed and normalized responsible on create when toggle is on", () => {
+    const value = buildResponsibleSubmitValue(
+      true,
+      {
+        cedula: " 20.123.456 ",
+        first_name: " Carlos ",
+        second_name: "   ",
+        first_surname: " Mendoza ",
+        second_surname: "",
+        phone_number: " +58 414-7654321 ",
+        email: " Carlos.Mendoza@Salud.Gob.VE ",
+      },
+      {
+        isEditMode: false,
+        hadExistingResponsible: false,
+      },
+    );
+
+    assert.deepEqual(value, {
+      cedula: "V-20123456",
+      first_name: "Carlos",
+      second_name: "",
+      first_surname: "Mendoza",
+      second_surname: "",
+      phone_number: "+58 414-7654321",
+      email: "carlos.mendoza@salud.gob.ve",
+    });
+  });
+
+  test("returns undefined on edit when facility had no responsible and toggle stays off", () => {
+    const value = buildResponsibleSubmitValue(
+      false,
+      emptyResponsibleFormFields(),
+      {
+        isEditMode: true,
+        hadExistingResponsible: false,
+      },
+    );
+    assert.equal(value, undefined);
+  });
+
+  test("returns null on edit when clearing an existing responsible", () => {
+    const value = buildResponsibleSubmitValue(
+      false,
+      emptyResponsibleFormFields(),
+      {
+        isEditMode: true,
+        hadExistingResponsible: true,
+      },
+    );
+    assert.equal(value, null);
+  });
+
+  test("returns normalized payload on edit when rotating to a new responsible", () => {
+    const value = buildResponsibleSubmitValue(
+      true,
+      {
+        cedula: "e-81.234.567",
+        first_name: " Laura ",
+        second_name: " Sofía ",
+        first_surname: " Rojas ",
+        second_surname: " Díaz ",
+        phone_number: " 0424-9998877 ",
+        email: " LAURA.ROJAS@SALUD.GOB.VE ",
+      },
+      {
+        isEditMode: true,
+        hadExistingResponsible: true,
+      },
+    );
+
+    assert.deepEqual(value, {
+      cedula: "E-81234567",
+      first_name: "Laura",
+      second_name: "Sofía",
+      first_surname: "Rojas",
+      second_surname: "Díaz",
+      phone_number: "0424-9998877",
+      email: "laura.rojas@salud.gob.ve",
+    });
   });
 });

@@ -33,6 +33,7 @@ import useBreakpoints from "@/hooks/useBreakpoints";
 import { FeatureBadge } from "@/pages/Facility/Utils";
 
 import { GeoSaludFacilityItem } from "./geoSaludUtils";
+import { OrganizationResponsibleSummary } from "./OrganizationResponsibleSummary";
 
 const MAX_VISIBLE_SPECIALTIES = 6;
 
@@ -202,6 +203,14 @@ function GeoSaludFacilityDetailBody({
               {facility.phone_number}
             </a>
           </div>
+        )}
+
+        {/* Responsible Person */}
+        {facility.responsible && (
+          <OrganizationResponsibleSummary
+            responsible={facility.responsible}
+            variant="compact"
+          />
         )}
 
         {/* Characteristics / Features */}

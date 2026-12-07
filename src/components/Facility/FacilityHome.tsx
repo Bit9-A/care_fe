@@ -39,6 +39,7 @@ import query from "@/Utils/request/query";
 import { usePermissions } from "@/context/PermissionContext";
 import { FeatureBadge } from "@/pages/Facility/Utils";
 import EditFacilitySheet from "@/pages/Organization/components/EditFacilitySheet";
+import { OrganizationResponsibleSummary } from "@/pages/Organization/components/OrganizationResponsibleSummary";
 import { FACILITY_FEATURE_TYPES } from "@/types/facility/facility";
 import facilityApi from "@/types/facility/facilityApi";
 import { renderGeoOrganizations } from "@/types/organization/organization";
@@ -355,6 +356,13 @@ export const FacilityHome = ({ facilityId }: Props) => {
                   </CardContent>
                 </Card>
               </div>
+
+              {facilityData.responsible && (
+                <OrganizationResponsibleSummary
+                  responsible={facilityData.responsible}
+                  variant="detailed"
+                />
+              )}
 
               <Card>
                 <CardHeader className="pb-4">
