@@ -23,7 +23,8 @@ export default function Calendar(props: Props) {
   const currentMonth = props.month ?? new Date();
   const highlightToday = props.highlightToday ?? true;
   const currentMonthRange = getMonthStartAndEnd(currentMonth);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language || "es";
   const todayRef = useRef<HTMLDivElement>(null);
 
   // Calculate days to display from previous month
@@ -66,13 +67,18 @@ export default function Calendar(props: Props) {
     props.setSelectedDate?.(today);
   };
 
-  const weekDays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const weekDays = Array.from({ length: 7 }, (_, i) =>
+    new Date(2024, 0, 7 + i)
+      .toLocaleDateString(locale, { weekday: "short" })
+      .replace(".", "")
+      .toUpperCase(),
+  );
 
   return (
     <div className={`${props.className} w-full`}>
       <div className="mb-4 flex items-center justify-between">
-        <span className="sm:text-lg font-semibold text-gray-950">
-          {currentMonth.toLocaleString("default", {
+        <span className="sm:text-lg font-semibold text-gray-950 capitalize">
+          {currentMonth.toLocaleString(locale, {
             month: "long",
             year: "numeric",
           })}

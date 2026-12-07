@@ -33,14 +33,21 @@ export function FacilitiesPage() {
 
   const { t } = useTranslation();
 
+  const organizationId =
+    qParams.organization &&
+    qParams.organization !== "undefined" &&
+    qParams.organization !== "null"
+      ? qParams.organization
+      : undefined;
+
   const { data: facilitiesResponse, isLoading } = useQuery({
-    queryKey: ["facilities", qParams],
+    queryKey: ["facilities", { ...qParams, organization: organizationId }],
     queryFn: query.debounced(publicFacilityApi.getAll, {
       queryParams: {
         name: qParams.name,
         ...(qParams.facility_type && { facility_type: qParams.facility_type }),
-        ...(qParams.organization && {
-          organization: qParams.organization,
+        ...(organizationId && {
+          organization: organizationId,
         }),
         ...(qParams.classification && {
           classification: qParams.classification,
@@ -54,7 +61,7 @@ export function FacilitiesPage() {
         offset: ((qParams.page || 1) - 1) * RESULTS_PER_PAGE_LIMIT,
       },
     }),
-    enabled: !!qParams.organization,
+    enabled: !!organizationId,
   });
 
   return (
@@ -72,7 +79,7 @@ export function FacilitiesPage() {
       <div className="flex flex-col items-start justify-between gap-5 mt-4 xl:flex-row">
         <OrganizationFilter
           skipLevels={[]}
-          selected={qParams.organization}
+          selected={organizationId}
           onChange={(filter) => updateQuery(filter)}
           className="flex flex-row w-full"
         />
@@ -115,7 +122,7 @@ export function FacilitiesPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
             <CardGridSkeleton count={6} />
           </div>
-        ) : !qParams.organization ? (
+        ) : !organizationId ? (
           <Card className="p-6">
             <div className="text-lg font-medium text-gray-500">
               {t("select_location_first")}

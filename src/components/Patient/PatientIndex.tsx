@@ -35,7 +35,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SearchInput from "@/components/Common/SearchInput";
 
 import { getPermissions } from "@/common/Permissions";
-import { GENDER_TYPES } from "@/common/constants";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 import { PLUGIN_Component } from "@/PluginEngine";
@@ -413,6 +412,28 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      navigate(`/facility/${facilityId}/encounters/patients/all`)
+                    }
+                  >
+                    {t("all_encounters")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      navigate(`/facility/${facilityId}/encounters/locations`)
+                    }
+                  >
+                    {t("locations")}
+                  </Button>
+                </div>
               </div>
 
               {searchMode === SEARCH_MODE_IDENTIFIER && (
@@ -704,11 +725,9 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                     )}
                                   </TableCell>
                                   <TableCell>
-                                    {
-                                      GENDER_TYPES.find(
-                                        (g) => g.id === patient.gender,
-                                      )?.text
-                                    }
+                                    {patient.gender
+                                      ? t(`GENDER__${patient.gender}`)
+                                      : ""}
                                   </TableCell>
                                   <TableCell>
                                     <div
@@ -839,12 +858,9 @@ export default function PatientIndex({ facilityId }: { facilityId: string }) {
                                     )}
                                   </TableCell>
                                   <TableCell>
-                                    {
-                                      GENDER_TYPES.find(
-                                        (g) =>
-                                          g.id === encounter.patient.gender,
-                                      )?.text
-                                    }
+                                    {encounter.patient.gender
+                                      ? t(`GENDER__${encounter.patient.gender}`)
+                                      : ""}
                                   </TableCell>
                                   <TableCell>
                                     <div

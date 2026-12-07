@@ -14,7 +14,6 @@ export const GENDER_TYPES = [
   { id: "male", text: "Male", icon: "M" },
   { id: "female", text: "Female", icon: "F" },
   { id: "transgender", text: "Transgender", icon: "TRANS" },
-  { id: "non_binary", text: "Non Binary", icon: "TRANS" },
 ] as const;
 
 export const GENDERS = GENDER_TYPES.map((gender) => gender.id) as [

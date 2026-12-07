@@ -14,7 +14,6 @@ import { PatientProps } from "@/components/Patient/PatientDetailsTab";
 import TagAssignmentSheet from "@/components/Tags/TagAssignmentSheet";
 
 import { getPermissions } from "@/common/Permissions";
-import { GENDER_TYPES } from "@/common/constants";
 
 import { PLUGIN_Component } from "@/PluginEngine";
 import { formatPatientAge } from "@/Utils/utils";
@@ -46,9 +45,9 @@ export const Demography = (props: PatientProps) => {
   );
 
   const [activeSection, _setActiveSection] = useState<string | null>(null);
-  const patientGender = GENDER_TYPES.find(
-    (i) => i.id === patientData.gender,
-  )?.text;
+  const patientGender = patientData.gender
+    ? t(`GENDER__${patientData.gender}`)
+    : undefined;
 
   const scrollToSection = (sectionId: string) => {
     const section = document.getElementById(sectionId);

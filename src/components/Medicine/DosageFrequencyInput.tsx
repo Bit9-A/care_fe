@@ -77,12 +77,12 @@ export function DosageFrequencyInput({
 
     // 2. Add SOS option
     if (!query || "sos".startsWith(query.toLowerCase())) {
-      add("SOS", "SOS (As needed)");
+      add("SOS", "SOS (Según necesidad)");
     }
 
     // 3. Add STAT option
     if (!query || "stat".startsWith(query.toLowerCase())) {
-      add("STAT", "STAT (Immediately)");
+      add("STAT", "STAT (Inmediato)");
     }
 
     // 4. Filter FHIR timing options by code or display text

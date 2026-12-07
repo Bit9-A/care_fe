@@ -9,6 +9,16 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import Loading from "@/components/Common/Loading";
@@ -109,6 +119,7 @@ export default function PatientSelect({
   const { t } = useTranslation();
   const [{ slotId, reason }] = useQueryParams();
   const [selectedPatient, setSelectedPatient] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const patientUserContext = usePatientContext();
   const tokenData = patientUserContext?.tokenData;
@@ -139,7 +150,8 @@ export default function PatientSelect({
     enabled: !!tokenData.token,
   });
 
-  const { mutate: createAppointment } = useMutation({
+  const { mutate: createAppointment, isPending: isCreatingAppointment } =
+    useMutation({
     mutationFn: mutate(PublicAppointmentApi.createAppointment, {
       pathParams: { id: slotId ?? "" },
       headers: {
@@ -225,7 +237,7 @@ export default function PatientSelect({
           }
         >
           <span className="bg-linear-to-b from-white/15 to-transparent"></span>
-          {t("add_new_patient")}
+          {t("register_self_or_family")}
         </Button>
       </div>
       <div className="flex flex-col justify-center space-y-4">
@@ -252,12 +264,55 @@ export default function PatientSelect({
             <Button variant="outline" onClick={() => setSelectedPatient(null)}>
               {t("cancel")}
             </Button>
-            <Button variant="primary" onClick={handleConfirm}>
+            <Button
+              variant="primary"
+              className="bg-[#0079c2] hover:bg-[#0068a8] text-white"
+              onClick={() => setConfirmOpen(true)}
+            >
               {t("confirm")}
             </Button>
           </div>
         </div>
       )}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Confirmar esta cita?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-slate-600">
+                <p>
+                  Se reservará el turno para{" "}
+                  <strong className="text-slate-900">
+                    {patients?.find((p) => p.id === selectedPatient)?.name}
+                  </strong>
+                  .
+                </p>
+                {reason && (
+                  <p className="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600">
+                    Motivo: {reason}
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isCreatingAppointment}>
+              Volver
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isCreatingAppointment}
+              className="bg-[#0079c2] text-white hover:bg-[#0068a8]"
+              onClick={(e) => {
+                e.preventDefault();
+                handleConfirm();
+              }}
+            >
+              {isCreatingAppointment ? "Confirmando..." : "Sí, confirmar cita"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

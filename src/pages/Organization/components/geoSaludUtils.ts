@@ -73,14 +73,32 @@ export const MAX_MAP_ZOOM = 18;
 export const CLUSTER_ZOOM_THRESHOLD = 14;
 export const CLUSTER_PIXEL_RADIUS = 54;
 
+/**
+ * CARTO dejó de servir sus basemaps sin clave: el tile vuelve con la leyenda
+ * "API KEY REQUIRED". Si no hay clave configurada, se usa OpenStreetMap, que
+ * no requiere registro.
+ */
+const CARTO_API_KEY = (import.meta.env.REACT_CARTO_API_KEY ?? "").trim();
+
+const cartoUrl = (
+  stylePath: string,
+  x: number,
+  y: number,
+  z: number,
+  dpr?: number,
+) =>
+  `https://basemaps.cartocdn.com/${stylePath}/${z}/${x}/${y}${
+    dpr && dpr >= 2 ? "@2x" : ""
+  }.png${CARTO_API_KEY ? `?api_key=${CARTO_API_KEY}` : ""}`;
+
+export const hasCartoApiKey = () => CARTO_API_KEY.length > 0;
+
 export const MAP_TILE_PROVIDERS: Record<
   MapStyleId,
   (x: number, y: number, z: number, dpr?: number) => string
 > = {
-  voyager: (x, y, z, dpr) =>
-    `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}${dpr && dpr >= 2 ? "@2x" : ""}.png`,
-  positron: (x, y, z, dpr) =>
-    `https://basemaps.cartocdn.com/light_all/${z}/${x}/${y}${dpr && dpr >= 2 ? "@2x" : ""}.png`,
+  voyager: (x, y, z, dpr) => cartoUrl("rastertiles/voyager", x, y, z, dpr),
+  positron: (x, y, z, dpr) => cartoUrl("light_all", x, y, z, dpr),
   osm: (x, y, z) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
 };
 
@@ -90,23 +108,30 @@ export interface MapStyleOption {
   attributionKey: string;
 }
 
-export const MAP_STYLE_OPTIONS: MapStyleOption[] = [
-  {
-    id: "voyager",
-    labelKey: "geosalud_style_voyager",
-    attributionKey: "geosalud_attribution_carto",
-  },
-  {
-    id: "positron",
-    labelKey: "geosalud_style_positron",
-    attributionKey: "geosalud_attribution_carto",
-  },
-  {
-    id: "osm",
-    labelKey: "geosalud_style_osm",
-    attributionKey: "geosalud_attribution_osm",
-  },
-];
+const OSM_STYLE: MapStyleOption = {
+  id: "osm",
+  labelKey: "geosalud_style_osm",
+  attributionKey: "geosalud_attribution_osm",
+};
+
+/** Los estilos CARTO solo se ofrecen si hay clave configurada. */
+export const MAP_STYLE_OPTIONS: MapStyleOption[] = hasCartoApiKey()
+  ? [
+      {
+        id: "voyager",
+        labelKey: "geosalud_style_voyager",
+        attributionKey: "geosalud_attribution_carto",
+      },
+      {
+        id: "positron",
+        labelKey: "geosalud_style_positron",
+        attributionKey: "geosalud_attribution_carto",
+      },
+      OSM_STYLE,
+    ]
+  : [OSM_STYLE];
+
+export const DEFAULT_MAP_STYLE: MapStyleId = MAP_STYLE_OPTIONS[0].id;
 
 export const FACILITY_CATEGORY_META: Record<
   FacilityCategoryId,

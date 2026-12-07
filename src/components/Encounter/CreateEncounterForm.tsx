@@ -1,7 +1,15 @@
 import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Stethoscope } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarClock,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Stethoscope,
+} from "lucide-react";
 import { navigate } from "raviger";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -82,6 +90,8 @@ export default function CreateEncounterForm({
   defaultStatus = EncounterStatus.PLANNED,
 }: Props) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [showAdditional, setShowAdditional] = useState(false);
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   useShortcutSubContext();
@@ -130,6 +140,11 @@ export default function CreateEncounterForm({
   });
 
   const selectedStatus = form.watch("status");
+  const selectedOrganizations = form.watch("organizations");
+  const startDateValue = form.watch("start_date");
+  const currentStartDate = startDateValue
+    ? new Date(startDateValue)
+    : new Date();
 
   const tagIds = form.watch("tags");
   const tagQueries = useTagConfigs({ ids: tagIds, facilityId });
@@ -142,6 +157,8 @@ export default function CreateEncounterForm({
     onSuccess: (data: EncounterRead) => {
       toast.success(t("encounter_created"));
       setIsOpen(false);
+      setStep(1);
+      setShowAdditional(false);
       form.reset();
       queryClient.invalidateQueries({ queryKey: ["encounters", patientId] });
       onSuccess?.(data);
@@ -168,12 +185,22 @@ export default function CreateEncounterForm({
     createEncounter(encounterRequest);
   }
 
+  const handleClose = () => {
+    setIsOpen(false);
+    setStep(1);
+    setShowAdditional(false);
+    form.reset();
+  };
+
   return (
     <Sheet
       open={isOpen}
-      onOpenChange={() => {
-        setIsOpen(!isOpen);
-        form.reset();
+      onOpenChange={(open) => {
+        if (open) {
+          setIsOpen(true);
+        } else {
+          handleClose();
+        }
       }}
     >
       <SheetTrigger asChild>
@@ -187,238 +214,497 @@ export default function CreateEncounterForm({
           </Button>
         )}
       </SheetTrigger>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg lg:max-w-2xl">
-        <SheetHeader className="space-y-1 border-b border-slate-100 px-5 py-4">
-          <SheetTitle className="font-display text-lg font-bold tracking-tight text-slate-900">
-            {t("initiate_encounter")}
-          </SheetTitle>
-          <SheetDescription>
-            <Trans
-              i18nKey="begin_clinical_encounter"
-              values={{ patientName }}
-              components={{
-                strong: <strong className="font-semibold text-gray-950" />,
-              }}
-            />
-          </SheetDescription>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl lg:max-w-2xl">
+        <SheetHeader className="space-y-3 border-b border-slate-200 bg-slate-50/70 px-4 py-4 sm:px-6">
+          <div>
+            <SheetTitle className="font-display text-xl font-bold tracking-tight text-slate-900">
+              {t("initiate_encounter")}
+            </SheetTitle>
+            <SheetDescription className="mt-1 text-base text-slate-700">
+              <Trans
+                i18nKey="begin_clinical_encounter"
+                values={{ patientName }}
+                components={{
+                  strong: <strong className="font-semibold text-slate-950" />,
+                }}
+              />
+            </SheetDescription>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className={cn(
+                  "flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors",
+                  step === 1
+                    ? "border-sky-600 bg-sky-50 text-sky-950"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                    step === 1
+                      ? "bg-sky-600 text-white"
+                      : "bg-emerald-600 text-white",
+                  )}
+                >
+                  {step > 1 ? <Check className="size-3.5" /> : "1"}
+                </span>
+                <span className="truncate">{t("encounter_step_1_title")}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={selectedOrganizations.length === 0}
+                onClick={() => {
+                  if (selectedOrganizations.length > 0) setStep(2);
+                }}
+                className={cn(
+                  "flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                  step === 2
+                    ? "border-sky-600 bg-sky-50 text-sky-950"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                    step === 2
+                      ? "bg-sky-600 text-white"
+                      : "bg-slate-200 text-slate-700",
+                  )}
+                >
+                  2
+                </span>
+                <span className="truncate">{t("encounter_step_2_title")}</span>
+              </button>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-sky-600 transition-all duration-200"
+                style={{ width: step === 1 ? "50%" : "100%" }}
+              />
+            </div>
+          </div>
         </SheetHeader>
+
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(onSubmit)}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-              <FormField
-                control={form.control}
-                name="start_date"
-                render={({ field }) => {
-                  const date = field.value ? new Date(field.value) : new Date();
-                  return (
-                    <FormItem>
-                      <FormLabel>{t("date_and_time")}</FormLabel>
-                      <div className="flex gap-2">
-                        <DatePicker
-                          date={date}
-                          disabled={(date) =>
-                            selectedStatus !== EncounterStatus.PLANNED &&
-                            date > new Date()
-                          }
-                          onChange={(newDate) => {
-                            if (!newDate) return;
-                            const updatedDate = new Date(newDate);
-                            updatedDate.setHours(date.getHours());
-                            updatedDate.setMinutes(date.getMinutes());
-                            field.onChange(updatedDate.toISOString());
-                          }}
-                          className="h-9"
-                        />
-                        <Input
-                          type="time"
-                          className="w-28 shrink-0 border-slate-200 text-sm shadow-xs"
-                          value={date.toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: false,
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5 sm:px-6">
+              {step === 1 && (
+                <>
+                  <FormField
+                    control={form.control}
+                    name="encounter_class"
+                    render={({ field }) => (
+                      <FormItem className="space-y-3">
+                        <FormLabel className="text-base font-semibold text-slate-900">
+                          1. {t("type_of_encounter")}
+                        </FormLabel>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          {careConfig.encounterClasses.map((value) => {
+                            const Icon = ENCOUNTER_CLASS_ICONS[value];
+                            const isSelected = field.value === value;
+                            return (
+                              <Button
+                                key={value}
+                                type="button"
+                                className={cn(
+                                  "min-h-[68px] h-auto w-full items-start justify-start gap-3.5 whitespace-normal rounded-xl border-2 px-4 py-3.5 text-left transition-colors",
+                                  isSelected
+                                    ? "border-sky-600 bg-sky-50 text-slate-950 hover:bg-sky-50"
+                                    : "border-slate-200 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50",
+                                )}
+                                variant="outline"
+                                onClick={() => field.onChange(value)}
+                              >
+                                <span
+                                  className={cn(
+                                    "flex size-10 shrink-0 items-center justify-center rounded-lg",
+                                    isSelected
+                                      ? "bg-sky-600 text-white"
+                                      : "bg-slate-100 text-slate-700",
+                                  )}
+                                >
+                                  <Icon className="size-5" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-base font-semibold leading-snug text-slate-950">
+                                    {t(`encounter_class__${value}`)}
+                                  </span>
+                                  <span className="mt-0.5 block text-sm leading-snug text-slate-700">
+                                    {t(`encounter_class_description__${value}`)}
+                                  </span>
+                                </span>
+                              </Button>
+                            );
                           })}
-                          onChange={(e) => {
-                            const [hours, minutes] = e.target.value
-                              .split(":")
-                              .map(Number);
-                            if (isNaN(hours) || isNaN(minutes)) return;
-                            const updatedDate = new Date(date);
-                            updatedDate.setHours(hours);
-                            updatedDate.setMinutes(minutes);
-                            field.onChange(updatedDate.toISOString());
+                        </div>
+                        <FormMessage className="text-sm" />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="organizations"
+                    render={({ field }) => (
+                      <FormItem className="space-y-3">
+                        <FormLabel className="text-base font-semibold text-slate-900">
+                          2. {t("encounter_department_required_label")}
+                        </FormLabel>
+                        <FacilityOrganizationSelector
+                          facilityId={facilityId}
+                          value={field.value}
+                          onChange={(value) => {
+                            if (value === null) {
+                              form.setValue("organizations", [], {
+                                shouldValidate: true,
+                              });
+                            } else {
+                              form.setValue("organizations", value, {
+                                shouldValidate: true,
+                              });
+                            }
                           }}
+                          favoriteList="encounter_departments"
+                        />
+                        {selectedOrganizations.length === 0 && (
+                          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-950">
+                            {t("encounter_select_department_hint")}
+                          </p>
+                        )}
+                        <FormMessage className="text-sm" />
+                      </FormItem>
+                    )}
+                  />
+                </>
+              )}
+
+              {step === 2 && (
+                <>
+                  <FormField
+                    control={form.control}
+                    name="priority"
+                    render={({ field }) => {
+                      const quickPriorities = [
+                        {
+                          value: "routine" as const,
+                          hint: t("encounter_priority_routine_hint"),
+                        },
+                        {
+                          value: "urgent" as const,
+                          hint: t("encounter_priority_urgent_hint"),
+                        },
+                        {
+                          value: "emergency" as const,
+                          hint: t("encounter_priority_emergency_hint"),
+                        },
+                      ];
+                      return (
+                        <FormItem className="space-y-3">
+                          <FormLabel className="text-base font-semibold text-slate-900">
+                            3. {t("priority")}
+                          </FormLabel>
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                            {quickPriorities.map((item) => {
+                              const isSelected = field.value === item.value;
+                              return (
+                                <Button
+                                  key={item.value}
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => field.onChange(item.value)}
+                                  className={cn(
+                                    "min-h-[64px] h-auto w-full flex-col items-start justify-center gap-1 whitespace-normal rounded-xl border-2 px-4 py-3 text-left transition-colors",
+                                    isSelected
+                                      ? "border-sky-600 bg-sky-50 text-slate-950 hover:bg-sky-50"
+                                      : "border-slate-200 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50",
+                                  )}
+                                >
+                                  <span className="text-base font-semibold text-slate-950">
+                                    {t(`encounter_priority__${item.value}`)}
+                                  </span>
+                                  <span className="text-xs leading-snug text-slate-700">
+                                    {item.hint}
+                                  </span>
+                                </Button>
+                              );
+                            })}
+                          </div>
+                          <div className="pt-1">
+                            <Select
+                              onValueChange={field.onChange}
+                              value={field.value}
+                            >
+                              <FormControl>
+                                <SelectTrigger
+                                  ref={field.ref}
+                                  className="h-11 text-base text-slate-900"
+                                >
+                                  <SelectValue
+                                    placeholder={t("encounter_other_priority")}
+                                  />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {ENCOUNTER_PRIORITY.map((priority) => (
+                                  <SelectItem
+                                    key={priority}
+                                    value={priority}
+                                    className="py-2.5 text-base"
+                                  >
+                                    {t(`encounter_priority__${priority}`)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <FormMessage className="text-sm" />
+                        </FormItem>
+                      );
+                    }}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="status"
+                    render={({ field }) => {
+                      const statuses = [
+                        {
+                          value: EncounterStatus.IN_PROGRESS,
+                          label: t("in_progress"),
+                          hint: t("encounter_status_in_progress_hint"),
+                        },
+                        {
+                          value: EncounterStatus.PLANNED,
+                          label: t("planned"),
+                          hint: t("encounter_status_planned_hint"),
+                        },
+                        {
+                          value: EncounterStatus.ON_HOLD,
+                          label: t("on_hold"),
+                          hint: t("encounter_status_on_hold_hint"),
+                        },
+                      ];
+                      return (
+                        <FormItem className="space-y-3">
+                          <FormLabel className="text-base font-semibold text-slate-900">
+                            4. {t("status")}
+                          </FormLabel>
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                            {statuses.map((item) => {
+                              const isSelected = field.value === item.value;
+                              return (
+                                <Button
+                                  key={item.value}
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => field.onChange(item.value)}
+                                  className={cn(
+                                    "min-h-[64px] h-auto w-full flex-col items-start justify-center gap-1 whitespace-normal rounded-xl border-2 px-4 py-3 text-left transition-colors",
+                                    isSelected
+                                      ? "border-sky-600 bg-sky-50 text-slate-950 hover:bg-sky-50"
+                                      : "border-slate-200 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50",
+                                  )}
+                                >
+                                  <span className="text-base font-semibold text-slate-950">
+                                    {item.label}
+                                  </span>
+                                  <span className="text-xs leading-snug text-slate-700">
+                                    {item.hint}
+                                  </span>
+                                </Button>
+                              );
+                            })}
+                          </div>
+                          <FormMessage className="text-sm" />
+                        </FormItem>
+                      );
+                    }}
+                  />
+
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-2.5 text-slate-900">
+                        <CalendarClock className="size-5 shrink-0 text-slate-700" />
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">
+                            {t("date_and_time")}
+                          </p>
+                          <p className="text-sm text-slate-700">
+                            {currentStartDate.toLocaleDateString()} —{" "}
+                            {currentStartDate.toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: false,
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setShowAdditional((prev) => !prev)}
+                        className="h-11 w-full justify-center gap-2 text-sm font-semibold text-slate-900 sm:w-auto"
+                      >
+                        {showAdditional ? (
+                          <>
+                            {t("encounter_hide_additional")}
+                            <ChevronUp className="size-4" />
+                          </>
+                        ) : (
+                          <>
+                            {t("encounter_edit_datetime")}
+                            <ChevronDown className="size-4" />
+                          </>
+                        )}
+                      </Button>
+                    </div>
+
+                    {showAdditional && (
+                      <div className="space-y-4 border-t border-slate-200 pt-4">
+                        <FormField
+                          control={form.control}
+                          name="start_date"
+                          render={({ field }) => {
+                            const date = field.value
+                              ? new Date(field.value)
+                              : new Date();
+                            return (
+                              <FormItem>
+                                <FormLabel className="text-base font-semibold text-slate-900">
+                                  {t("date_and_time")}
+                                </FormLabel>
+                                <div className="flex flex-col gap-2 sm:flex-row">
+                                  <DatePicker
+                                    date={date}
+                                    disabled={(d) =>
+                                      selectedStatus !==
+                                        EncounterStatus.PLANNED &&
+                                      d > new Date()
+                                    }
+                                    onChange={(newDate) => {
+                                      if (!newDate) return;
+                                      const updatedDate = new Date(newDate);
+                                      updatedDate.setHours(date.getHours());
+                                      updatedDate.setMinutes(date.getMinutes());
+                                      field.onChange(updatedDate.toISOString());
+                                    }}
+                                    className="h-11 w-full text-base sm:flex-1"
+                                  />
+                                  <Input
+                                    type="time"
+                                    className="h-11 w-full shrink-0 border-slate-300 bg-white text-base shadow-xs sm:w-36"
+                                    value={date.toLocaleTimeString([], {
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                      hour12: false,
+                                    })}
+                                    onChange={(e) => {
+                                      const [hours, minutes] = e.target.value
+                                        .split(":")
+                                        .map(Number);
+                                      if (isNaN(hours) || isNaN(minutes))
+                                        return;
+                                      const updatedDate = new Date(date);
+                                      updatedDate.setHours(hours);
+                                      updatedDate.setMinutes(minutes);
+                                      field.onChange(updatedDate.toISOString());
+                                    }}
+                                  />
+                                </div>
+                                <FormMessage className="text-sm" />
+                              </FormItem>
+                            );
+                          }}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="tags"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-base font-semibold text-slate-900">
+                                {t("tags", { count: 2 })}
+                              </FormLabel>
+                              <FormControl className="mt-0">
+                                <TagSelectorPopover
+                                  selected={selectedTags}
+                                  onChange={(tags) => {
+                                    field.onChange(tags.map((tag) => tag.id));
+                                  }}
+                                  resource={TagResource.ENCOUNTER}
+                                  facilityId={facilityId}
+                                />
+                              </FormControl>
+                              <FormMessage className="text-sm" />
+                            </FormItem>
+                          )}
                         />
                       </div>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
-              />
-              <FormField
-                control={form.control}
-                name="encounter_class"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("type_of_encounter")}</FormLabel>
-                    <div className="grid grid-cols-2 gap-2">
-                      {careConfig.encounterClasses.map((value) => {
-                        const Icon = ENCOUNTER_CLASS_ICONS[value];
-                        return (
-                          <Button
-                            key={value}
-                            type="button"
-                            className={cn(
-                              "h-auto w-full items-start justify-start gap-3 whitespace-normal rounded-xl border-slate-200 px-3 py-3 text-left transition-colors hover:border-[#00a3ff]/50 hover:bg-[#00a3ff]/5",
-                              field.value === value &&
-                                "border-[#00a3ff] bg-[#00a3ff]/10 ring-1 ring-[#00a3ff] text-[#0076be]",
-                            )}
-                            variant="outline"
-                            onClick={() => field.onChange(value)}
-                          >
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                              <Icon className="size-5" />
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block text-[13px] font-semibold leading-tight text-slate-900 sm:text-sm">
-                                {t(`encounter_class__${value}`)}
-                              </span>
-                              <span className="mt-0.5 hidden text-xs leading-snug text-slate-500 sm:block">
-                                {t(`encounter_class_description__${value}`)}
-                              </span>
-                            </span>
-                          </Button>
-                        );
-                      })}
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("status")}</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger ref={field.ref}>
-                          <SelectValue placeholder={t("select_status")} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={EncounterStatus.IN_PROGRESS}>
-                          {t("in_progress")}
-                        </SelectItem>
-                        <SelectItem value={EncounterStatus.PLANNED}>
-                          {t("planned")}
-                        </SelectItem>
-                        <SelectItem value={EncounterStatus.ON_HOLD}>
-                          {t("on_hold")}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="priority"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("priority")}</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger ref={field.ref}>
-                          <SelectValue placeholder={t("select_priority")} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {ENCOUNTER_PRIORITY.map((priority) => (
-                          <SelectItem key={priority} value={priority}>
-                            {t(`encounter_priority__${priority}`)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="tags"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("tags", { count: 2 })}</FormLabel>
-                    <FormControl className="mt-0">
-                      <TagSelectorPopover
-                        selected={selectedTags}
-                        onChange={(tags) => {
-                          field.onChange(tags.map((tag) => tag.id));
-                        }}
-                        resource={TagResource.ENCOUNTER}
-                        facilityId={facilityId}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="organizations"
-                render={({ field }) => (
-                  <FormItem>
-                    <FacilityOrganizationSelector
-                      facilityId={facilityId}
-                      value={field.value}
-                      onChange={(value) => {
-                        if (value === null) {
-                          form.setValue("organizations", []);
-                        } else {
-                          form.setValue("organizations", value);
-                        }
-                      }}
-                      favoriteList="encounter_departments"
-                    />
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                    )}
+                  </div>
+                </>
+              )}
             </div>
-            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-100 bg-white px-5 py-3 shadow-[0_-10px_20px_-16px_rgba(15,23,42,0.35)] sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  form.reset();
-                }}
-                variant="outline"
-                className="h-11 w-full sm:h-9 sm:w-auto"
-              >
-                {t("cancel")}
-                <ShortcutBadge actionId="cancel-action" />
-              </Button>
-              <Button
-                type="submit"
-                className="h-11 w-full sm:h-9 sm:w-auto"
-                disabled={isPending || !form.watch("organizations").length}
-              >
-                {isPending ? t("creating") : t("create_encounter")}
-                <ShortcutBadge actionId="submit-action" className="bg-white" />
-              </Button>
+
+            <div className="flex shrink-0 flex-col-reverse gap-2.5 border-t border-slate-200 bg-white px-4 py-3.5 shadow-[0_-10px_20px_-16px_rgba(15,23,42,0.35)] sm:flex-row sm:justify-between sm:px-6">
+              {step === 1 ? (
+                <>
+                  <Button
+                    type="button"
+                    onClick={handleClose}
+                    variant="outline"
+                    className="h-12 w-full text-base font-medium sm:w-auto sm:px-6"
+                  >
+                    {t("cancel")}
+                    <ShortcutBadge
+                      actionId="cancel-action"
+                      className="hidden sm:inline-flex"
+                    />
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    disabled={selectedOrganizations.length === 0}
+                    className="h-12 w-full gap-2 text-base font-semibold sm:w-auto sm:px-6"
+                  >
+                    {t("continue")}
+                    <ArrowRight className="size-5" />
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    variant="outline"
+                    className="h-12 w-full gap-2 text-base font-medium sm:w-auto sm:px-6"
+                  >
+                    <ArrowLeft className="size-5" />
+                    {t("back")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="h-12 w-full gap-2 text-base font-semibold sm:w-auto sm:px-6"
+                    disabled={isPending || selectedOrganizations.length === 0}
+                  >
+                    <Check className="size-5" />
+                    {isPending ? t("creating") : t("create_encounter")}
+                    <ShortcutBadge
+                      actionId="submit-action"
+                      className="hidden bg-white sm:inline-flex"
+                    />
+                  </Button>
+                </>
+              )}
             </div>
           </form>
         </Form>

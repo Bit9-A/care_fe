@@ -27,9 +27,11 @@ function generatePatientLinks(
 
   const queryParams = new URLSearchParams();
 
-  if (parentOrganization) {
-    queryParams.set("organization", String(parentOrganization?.id));
+  if (parentOrganization?.id) {
+    queryParams.set("organization", String(parentOrganization.id));
   }
+
+  const nearbyQuery = queryParams.toString();
 
   return [
     {
@@ -39,7 +41,7 @@ function generatePatientLinks(
     },
     {
       name: t("nearby_facilities"),
-      url: `/nearby_facilities/?${queryParams.toString()}`,
+      url: nearbyQuery ? `/nearby_facilities/?${nearbyQuery}` : "/nearby_facilities",
       icon: <CareIcon icon="d-hospital" />,
     },
   ];

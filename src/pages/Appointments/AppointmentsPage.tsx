@@ -2,7 +2,7 @@ import { CheckIcon } from "@radix-ui/react-icons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { addDays, differenceInDays } from "date-fns";
 import { TFunction } from "i18next";
-import { CalendarOff, CalendarPlus, FilterIcon } from "lucide-react";
+import { CalendarOff, CalendarPlus, FilterIcon, QrCode } from "lucide-react";
 import { Link, navigate } from "raviger";
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import BookAppointmentSheet from "@/pages/Appointments/BookAppointment/BookAppointmentSheet";
+import { AppointmentQRScanDialog } from "@/pages/Appointments/components/AppointmentQRScanDialog";
 
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
@@ -190,6 +191,7 @@ const getDefaultDateFilter = () => {
 export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   const { t } = useTranslation();
   const authUser = useAuthUser();
+  const [qrScanOpen, setQrScanOpen] = useState(false);
 
   const practitionerFilterEnabled =
     resourceType === SchedulableResourceType.Practitioner && !resourceId;
@@ -345,7 +347,13 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
   );
 
   return (
-    <Page
+    <>
+      <AppointmentQRScanDialog
+        open={qrScanOpen}
+        onOpenChange={setQrScanOpen}
+        facilityId={facilityId}
+      />
+      <Page
       title={t("appointments")}
       options={
         <Tabs
@@ -430,6 +438,15 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
             </Tooltip>
           </TooltipProvider>
 
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 gap-2 bg-white"
+            onClick={() => setQrScanOpen(true)}
+          >
+            <QrCode className="size-4 text-[#0079c2]" />
+            <span>Escanear QR</span>
+          </Button>
           {qParams.patient ? (
             <BookAppointmentSheet
               patientId={qParams.patient}
@@ -531,6 +548,7 @@ export default function AppointmentsPage({ resourceType, resourceId }: Props) {
         />
       )}
     </Page>
+    </>
   );
 }
 
