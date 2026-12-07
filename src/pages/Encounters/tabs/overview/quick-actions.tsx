@@ -1,4 +1,4 @@
-import { HeartPulse, Stethoscope } from "lucide-react";
+import { Activity, FileText, HeartPulse, Stethoscope } from "lucide-react";
 import { Link } from "raviger";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -28,18 +28,11 @@ export const QuickActions = (props: React.ComponentProps<"div">) => {
         props.className,
       )}
     >
-      <QuickAction
-        icon={<AllergyIcon className="text-red-700" />}
-        title={t("allergy")}
-        actionId="add-allergy"
-        href={`questionnaire/allergy_intolerance`}
-      />
-      {isEncounterTabEnabled("service_requests") && (
+      {isEncounterTabEnabled("observations") && (
         <QuickAction
-          icon={<TestTubeIcon className="text-pink-700 size-8" />}
-          title={t("service_request")}
-          actionId="add-service-request"
-          href={`questionnaire/service_request`}
+          icon={<Activity className="text-sky-700 size-7" />}
+          title={t("observations")}
+          href={`observations`}
         />
       )}
       {isEncounterTabEnabled("medicines") && (
@@ -48,6 +41,27 @@ export const QuickActions = (props: React.ComponentProps<"div">) => {
           title={t("add_medication")}
           href={`questionnaire/medication_request`}
           actionId="add-medication-request"
+        />
+      )}
+      <QuickAction
+        icon={<AllergyIcon className="text-red-700" />}
+        title={t("allergy")}
+        actionId="add-allergy"
+        href={`questionnaire/allergy_intolerance`}
+      />
+      {isEncounterTabEnabled("notes") && (
+        <QuickAction
+          icon={<FileText className="text-emerald-700 size-7" />}
+          title={t("notes")}
+          href={`notes`}
+        />
+      )}
+      {isEncounterTabEnabled("service_requests") && (
+        <QuickAction
+          icon={<TestTubeIcon className="text-pink-700 size-8" />}
+          title={t("service_request")}
+          actionId="add-service-request"
+          href={`questionnaire/service_request`}
         />
       )}
       <QuickAction

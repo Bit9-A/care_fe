@@ -23,6 +23,7 @@ import { SummaryPanel } from "@/pages/Encounters/tabs/overview/summary-panel";
 import { useEncounter } from "@/pages/Encounters/utils/EncounterProvider";
 import EncounterOverviewDevices from "@/pages/Facility/settings/devices/components/EncounterOverviewDevices";
 import { inactiveEncounterStatus } from "@/types/emr/encounter/encounter";
+import { isEncounterTabEnabled } from "@/Utils/encounterTabs";
 
 export const EncounterOverviewTab = () => {
   const { t } = useTranslation();
@@ -48,9 +49,11 @@ export const EncounterOverviewTab = () => {
     <div className="flex gap-3 @max-md:w-full">
       {canReadClinicalData ? (
         <div className="flex-1 xl:pr-3 overflow-y-auto xl:h-[calc(100vh-14rem-var(--encounter-header-offset))]">
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-5">
             {canWrite && <QuickActions />}
-            {canWrite && <FavoriteFormsQuickActions />}
+            {canWrite && isEncounterTabEnabled("responses") && (
+              <FavoriteFormsQuickActions />
+            )}
             {encounter && (
               <PLUGIN_Component
                 __name="EncounterOverviewTop"
@@ -66,12 +69,13 @@ export const EncounterOverviewTab = () => {
             </div>
 
             {
-              <div className="flex flex-col gap-8 overflow-x-auto">
+              <div className="flex flex-col gap-6 overflow-x-auto">
                 {/* Show preview of devices associated with the encounter */}
-                {encounter && (
+                {encounter && isEncounterTabEnabled("devices") && (
                   <EncounterOverviewDevices encounter={encounter} />
                 )}
                 {encounter &&
+                  isEncounterTabEnabled("responses") &&
                   !inactiveEncounterStatus.includes(encounter.status) && (
                     <FormSubmissionDrafts
                       facilityId={encounter.facility.id}
@@ -104,11 +108,13 @@ export const EncounterOverviewTab = () => {
                   encounterId={encounterId}
                   codeGroups={vitalGroups}
                 />
-                <QuestionnaireResponsesList
-                  encounterId={encounterId}
-                  patientId={patientId}
-                  canAccess={canAccess}
-                />
+                {isEncounterTabEnabled("responses") && (
+                  <QuestionnaireResponsesList
+                    encounterId={encounterId}
+                    patientId={patientId}
+                    canAccess={canAccess}
+                  />
+                )}
               </div>
             }
           </div>
@@ -124,7 +130,7 @@ export const EncounterOverviewTab = () => {
         </div>
       )}
 
-      <ScrollArea className="w-72 hidden xl:block h-[calc(100vh-14rem-var(--encounter-header-offset))]">
+      <ScrollArea className="w-80 hidden xl:block h-[calc(100vh-14rem-var(--encounter-header-offset))]">
         <SummaryPanel />
       </ScrollArea>
     </div>

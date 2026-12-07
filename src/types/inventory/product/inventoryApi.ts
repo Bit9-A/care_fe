@@ -17,6 +17,31 @@ export interface InventoryWriteOffRequest {
   note?: string | null;
 }
 
+export interface QuickReceiveItemRequest {
+  product_knowledge: string;
+  quantity?: number | string;
+  pack_quantity?: number;
+  pack_size?: number;
+  lot_number?: string | null;
+  expiration_date?: string | null;
+  purchase_price?: number | string | null;
+}
+
+export interface QuickReceiveRequest {
+  location: string;
+  order_name?: string | null;
+  supplier_name?: string | null;
+  supplier?: string | null;
+  note?: string | null;
+  items: QuickReceiveItemRequest[];
+}
+
+export interface QuickReceiveResponse {
+  delivery_order_id: string;
+  items_count: number;
+  inventory_items: InventoryRead[];
+}
+
 export interface ControlledLedgerEntry {
   id: string;
   created_date: string;
@@ -76,6 +101,12 @@ export default {
       supply_delivery_id: string;
       inventory_item: InventoryRead;
     }>(),
+  },
+  quickReceive: {
+    path: "/api/v1/facility/{facilityId}/inventory/quick_receive/",
+    method: HttpMethod.POST,
+    TBody: Type<QuickReceiveRequest>(),
+    TRes: Type<QuickReceiveResponse>(),
   },
   controlledLedger: {
     path: "/api/v1/facility/{facilityId}/controlled_ledger/",

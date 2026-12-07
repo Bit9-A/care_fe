@@ -1,10 +1,22 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Check,
+  FlaskConical,
+  Package,
+  Pill,
+} from "lucide-react";
 import { navigate } from "raviger";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
+
+import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -132,6 +144,7 @@ function HealthcareServiceFormContent({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isEditMode = Boolean(healthcareServiceId);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -155,6 +168,7 @@ function HealthcareServiceFormContent({
             name: "",
             styling_metadata: { careIcon: undefined },
             extra_details: "",
+            internal_type: InternalType.scheduling,
             locations: [],
             managing_organization: null,
           },
@@ -220,6 +234,48 @@ function HealthcareServiceFormContent({
     }
   }
 
+  const isWizard = !isEditMode;
+  const serviceName = form.watch("name");
+  const selectedLocations = form.watch("locations");
+  const selectedInternalType = form.watch("internal_type");
+
+  const serviceTypeOptions = [
+    {
+      value: InternalType.scheduling,
+      label: t("service_type_scheduling_label"),
+      hint: t("service_type_scheduling_hint"),
+      icon: CalendarDays,
+    },
+    {
+      value: InternalType.lab,
+      label: t(InternalType.lab),
+      hint: t("service_type_lab_hint"),
+      icon: FlaskConical,
+    },
+    {
+      value: InternalType.pharmacy,
+      label: t(InternalType.pharmacy),
+      hint: t("service_type_pharmacy_hint"),
+      icon: Pill,
+    },
+    {
+      value: InternalType.store,
+      label: t(InternalType.store),
+      hint: t("service_type_store_hint"),
+      icon: Package,
+    },
+  ];
+
+  const handleNextStep = async () => {
+    if (step === 1) {
+      const ok = await form.trigger(["name", "internal_type"]);
+      if (ok) setStep(2);
+    } else if (step === 2) {
+      const ok = await form.trigger(["locations"]);
+      if (ok) setStep(3);
+    }
+  };
+
   return (
     <Page
       title={
@@ -230,266 +286,406 @@ function HealthcareServiceFormContent({
       hideTitleOnPage
     >
       <div className="container mx-auto max-w-3xl">
-        <div className="mb-6">
-          <h1 className="text-xl font-semibold text-gray-900">
+        <div className="mb-6 space-y-3">
+          <h1 className="text-2xl font-bold text-slate-900">
             {isEditMode
               ? t("edit_healthcare_service")
               : t("create_healthcare_service")}
           </h1>
+          {isWizard && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { num: 1 as const, label: t("service_step_1_title") },
+                  { num: 2 as const, label: t("service_step_2_title") },
+                  { num: 3 as const, label: t("service_step_3_title") },
+                ].map((s) => (
+                  <button
+                    key={s.num}
+                    type="button"
+                    disabled={
+                      (s.num === 2 && !serviceName.trim()) ||
+                      (s.num === 3 &&
+                        (!serviceName.trim() || selectedLocations.length === 0))
+                    }
+                    onClick={() => setStep(s.num)}
+                    className={cn(
+                      "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                      step === s.num
+                        ? "border-sky-600 bg-sky-50 text-sky-950"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                        step === s.num
+                          ? "bg-sky-600 text-white"
+                          : step > s.num
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-200 text-slate-700",
+                      )}
+                    >
+                      {step > s.num ? <Check className="size-3.5" /> : s.num}
+                    </span>
+                    <span className="truncate">{s.label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-sky-600 transition-all duration-200"
+                  style={{ width: `${(step / 3) * 100}%` }}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* Basic Information Section */}
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-base font-medium text-gray-900">
-                    {t("basic_information")}
-                  </h2>
-                  <p className="mt-0.5 text-sm text-gray-500">
-                    {t("basic_details_of_the_healthcare_service")}
-                  </p>
-                </div>
-
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("name")}</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* <div>
-                  <FormLabel>{t("service_type")}</FormLabel>
-                  <div className="mt-2">
-                    <ValueSetSelect
-                      system="system-service-type"
-                      value={form.watch("service_type")}
-                      placeholder={t("search_for_service_types")}
-                      onSelect={(code) => {
-                        form.setValue("service_type", {
-                          code: code.code,
-                          display: code.display,
-                          system: code.system,
-                        });
-                      }}
-                      showCode={true}
-                    />
+            {(!isWizard || step === 1) && (
+              <div className="rounded-xl border border-slate-200 bg-white p-5">
+                <div className="space-y-5">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      {t("basic_information")}
+                    </h2>
+                    <p className="mt-0.5 text-sm text-slate-600">
+                      {t("basic_details_of_the_healthcare_service")}
+                    </p>
                   </div>
-                </div> */}
-                <FormField
-                  control={form.control}
-                  name="internal_type"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("internal_type")}</FormLabel>
-                      <FormControl>
-                        <Select
-                          onValueChange={field.onChange}
-                          value={field.value}
-                        >
-                          <SelectTrigger ref={field.ref}>
-                            <SelectValue
-                              placeholder={t("select_internal_type")}
-                            />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.values(InternalType).map((type) => (
-                              <SelectItem key={type} value={type}>
-                                {t(type)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
 
-                <FormField
-                  control={form.control}
-                  name="extra_details"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("extra_details")}</FormLabel>
-                      <FormControl>
-                        <Textarea {...field} className="min-h-[60px]" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-base font-semibold text-slate-900">
+                          {t("name")}
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            placeholder={t("service_name_placeholder")}
+                            className="h-12 text-base"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="internal_type"
+                    render={({ field }) => (
+                      <FormItem className="space-y-3">
+                        <FormLabel className="text-base font-semibold text-slate-900">
+                          {t("internal_type")}
+                        </FormLabel>
+                        {isWizard ? (
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {serviceTypeOptions.map((opt) => {
+                              const Icon = opt.icon;
+                              const isSelected = field.value === opt.value;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  onClick={() => field.onChange(opt.value)}
+                                  className={cn(
+                                    "flex min-h-[72px] items-start gap-3 rounded-xl border-2 p-3.5 text-left transition-colors",
+                                    isSelected
+                                      ? "border-sky-600 bg-sky-50 text-slate-950"
+                                      : "border-slate-200 bg-white text-slate-900 hover:border-slate-400",
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "flex size-10 shrink-0 items-center justify-center rounded-lg",
+                                      isSelected
+                                        ? "bg-sky-600 text-white"
+                                        : "bg-slate-100 text-slate-700",
+                                    )}
+                                  >
+                                    <Icon className="size-5" />
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block text-base font-semibold text-slate-950">
+                                      {opt.label}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs leading-snug text-slate-700">
+                                      {opt.hint}
+                                    </span>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <FormControl>
+                            <Select
+                              onValueChange={field.onChange}
+                              value={field.value}
+                            >
+                              <SelectTrigger ref={field.ref} className="h-11">
+                                <SelectValue
+                                  placeholder={t("select_internal_type")}
+                                />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Object.values(InternalType).map((type) => (
+                                  <SelectItem key={type} value={type}>
+                                    {t(type)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormControl>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="extra_details"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-base font-semibold text-slate-900">
+                          {t("extra_details")} ({t("optional")})
+                        </FormLabel>
+                        <FormControl>
+                          <Textarea
+                            {...field}
+                            className="min-h-[80px] text-base"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Locations Section */}
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-base font-medium text-gray-900">
-                    {t("locations")}
-                  </h2>
-                  <p className="mt-0.5 text-sm text-gray-500">
-                    {t("Select the locations where this service is available")}
-                  </p>
-                </div>
+            {(!isWizard || step === 2) && (
+              <div className="rounded-xl border border-slate-200 bg-white p-5">
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      {t("locations")}
+                    </h2>
+                    <p className="mt-0.5 text-sm text-slate-600">
+                      {t("select_locations_for_service")}
+                    </p>
+                  </div>
 
-                <FormField
-                  control={form.control}
-                  name="locations"
-                  render={({ field, fieldState }) => (
-                    <FormItem>
-                      <FormControl>
-                        <RequirementsSelector
-                          title={t("location_requirements")}
-                          description={t("location_requirements_description")}
-                          value={field.value.map((location) => ({
-                            value: location.id,
-                            label: location.name,
-                            details: [],
-                          }))}
-                          onChange={(values) => {
-                            field.onChange(
-                              values.map((item) => ({
-                                id: item.value,
-                                name: item.label,
-                              })),
-                            );
-                          }}
-                          options={[]}
-                          isLoading={false}
-                          placeholder={t("select_locations")}
-                          customSelector={
-                            <LocationMultiSelect
-                              facilityId={facilityId}
-                              value={field.value}
-                              onChange={field.onChange}
-                            />
-                          }
-                          triggerBtnClassName={
-                            fieldState.error ? "border-red-500" : undefined
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="locations"
+                    render={({ field, fieldState }) => (
+                      <FormItem>
+                        <FormControl>
+                          <RequirementsSelector
+                            title={t("location_requirements")}
+                            description={t("location_requirements_description")}
+                            value={field.value.map((location) => ({
+                              value: location.id,
+                              label: location.name,
+                              details: [],
+                            }))}
+                            onChange={(values) => {
+                              field.onChange(
+                                values.map((item) => ({
+                                  id: item.value,
+                                  name: item.label,
+                                })),
+                              );
+                            }}
+                            options={[]}
+                            isLoading={false}
+                            placeholder={t("select_locations")}
+                            customSelector={
+                              <LocationMultiSelect
+                                facilityId={facilityId}
+                                value={field.value}
+                                onChange={field.onChange}
+                              />
+                            }
+                            triggerBtnClassName={
+                              fieldState.error ? "border-red-500" : undefined
+                            }
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Managing Organization Section */}
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-base font-medium text-gray-900">
-                    {t("managing_organization")}{" "}
-                    <span className="text-sm font-normal text-gray-500">
-                      ({t("optional")})
-                    </span>
-                  </h2>
-                  <p className="mt-0.5 text-sm text-gray-500">
-                    {t("select_organization_that_manages_this_service")}
-                  </p>
-                </div>
+            {(!isWizard || step === 2) && (
+              <div className="rounded-xl border border-slate-200 bg-white p-5">
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      {t("managing_organization")}{" "}
+                      <span className="text-sm font-normal text-slate-500">
+                        ({t("optional")})
+                      </span>
+                    </h2>
+                    <p className="mt-0.5 text-sm text-slate-600">
+                      {t("select_organization_that_manages_this_service")}
+                    </p>
+                  </div>
 
-                <FormField
-                  control={form.control}
-                  name="managing_organization"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <FacilityOrganizationSelector
-                          value={field.value ? [field.value] : null}
-                          currentOrganizations={
-                            existingData?.managing_organization
-                              ? [existingData.managing_organization]
-                              : []
-                          }
-                          onChange={(value) => {
-                            field.onChange(value?.[0] || null);
-                          }}
-                          facilityId={facilityId}
-                          singleSelection={true}
-                          optional={true}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="managing_organization"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <FacilityOrganizationSelector
+                            value={field.value ? [field.value] : null}
+                            currentOrganizations={
+                              existingData?.managing_organization
+                                ? [existingData.managing_organization]
+                                : []
+                            }
+                            onChange={(value) => {
+                              field.onChange(value?.[0] || null);
+                            }}
+                            facilityId={facilityId}
+                            singleSelection={true}
+                            optional={true}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Styling Section */}
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-base font-medium text-gray-900">
-                    {t("styling")}{" "}
-                    <span className="text-sm font-normal text-gray-500">
-                      ({t("optional")})
-                    </span>
-                  </h2>
-                  <p className="mt-0.5 text-sm text-gray-500">
-                    {t("Customize how this service appears in the UI")}
-                  </p>
+            {(!isWizard || step === 3) && (
+              <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-5">
+                {isWizard && (
+                  <div className="rounded-lg border border-sky-200 bg-sky-50/70 p-4 space-y-1.5 text-sm text-slate-800">
+                    <p className="font-semibold text-slate-950">
+                      {serviceName}
+                    </p>
+                    <p>
+                      <span className="font-medium">{t("internal_type")}:</span>{" "}
+                      {selectedInternalType
+                        ? t(selectedInternalType)
+                        : t("service_type_scheduling_label")}
+                    </p>
+                    <p>
+                      <span className="font-medium">{t("locations")}:</span>{" "}
+                      {selectedLocations.map((l) => l.name).join(", ")}
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      {t("styling")}{" "}
+                      <span className="text-sm font-normal text-slate-500">
+                        ({t("optional")})
+                      </span>
+                    </h2>
+                    <p className="mt-0.5 text-sm text-slate-600">
+                      {t("service_customize_ui")}
+                    </p>
+                  </div>
+
+                  <FormField
+                    control={form.control}
+                    name="styling_metadata.careIcon"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-base font-semibold text-slate-900">
+                          {t("icon")}
+                        </FormLabel>
+                        <FormControl>
+                          <IconPicker
+                            value={field.value || ""}
+                            onChange={(value) => {
+                              form.setValue("styling_metadata", {
+                                careIcon: value,
+                              });
+                            }}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </div>
-
-                <FormField
-                  control={form.control}
-                  name="styling_metadata.careIcon"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("icon")}</FormLabel>
-                      <FormControl>
-                        <IconPicker
-                          value={field.value || ""}
-                          onChange={(value) => {
-                            form.setValue("styling_metadata", {
-                              careIcon: value,
-                            });
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </div>
-            </div>
+            )}
 
-            <div className="flex justify-end space-x-3">
-              <Button
-                variant="outline"
-                onClick={() =>
-                  navigate(
-                    `/facility/${facilityId}/settings/healthcare_services`,
-                  )
-                }
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                type="submit"
-                disabled={isPending || !form.formState.isDirty}
-              >
-                {isPending
-                  ? isEditMode
-                    ? t("saving")
-                    : t("creating")
-                  : isEditMode
-                    ? t("save")
-                    : t("create")}
-              </Button>
+            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-between">
+              {isWizard && step > 1 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setStep((step - 1) as 1 | 2)}
+                  className="h-12 w-full gap-2 text-base sm:w-auto sm:px-6"
+                >
+                  <ArrowLeft className="size-5" />
+                  {t("back")}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    navigate(
+                      `/facility/${facilityId}/settings/healthcare_services`,
+                    )
+                  }
+                  className="h-12 w-full text-base sm:w-auto sm:px-6"
+                >
+                  {t("cancel")}
+                </Button>
+              )}
+
+              {isWizard && step < 3 ? (
+                <Button
+                  type="button"
+                  onClick={handleNextStep}
+                  className="h-12 w-full gap-2 text-base font-semibold sm:w-auto sm:px-6"
+                >
+                  {t("continue")}
+                  <ArrowRight className="size-5" />
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  disabled={isPending || !form.formState.isDirty}
+                  className="h-12 w-full gap-2 text-base font-semibold sm:w-auto sm:px-6"
+                >
+                  <Check className="size-5" />
+                  {isPending
+                    ? isEditMode
+                      ? t("saving")
+                      : t("creating")
+                    : isEditMode
+                      ? t("save")
+                      : t("create")}
+                </Button>
+              )}
             </div>
           </form>
         </Form>
