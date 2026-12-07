@@ -62,6 +62,7 @@ services:
 
   backend:
     image: spns_backend
+    pull_policy: build
     build:
       context: ./backend
       dockerfile: docker/dev.Dockerfile
@@ -88,6 +89,12 @@ services:
 
   celery:
     image: spns_backend
+    pull_policy: build
+    build:
+      context: ./backend
+      dockerfile: docker/dev.Dockerfile
+      args:
+        ADDITIONAL_PLUGS: ${ADDITIONAL_PLUGS:-}
     env_file:
       - ./backend/docker/.local.env
     entrypoint: ["bash", "scripts/celery-dev.sh"]
