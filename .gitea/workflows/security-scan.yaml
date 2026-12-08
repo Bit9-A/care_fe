@@ -1,0 +1,61 @@
+name: Security Scan
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  gitleaks:
+    name: Escaneo de secretos
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Ejecutar Gitleaks en el código actual
+        run: |
+          WORKSPACE="${GITEA_DOCKER_WORKSPACE:-$PWD}"
+          docker run --rm \
+            -v "$WORKSPACE:/repo:ro" \
+            -w /repo \
+            zricethezav/gitleaks:latest \
+            detect --source . --config /repo/actions/.gitleaks.toml --no-git --redact --no-banner -v
+
+  semgrep:
+    name: Análisis estático (SAST)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Semgrep scan
+        run: |
+          docker run --rm \
+            -v "$PWD:/src" \
+            -w /src \
+            returntocorp/semgrep:latest \
+            semgrep scan --config auto --error \
+            --exclude "*.md" \
+            --exclude "*.env.example" \
+            --exclude "*.env-example" \
+            --exclude "*.env.bak" \
+            --exclude "docs/" .
+
+  trivy:
+    name: Vulnerabilidades en dependencias
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Trivy
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo" \
+            aquasec/trivy:latest \
+            fs --scanners vuln --severity CRITICAL,HIGH --exit-code 1 /repo
