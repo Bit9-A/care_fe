@@ -13,25 +13,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Ejecutar Gitleaks en el código actual
         run: |
-          WORKSPACE="${GITEA_DOCKER_WORKSPACE:-$PWD}"
           docker run --rm \
-            -v "$WORKSPACE:/repo:ro" \
+            -v "$PWD:/repo" \
             -w /repo \
             zricethezav/gitleaks:latest \
-            detect --source . --config /repo/actions/.gitleaks.toml --no-git --redact --no-banner -v
+            detect --source . --config actions/.gitleaks.toml --no-git --redact --no-banner -v
 
   semgrep:
     name: Análisis estático (SAST)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@v4
 
       - name: Semgrep scan
         run: |
@@ -51,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@v4
 
       - name: Trivy
         run: |
