@@ -1,0 +1,11 @@
+# .gitleaks.toml
+title = "Configuración de Gitleaks"
+
+[allowlist]
+description = "Ignorar falsos positivos en documentación y plantillas"
+paths = [
+  '''.*\.md$''',
+  '''\.env\.example$''',
+  '''\.env-example$''',
+  '''\.env\.bak$'''
+]
