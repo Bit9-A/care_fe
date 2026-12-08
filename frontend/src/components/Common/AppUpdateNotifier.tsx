@@ -8,7 +8,7 @@ import { checkAndClearAppUpdatedFlag } from "@/lib/appVersion";
 /**
  * Component that handles app update notifications.
  *
- * - On mount: shows success toast if app was just updated
+ * - On mount: clears the post-update flag silently
  * - When pendingUpdate is set: shows persistent toast with update action
  *
  * This should be rendered once in App.tsx inside QueryClientProvider.
@@ -18,15 +18,10 @@ export function AppUpdateNotifier() {
   const { pendingUpdate, updateApp } = useAppVersion();
   const hasShownUpdateToast = useRef(false);
 
-  // Show success toast if app was just updated
+  // Clear post-update flag without showing the "latest version of CARE" toast
   useEffect(() => {
-    if (checkAndClearAppUpdatedFlag()) {
-      toast.success(t("updated_successfully"), {
-        description: t("now_using_the_latest_version_of_care"),
-        duration: 5000,
-      });
-    }
-  }, [t]);
+    checkAndClearAppUpdatedFlag();
+  }, []);
 
   // Show update available toast when pending update is detected
   useEffect(() => {

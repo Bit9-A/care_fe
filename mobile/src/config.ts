@@ -1,5 +1,5 @@
 function normalizeApiBase(rawUrl: string | undefined): string {
-  const fallback = "http://127.0.0.1:9000/api/v1";
+  const fallback = "https://sigmed-tachira.site/api/v1";
   const trimmed = (rawUrl ?? "").trim().replace(/\/+$/, "");
   if (!trimmed) return fallback;
   if (trimmed.endsWith("/api/v1")) return trimmed;
