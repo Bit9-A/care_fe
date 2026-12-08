@@ -1,5 +1,7 @@
+import unicodedata
+
 from django.contrib.postgres.search import TrigramSimilarity
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 from django_filters import rest_framework as filters
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.filters import OrderingFilter
@@ -33,26 +35,86 @@ from care.utils.filters.null_filter import NullFilter
 from care.utils.shortcuts import get_object_or_404
 
 
-class TrigramFilter(filters.CharFilter):
+class ProductSearchFilter(filters.CharFilter):
     def filter(self, qs, value):
         queryset = qs
         if not value:
             return queryset
+        value = value.strip()
+        if not value:
+            return queryset
+
+        ascii_value = (
+            unicodedata.normalize("NFKD", value)
+            .encode("ascii", "ignore")
+            .decode("ascii")
+            .strip()
+        )
+        tokens = [t for t in ascii_value.split() if t]
+
+        exact_alt_q = Q(alternate_identifier__iexact=value)
+        if value.isdigit():
+            exact_alt_q |= Q(alternate_identifier__iexact=f"SIBO-{value}")
+
+        multi_token_q = None
+        if len(tokens) > 1:
+            multi_token_q = Q()
+            for token in tokens:
+                multi_token_q &= Q(names_cache__icontains=token)
+
+        search_q = (
+            exact_alt_q
+            | Q(code__code__iexact=value)
+            | Q(code__code__icontains=value)
+            | Q(name__icontains=value)
+            | Q(names_cache__icontains=value)
+            | Q(alternate_identifier__icontains=value)
+            | Q(similarity__gt=0.25)
+        )
+        if ascii_value and ascii_value.lower() != value.lower():
+            search_q |= Q(names_cache__icontains=ascii_value)
+        if multi_token_q is not None:
+            search_q |= multi_token_q
+
+        rank_3_q = Q(name__icontains=value)
+        if multi_token_q is not None:
+            rank_3_q |= multi_token_q
+
+        rank_4_q = (
+            Q(names_cache__icontains=value)
+            | Q(alternate_identifier__icontains=value)
+            | Q(code__code__icontains=value)
+        )
+        if ascii_value and ascii_value.lower() != value.lower():
+            rank_4_q |= Q(names_cache__icontains=ascii_value)
+
+        match_rank = Case(
+            When(exact_alt_q, then=Value(0)),
+            When(code__code__iexact=value, then=Value(1)),
+            When(name__istartswith=value, then=Value(2)),
+            When(rank_3_q, then=Value(3)),
+            When(rank_4_q, then=Value(4)),
+            default=Value(5),
+            output_field=IntegerField(),
+        )
+
         return (
             queryset.annotate(
                 similarity=TrigramSimilarity(self.field_name, value),
+                match_rank=match_rank,
             )
-            .filter(similarity__gt=0.1)
-            .order_by("-similarity")
+            .filter(search_q)
+            .order_by("match_rank", "-similarity", "name")
         )
 
 
 class ProductKnowledgeFilters(filters.FilterSet):
     status = filters.CharFilter(lookup_expr="iexact")
     facility = DummyUUIDFilter()
-    name = TrigramFilter()
-    alternate_names = TrigramFilter(field_name="names_cache")
+    name = ProductSearchFilter()
+    alternate_names = ProductSearchFilter(field_name="names_cache")
     product_type = filters.CharFilter(lookup_expr="iexact")
+    control_type = filters.CharFilter(lookup_expr="iexact")
     facility_is_null = NullFilter(field_name="facility")
     alternate_identifier = filters.CharFilter(lookup_expr="iexact")
     category = DummyCharFilter()
@@ -178,14 +240,20 @@ class ProductKnowledgeViewSet(
             else:
                 queryset = queryset.filter(facility=facility)
             if self.request.GET.get("category"):
-                category = get_object_or_404(
-                    ResourceCategory.objects.only("id"),
-                    slug=self.request.GET.get("category"),
-                    facility=facility,
+                category_qs = ResourceCategory.objects.only("id").filter(
+                    slug=self.request.GET.get("category")
                 )
+                if include_instance:
+                    category_qs = category_qs.filter(
+                        Q(facility=facility) | Q(facility__isnull=True)
+                    )
+                else:
+                    category_qs = category_qs.filter(facility=facility)
+                category = get_object_or_404(category_qs)
                 if self.request.GET.get("include_children", "False").lower() == "true":
                     queryset = queryset.filter(
-                        category__parent_cache__overlap=[category.id]
+                        Q(category=category)
+                        | Q(category__parent_cache__overlap=[category.id])
                     )
                 else:
                     queryset = queryset.filter(category=category)
