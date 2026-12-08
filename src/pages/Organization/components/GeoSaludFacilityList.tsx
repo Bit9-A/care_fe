@@ -8,7 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { GeoSaludFacilityItem, LocationFilterStatus } from "./geoSaludUtils";
+import { TrafficLightStatus } from "@/types/indicators/thresholds";
+
+import {
+  GeoSaludColorMode,
+  GeoSaludFacilityItem,
+  getMarkerVisualMeta,
+  LocationFilterStatus,
+} from "./geoSaludUtils";
 
 interface GeoSaludFacilityListProps {
   items: GeoSaludFacilityItem[];
@@ -17,6 +24,8 @@ interface GeoSaludFacilityListProps {
   isLoading: boolean;
   locationFilter: LocationFilterStatus;
   onResetLocationFilter: () => void;
+  colorMode?: GeoSaludColorMode;
+  facilityStatusMap?: Map<string, TrafficLightStatus>;
   className?: string;
 }
 
@@ -27,6 +36,8 @@ export function GeoSaludFacilityList({
   isLoading,
   locationFilter,
   onResetLocationFilter,
+  colorMode = "category",
+  facilityStatusMap,
   className,
 }: GeoSaludFacilityListProps) {
   const { t } = useTranslation();
@@ -103,8 +114,13 @@ export function GeoSaludFacilityList({
         ) : (
           <div className="space-y-2">
             {items.map((item) => {
-              const { facility, coords, category, geoPath } = item;
+              const { facility, coords, geoPath } = item;
               const isSelected = selectedFacilityId === facility.id;
+              const stripeVisual = getMarkerVisualMeta(
+                item,
+                colorMode,
+                facilityStatusMap?.get(facility.id),
+              );
               const specialtiesCount = facility.specialties?.length ?? 0;
               const addressSummary = [facility.address?.trim(), geoPath]
                 .filter(Boolean)
@@ -134,7 +150,7 @@ export function GeoSaludFacilityList({
                     aria-hidden="true"
                     className={cn(
                       "w-1 shrink-0 transition-opacity",
-                      category.bgClass,
+                      stripeVisual.bgClass,
                       isSelected
                         ? "opacity-100"
                         : "opacity-75 group-hover:opacity-100",

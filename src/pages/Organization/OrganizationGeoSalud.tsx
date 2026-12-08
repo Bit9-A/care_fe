@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  Activity,
   AlertTriangle,
   Info,
+  Layers,
   List,
   Map as MapIcon,
   MapPin,
@@ -19,6 +21,7 @@ import SearchInput from "@/components/Common/SearchInput";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
 import useFilters, { FilterState } from "@/hooks/useFilters";
+import { useIndicatorSummary } from "@/hooks/useIndicators";
 
 import {
   FACILITY_FILTER_PARAMS,
@@ -26,6 +29,11 @@ import {
 } from "@/pages/Facility/components/facilityFilterBadges";
 import { FacilityFiltersBar } from "@/pages/Facility/components/FacilityFiltersBar";
 import facilityApi from "@/types/facility/facilityApi";
+import {
+  groupSummaryByFacility,
+  HEADLINE_METRIC_KEYS,
+  TrafficLightStatus,
+} from "@/types/indicators/thresholds";
 import organizationApi from "@/types/organization/organizationApi";
 import query from "@/Utils/request/query";
 
@@ -39,6 +47,7 @@ import {
   computeViewportForFacilities,
   enrichFacilityForGeoSalud,
   FACILITY_FOCUS_ZOOM,
+  GeoSaludColorMode,
   GeoSaludFacilityItem,
   isLocatedFacility,
   LocationFilterStatus,
@@ -67,7 +76,13 @@ interface FacilitySelection {
   detailOpen: boolean;
 }
 
-function OrganizationGeoSaludContent({ id }: { id: string }) {
+function OrganizationGeoSaludContent({
+  id,
+  navOrganizationId,
+}: {
+  id: string;
+  navOrganizationId?: string;
+}) {
   const { t } = useTranslation();
   const isDesktop = useBreakpoints({ default: false, lg: true });
 
@@ -78,6 +93,7 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
 
   const [locationFilter, setLocationFilter] =
     useState<LocationFilterStatus>("all");
+  const [colorMode, setColorMode] = useState<GeoSaludColorMode>("category");
   const [mobileView, setMobileView] = useState<MobileViewMode>("map");
   const [selection, setSelection] = useState<FacilitySelection | null>(null);
   const [mapSize, setMapSize] = useState<{ width: number; height: number }>({
@@ -156,6 +172,38 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
       previousQuery?.queryKey[1] === id ? previousData : undefined,
     enabled: !!id,
   });
+
+  const trimmedAsics = effectiveAsics?.trim() || undefined;
+
+  const {
+    data: indicatorSummary,
+    isFetching: isFetchingIndicators,
+    isError: isIndicatorsError,
+    refetch: refetchIndicators,
+  } = useIndicatorSummary(
+    {
+      org: asicOrganization,
+      asics: trimmedAsics,
+      keys: [...HEADLINE_METRIC_KEYS],
+    },
+    { enabled: colorMode === "metrics" && Boolean(asicOrganization) },
+  );
+
+  const facilityStatusMap = useMemo(() => {
+    const map = new Map<string, TrafficLightStatus>();
+    if (!indicatorSummary) {
+      return map;
+    }
+    const grouped = groupSummaryByFacility(
+      indicatorSummary,
+      "severity",
+      HEADLINE_METRIC_KEYS,
+    );
+    for (const card of grouped) {
+      map.set(card.facility, card.worstStatus);
+    }
+    return map;
+  }, [indicatorSummary]);
 
   const allItems = useMemo(
     () => (facilities?.results ?? []).map(enrichFacilityForGeoSalud),
@@ -389,6 +437,42 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Coloring Mode Segmented Toggle */}
+          <div
+            role="group"
+            aria-label={t("geosalud_color_mode")}
+            className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-100/80 p-1"
+          >
+            <button
+              type="button"
+              onClick={() => setColorMode("category")}
+              aria-pressed={colorMode === "category"}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all",
+                colorMode === "category"
+                  ? "text-primary-700 bg-white shadow-xs"
+                  : "text-gray-600 hover:text-gray-900",
+              )}
+            >
+              <Layers className="size-3.5" />
+              {t("geosalud_mode_category")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setColorMode("metrics")}
+              aria-pressed={colorMode === "metrics"}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all",
+                colorMode === "metrics"
+                  ? "text-primary-700 bg-white shadow-xs"
+                  : "text-gray-600 hover:text-gray-900",
+              )}
+            >
+              <Activity className="size-3.5" />
+              {t("geosalud_mode_metrics")}
+            </button>
+          </div>
+
           {/* Location Status Segmented Filter */}
           <div
             role="group"
@@ -524,6 +608,29 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
         </div>
       )}
 
+      {/* Non-blocking Indicators Error Banner */}
+      {colorMode === "metrics" && isIndicatorsError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200/80 bg-red-50/70 px-3.5 py-2 text-xs text-red-800"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0 text-red-600" />
+            {t("geosalud_indicators_error")}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refetchIndicators()}
+            className="h-7 gap-1 border-red-200 bg-white px-2.5 text-xs text-red-700 hover:bg-red-50"
+          >
+            <RefreshCw className="size-3" />
+            {t("geosalud_retry")}
+          </Button>
+        </div>
+      )}
+
       {/* Error State or Responsive Split-View Workspace */}
       {isError ? (
         <div
@@ -559,6 +666,8 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
             isLoading={isLoading}
             locationFilter={locationFilter}
             onResetLocationFilter={() => handleLocationFilterChange("all")}
+            colorMode={colorMode}
+            facilityStatusMap={facilityStatusMap}
             className={cn(mobileView === "list" ? "flex" : "hidden lg:flex")}
           />
 
@@ -575,11 +684,17 @@ function OrganizationGeoSaludContent({ id }: { id: string }) {
             onCenterVenezuela={handleCenterVenezuela}
             onContainerResize={handleContainerResize}
             isLoading={isLoading}
-            isFetching={isFetching}
+            isFetching={
+              isFetching || (colorMode === "metrics" && isFetchingIndicators)
+            }
+            colorMode={colorMode}
+            facilityStatusMap={facilityStatusMap}
             className={cn(mobileView === "map" ? "flex" : "hidden lg:flex")}
           >
             <GeoSaludFacilityDetail
               item={activeDetailItem}
+              organizationId={id}
+              navOrganizationId={navOrganizationId}
               onClose={handleCloseDetail}
               onFocusOnMap={handleFocusOnMap}
             />
@@ -597,7 +712,13 @@ export default function OrganizationGeoSalud({ id, navOrganizationId }: Props) {
 
   return (
     <OrganizationLayout id={id} navOrganizationId={navOrganizationId}>
-      {() => <OrganizationGeoSaludContent key={id} id={id} />}
+      {() => (
+        <OrganizationGeoSaludContent
+          key={id}
+          id={id}
+          navOrganizationId={navOrganizationId}
+        />
+      )}
     </OrganizationLayout>
   );
 }

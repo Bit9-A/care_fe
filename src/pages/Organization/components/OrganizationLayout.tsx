@@ -42,7 +42,7 @@ import {
   OrgType,
 } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
-import { Bot, MapPinned } from "lucide-react";
+import { BarChart3, Bot, MapPinned } from "lucide-react";
 
 export type RouteContext = "responsibility" | "organization";
 
@@ -149,6 +149,14 @@ export default function OrganizationLayout({
       url: `${baseUrl}/${id}/geosalud`,
       name: t("geosalud"),
       icon: <MapPinned className="size-4" />,
+      visibility:
+        org.org_type === OrgType.GOVT &&
+        hasPermission("can_read_facility", org.permissions),
+    },
+    {
+      url: `${baseUrl}/${id}/indicadores`,
+      name: t("indicators"),
+      icon: <BarChart3 className="size-4" />,
       visibility:
         org.org_type === OrgType.GOVT &&
         hasPermission("can_read_facility", org.permissions),

@@ -1,15 +1,19 @@
 import {
+  AlertTriangle,
   ArrowUpRight,
+  BarChart3,
   Clock,
   Compass,
   LocateFixed,
   MapPin,
   MapPinOff,
   Phone,
+  RefreshCw,
   Stethoscope,
   X,
 } from "lucide-react";
 import { Link } from "raviger";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -23,39 +27,188 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import { Avatar } from "@/components/Common/Avatar";
 import { FacilityMapsLink } from "@/components/Facility/FacilityMapLink";
 import { FacilityWorkingHoursDisplay } from "@/components/Facility/FacilityWorkingHoursDisplay";
 
 import useBreakpoints from "@/hooks/useBreakpoints";
+import { useIndicatorSummary } from "@/hooks/useIndicators";
 
 import { FeatureBadge } from "@/pages/Facility/Utils";
+import {
+  HoursCoverageValue,
+  IndicatorSummaryItem,
+  MetricKey,
+  OccupancyCurrentValue,
+  StockoutRiskValue,
+} from "@/types/indicators/indicators";
+import {
+  evaluateMetricTrafficLight,
+  TRAFFIC_LIGHT_META,
+} from "@/types/indicators/thresholds";
 
 import { GeoSaludFacilityItem } from "./geoSaludUtils";
 import { OrganizationResponsibleSummary } from "./OrganizationResponsibleSummary";
 
 const MAX_VISIBLE_SPECIALTIES = 6;
+const DETAIL_INDICATOR_KEYS: MetricKey[] = [
+  "occupancy_current",
+  "stockout_risk",
+  "hours_coverage",
+];
+
+function isValidMetricEntry(
+  entry: IndicatorSummaryItem | undefined,
+): entry is IndicatorSummaryItem {
+  return Boolean(
+    entry &&
+    entry.quality !== "no_data" &&
+    entry.value &&
+    typeof entry.value === "object" &&
+    !("error" in entry.value),
+  );
+}
 
 interface GeoSaludFacilityDetailProps {
   item: GeoSaludFacilityItem | null;
+  organizationId?: string;
+  navOrganizationId?: string;
   onClose: () => void;
   onFocusOnMap: (item: GeoSaludFacilityItem) => void;
 }
 
 interface DetailBodyProps {
   item: GeoSaludFacilityItem;
+  organizationId?: string;
+  navOrganizationId?: string;
   onClose: () => void;
   onFocusOnMap: (item: GeoSaludFacilityItem) => void;
 }
 
 function GeoSaludFacilityDetailBody({
   item,
+  organizationId,
+  navOrganizationId,
   onClose,
   onFocusOnMap,
 }: DetailBodyProps) {
   const { t } = useTranslation();
   const { facility, coords, category, geoPath } = item;
+
+  const {
+    data: indicatorSummary,
+    isLoading: isLoadingIndicators,
+    isError: isIndicatorsError,
+    refetch: refetchIndicators,
+  } = useIndicatorSummary(
+    {
+      facility: facility.id,
+      keys: DETAIL_INDICATOR_KEYS,
+    },
+    { enabled: Boolean(facility.id) },
+  );
+
+  const metricsByKey = useMemo(() => {
+    const map = new Map<MetricKey, IndicatorSummaryItem>();
+    for (const entry of indicatorSummary?.results ?? []) {
+      map.set(entry.key, entry);
+    }
+    return map;
+  }, [indicatorSummary?.results]);
+
+  const latestSnapshotDate = useMemo(() => {
+    let latest: string | null = null;
+    for (const entry of indicatorSummary?.results ?? []) {
+      if (entry.date && (!latest || entry.date > latest)) {
+        latest = entry.date;
+      }
+    }
+    return latest;
+  }, [indicatorSummary?.results]);
+
+  const occupancyEntry = metricsByKey.get("occupancy_current");
+  const stockoutEntry = metricsByKey.get("stockout_risk");
+  const hoursEntry = metricsByKey.get("hours_coverage");
+
+  const occupancyStatus = occupancyEntry
+    ? evaluateMetricTrafficLight(
+        "occupancy_current",
+        occupancyEntry.value,
+        occupancyEntry.quality,
+      )
+    : "gray";
+  const stockoutStatus = stockoutEntry
+    ? evaluateMetricTrafficLight(
+        "stockout_risk",
+        stockoutEntry.value,
+        stockoutEntry.quality,
+      )
+    : "gray";
+  const hoursStatus = hoursEntry
+    ? evaluateMetricTrafficLight(
+        "hours_coverage",
+        hoursEntry.value,
+        hoursEntry.quality,
+      )
+    : "gray";
+
+  const occupancyDisplay = (() => {
+    if (!isValidMetricEntry(occupancyEntry)) {
+      return null;
+    }
+    const val = occupancyEntry.value as unknown as OccupancyCurrentValue;
+    if (typeof val.rate !== "number" || !Number.isFinite(val.rate)) {
+      return null;
+    }
+    return `${Math.round(val.rate * 100)}%`;
+  })();
+
+  const stockoutDisplay = (() => {
+    if (!isValidMetricEntry(stockoutEntry)) {
+      return null;
+    }
+    const val = stockoutEntry.value as unknown as StockoutRiskValue;
+    if (
+      typeof val.at_risk_count !== "number" ||
+      !Number.isFinite(val.at_risk_count)
+    ) {
+      return null;
+    }
+    return String(val.at_risk_count);
+  })();
+
+  const hoursDisplay = (() => {
+    if (!isValidMetricEntry(hoursEntry)) {
+      return null;
+    }
+    const val = hoursEntry.value as unknown as HoursCoverageValue;
+    if (
+      val.is_24_hours ||
+      (typeof val.hours_on_date === "number" &&
+        Number.isFinite(val.hours_on_date) &&
+        val.hours_on_date >= 24)
+    ) {
+      return t("indicator_24h");
+    }
+    if (
+      typeof val.hours_on_date !== "number" ||
+      !Number.isFinite(val.hours_on_date)
+    ) {
+      return null;
+    }
+    return t("indicator_hours_today_value", {
+      hours: Math.round(val.hours_on_date),
+    });
+  })();
+
+  const targetOrgId = facility.geo_organization?.id ?? organizationId;
+  const indicatorsHref = targetOrgId
+    ? targetOrgId === organizationId && navOrganizationId
+      ? `/organization/${navOrganizationId}/children/${targetOrgId}/indicadores?facility=${facility.id}`
+      : `/organization/${targetOrgId}/indicadores?facility=${facility.id}`
+    : null;
 
   const features = facility.features ?? [];
   const specialties = facility.specialties ?? [];
@@ -129,6 +282,132 @@ function GeoSaludFacilityDetailBody({
               </Badge>
             )}
           </div>
+        </div>
+
+        {/* Management Indicators Strip */}
+        <div className="space-y-2 rounded-xl border border-gray-200/80 bg-gray-50/80 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
+              <BarChart3 className="text-primary-600 size-3.5" />
+              <span>{t("geosalud_indicators_strip_title")}</span>
+              {latestSnapshotDate && (
+                <span className="font-normal tracking-normal text-gray-400 normal-case">
+                  {t("indicator_as_of", { date: latestSnapshotDate })}
+                </span>
+              )}
+            </div>
+            {indicatorsHref && (
+              <Link
+                href={indicatorsHref}
+                className="text-primary-700 inline-flex items-center gap-0.5 text-[11px] font-semibold hover:underline"
+              >
+                {t("indicator_view_full_metrics")}
+                <ArrowUpRight className="size-3" />
+              </Link>
+            )}
+          </div>
+
+          {isLoadingIndicators ? (
+            <div className="grid grid-cols-3 gap-2">
+              <Skeleton className="h-12 rounded-lg" />
+              <Skeleton className="h-12 rounded-lg" />
+              <Skeleton className="h-12 rounded-lg" />
+            </div>
+          ) : isIndicatorsError ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 rounded-lg border border-red-200/80 bg-red-50/60 px-2.5 py-2 text-[11px] text-red-700"
+            >
+              <span className="flex items-center gap-1.5">
+                <AlertTriangle className="size-3.5 shrink-0" />
+                {t("indicator_strip_error")}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => refetchIndicators()}
+                className="h-6 gap-1 px-2 text-[11px] text-red-700 hover:bg-red-100"
+              >
+                <RefreshCw className="size-3" />
+                {t("geosalud_retry")}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-lg border border-gray-200/70 bg-white p-2">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-[10px] font-medium text-gray-500">
+                    {t("indicator_metric_occupancy_current")}
+                  </span>
+                  <span
+                    aria-label={t(TRAFFIC_LIGHT_META[occupancyStatus].labelKey)}
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      TRAFFIC_LIGHT_META[occupancyStatus].dotClass,
+                    )}
+                  />
+                </div>
+                <div className="mt-1 text-xs font-semibold tabular-nums">
+                  {occupancyDisplay !== null ? (
+                    <span className="text-gray-900">{occupancyDisplay}</span>
+                  ) : (
+                    <span className="font-medium text-gray-400">
+                      {t("indicator_no_data")}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-gray-200/70 bg-white p-2">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-[10px] font-medium text-gray-500">
+                    {t("indicator_metric_stockout_risk")}
+                  </span>
+                  <span
+                    aria-label={t(TRAFFIC_LIGHT_META[stockoutStatus].labelKey)}
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      TRAFFIC_LIGHT_META[stockoutStatus].dotClass,
+                    )}
+                  />
+                </div>
+                <div className="mt-1 text-xs font-semibold tabular-nums">
+                  {stockoutDisplay !== null ? (
+                    <span className="text-gray-900">{stockoutDisplay}</span>
+                  ) : (
+                    <span className="font-medium text-gray-400">
+                      {t("indicator_no_data")}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-gray-200/70 bg-white p-2">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-[10px] font-medium text-gray-500">
+                    {t("indicator_metric_hours_today")}
+                  </span>
+                  <span
+                    aria-label={t(TRAFFIC_LIGHT_META[hoursStatus].labelKey)}
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      TRAFFIC_LIGHT_META[hoursStatus].dotClass,
+                    )}
+                  />
+                </div>
+                <div className="mt-1 text-xs font-semibold tabular-nums">
+                  {hoursDisplay !== null ? (
+                    <span className="text-gray-900">{hoursDisplay}</span>
+                  ) : (
+                    <span className="font-medium text-gray-400">
+                      {t("indicator_no_data")}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Address & Geographic Hierarchy */}
@@ -302,6 +581,8 @@ function GeoSaludFacilityDetailBody({
 
 export function GeoSaludFacilityDetail({
   item,
+  organizationId,
+  navOrganizationId,
   onClose,
   onFocusOnMap,
 }: GeoSaludFacilityDetailProps) {
@@ -321,6 +602,8 @@ export function GeoSaludFacilityDetail({
       >
         <GeoSaludFacilityDetailBody
           item={item}
+          organizationId={organizationId}
+          navOrganizationId={navOrganizationId}
           onClose={onClose}
           onFocusOnMap={onFocusOnMap}
         />
@@ -340,6 +623,8 @@ export function GeoSaludFacilityDetail({
         </SheetHeader>
         <GeoSaludFacilityDetailBody
           item={item}
+          organizationId={organizationId}
+          navOrganizationId={navOrganizationId}
           onClose={onClose}
           onFocusOnMap={onFocusOnMap}
         />
