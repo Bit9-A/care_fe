@@ -67,69 +67,7 @@
         <p>If you are using a script blocker, allow scripts from this site.</p>
       </div>
     </noscript>
-    <div id="root">
-      <style nonce="7e14cf80">
-        .temp-loading {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 16px;
-          height: 100vh;
-          background: #f8fafc;
-          font-family: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
-        }
-        .spns-loader-wrap {
-          position: relative;
-          width: 72px;
-          height: 72px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .spns-loader-ring {
-          width: 72px;
-          height: 72px;
-          border-radius: 50%;
-          border: 3.5px solid #e0f2fe;
-          border-top-color: #00a3ff;
-          border-right-color: #38bdf8;
-          animation: spns-spin 1.1s linear infinite;
-        }
-        .spns-loader-badge {
-          position: absolute;
-          width: 42px;
-          height: 42px;
-          border-radius: 12px;
-          background: linear-gradient(135deg, #00a3ff, #0076be);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          box-shadow: 0 6px 16px rgba(0, 163, 255, 0.3);
-        }
-        .spns-loader-text {
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
-          color: #0076be;
-        }
-        @keyframes spns-spin {
-          to { transform: rotate(360deg); }
-        }
-      </style>
-      <div class="temp-loading" role="status" aria-label="Cargando SIGMED - Tachira">
-        <div class="spns-loader-wrap">
-          <div class="spns-loader-ring"></div>
-          <div class="spns-loader-badge">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12h4l2.2-5 3.6 10 2.2-5H21" />
-            </svg>
-          </div>
-        </div>
-        <div class="spns-loader-text">SIGMED - Tachira · Iniciando</div>
-      </div>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
     <!-- Script injected by Vite from environment variable -->
     %REACT_INJECTED_HTML%
