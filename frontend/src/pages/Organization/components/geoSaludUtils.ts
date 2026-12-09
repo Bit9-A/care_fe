@@ -1,14 +1,45 @@
-import {
-  isValidLatitude,
-  isValidLongitude,
-  stringifyNestedObject,
-  VENEZUELA_CENTER,
-  VENEZUELA_DEFAULT_ZOOM,
-} from "@/Utils/utils";
 import { FacilityListRead } from "@/types/facility/facility";
+import {
+  TRAFFIC_LIGHT_META,
+  TrafficLightStatus,
+} from "@/types/indicators/thresholds";
 
-// Re-exported for Organization pages that still import the geo defaults here.
-export { VENEZUELA_CENTER, VENEZUELA_DEFAULT_ZOOM };
+/** Default viewport for Venezuela-focused maps and location pickers. */
+export const VENEZUELA_CENTER: [number, number] = [7.15, -66.58];
+export const VENEZUELA_DEFAULT_ZOOM = 6;
+
+function isValidLatitude(latitude: number): boolean {
+  return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
+}
+
+function isValidLongitude(longitude: number): boolean {
+  return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
+}
+
+function formatGeoPath(obj: {
+  name: string;
+  parent?: { name?: string; parent?: unknown };
+}): string {
+  const levels: string[] = [];
+  let current:
+    | { name?: string; parent?: { name?: string; parent?: unknown } }
+    | undefined = obj;
+  while (current?.name) {
+    levels.push(current.name);
+    current = current.parent as
+      | { name?: string; parent?: { name?: string; parent?: unknown } }
+      | undefined;
+  }
+  return levels.join(", ");
+}
+
+export type GeoSaludColorMode = "category" | "metrics";
+
+export interface MarkerVisualMeta {
+  bgClass: string;
+  pinRingClass: string;
+  labelKey: string;
+}
 
 export type LocationFilterStatus = "all" | "located" | "unlocated";
 
@@ -78,7 +109,7 @@ export const CLUSTER_PIXEL_RADIUS = 54;
  * "API KEY REQUIRED". Si no hay clave configurada, se usa OpenStreetMap, que
  * no requiere registro.
  */
-const CARTO_API_KEY = (import.meta.env.REACT_CARTO_API_KEY ?? "").trim();
+const CARTO_API_KEY = (import.meta.env?.REACT_CARTO_API_KEY ?? "").trim();
 
 const cartoUrl = (
   stylePath: string,
@@ -280,7 +311,7 @@ export function enrichFacilityForGeoSalud(
   );
   const category = categorizeFacilityType(facility.facility_type);
   const geoPath = facility.geo_organization
-    ? String(stringifyNestedObject(facility.geo_organization, ", ", false))
+    ? formatGeoPath(facility.geo_organization)
     : "";
 
   return {
@@ -288,6 +319,27 @@ export function enrichFacilityForGeoSalud(
     coords,
     category,
     geoPath,
+  };
+}
+
+export function getMarkerVisualMeta(
+  item: GeoSaludFacilityItem,
+  colorMode: GeoSaludColorMode,
+  status?: TrafficLightStatus,
+): MarkerVisualMeta {
+  if (colorMode === "metrics") {
+    const meta = TRAFFIC_LIGHT_META[status ?? "gray"];
+    return {
+      bgClass: meta.bgClass,
+      pinRingClass: meta.pinRingClass,
+      labelKey: meta.labelKey,
+    };
+  }
+
+  return {
+    bgClass: item.category.bgClass,
+    pinRingClass: item.category.pinRingClass,
+    labelKey: item.category.labelKey,
   };
 }
 

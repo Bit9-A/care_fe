@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
   webDir: "dist",
   backgroundColor: "#03254c",
   server: {
-    androidScheme: "http",
+    androidScheme: "https",
     cleartext: true,
   },
 };

@@ -32,6 +32,7 @@ import AddFacilitySheet from "./components/AddFacilitySheet";
 import { deriveAsicScope } from "./components/asicScope";
 import EntityBadge from "./components/EntityBadge";
 import OrganizationLayout from "./components/OrganizationLayout";
+import { OrganizationResponsibleSummary } from "./components/OrganizationResponsibleSummary";
 
 interface Props {
   id: string;
@@ -207,6 +208,13 @@ export default function OrganizationFacilities({
                             </div>
                           </div>
                         </div>
+                        {facility.responsible && (
+                          <OrganizationResponsibleSummary
+                            responsible={facility.responsible}
+                            variant="compact"
+                            className="mt-3"
+                          />
+                        )}
                       </div>
                     </CardContent>
                     <CardFooter className="flex justify-end">

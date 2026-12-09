@@ -1,7 +1,7 @@
 import careConfig from "@careConfig";
 import { useMutation } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { useQueryParams } from "raviger";
+import { Link, useQueryParams } from "raviger";
 import { useEffect, useState } from "react";
 import ReCaptcha from "react-google-recaptcha";
 import { useTranslation } from "react-i18next";
@@ -76,7 +76,7 @@ interface OtpValidationError {
   [key: string]: string | undefined;
 }
 
-type LoginMode = "staff" | "patient";
+type LoginMode = "patient" | "staff";
 
 interface LoginProps {
   forgot?: boolean;
@@ -102,7 +102,7 @@ const Login = (props: LoginProps) => {
   const [tabDirection, setTabDirection] = useState(1);
   const [authDirection, setAuthDirection] = useState(1);
   const activeTab: LoginMode =
-    !disablePatientLogin && mode !== "staff" ? "patient" : "staff";
+    disablePatientLogin || mode === "staff" ? "staff" : "patient";
 
   const openForgotPassword = () => {
     setAuthDirection(1);
@@ -146,8 +146,8 @@ const Login = (props: LoginProps) => {
 
   // Remember the last login mode
   useEffect(() => {
-    localStorage.setItem(LocalStorageKeys.loginPreference, mode);
-  }, [mode]);
+    localStorage.setItem(LocalStorageKeys.loginPreference, activeTab);
+  }, [activeTab]);
 
   // Send OTP Mutation
   const { mutate: sendOtp, isPending: sendOtpPending } = useMutation({
@@ -370,8 +370,8 @@ const Login = (props: LoginProps) => {
               animate={{ opacity: 1, scale: 1 }}
               className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
             >
-              <span className="size-1.5 rounded-full bg-[#3a9bd0] animate-pulse" />
-              Activo
+              <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
+              {t("active")}
             </motion.span>
           )}
         </div>
@@ -415,7 +415,7 @@ const Login = (props: LoginProps) => {
             onChange={handleChange}
             onKeyDown={checkCapsLock}
             onKeyUp={checkCapsLock}
-            placeholder="Ej. care-doctor"
+            placeholder={t("login_username_placeholder")}
             className="w-full h-full pr-3 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 border-0 ring-0 focus:ring-0 focus:border-0 focus:outline-none focus-visible:ring-0 focus-visible:outline-none shadow-none"
           />
         </motion.div>
@@ -442,8 +442,8 @@ const Login = (props: LoginProps) => {
               animate={{ opacity: 1, scale: 1 }}
               className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
             >
-              <span className="size-1.5 rounded-full bg-[#3a9bd0] animate-pulse" />
-              Seguro
+              <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
+              {t("login_field_secure")}
             </motion.span>
           )}
         </div>
@@ -512,7 +512,7 @@ const Login = (props: LoginProps) => {
             animate={{ opacity: 1, y: 0 }}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-medium"
           >
-            <span>⚠️ Bloqueo de Mayúsculas activo</span>
+            <span>{t("login_caps_lock_active")}</span>
           </motion.div>
         )}
         {errors.password && (
@@ -682,13 +682,13 @@ const Login = (props: LoginProps) => {
                                 />
                               )}
                               <span className="relative z-10 inline-flex items-center justify-center gap-1.5 min-w-0">
-                                <User className="size-3.5 shrink-0 text-[#3a9bd0]" />
-                                <span className="truncate">Paciente</span>
+                                <User className="size-3.5 shrink-0 text-[#00a3ff]" />
+                                <span className="truncate">{t("patient")}</span>
                               </span>
                             </TabsTrigger>
                           )}
                           <TabsTrigger
-                            className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#246a92] data-[state=active]:shadow-none transition-colors select-none"
+                            className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#0076be] data-[state=active]:shadow-none transition-colors select-none"
                             value="staff"
                           >
                             {activeTab === "staff" && (
@@ -703,9 +703,9 @@ const Login = (props: LoginProps) => {
                               />
                             )}
                             <span className="relative z-10 inline-flex items-center justify-center gap-1.5 min-w-0">
-                              <UserCheck className="size-3.5 shrink-0 text-[#3a9bd0]" />
+                              <UserCheck className="size-3.5 shrink-0 text-[#00a3ff]" />
                               <span className="truncate">
-                                Personal de Salud
+                                {t("login_staff_tab")}
                               </span>
                             </span>
                           </TabsTrigger>
@@ -753,8 +753,8 @@ const Login = (props: LoginProps) => {
                                         animate={{ opacity: 1, scale: 1 }}
                                         className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
                                       >
-                                        <span className="size-1.5 rounded-full bg-[#3a9bd0] animate-pulse" />
-                                        Activo
+                                        <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
+                                        {t("active")}
                                       </motion.span>
                                     )}
                                   </div>
@@ -795,12 +795,11 @@ const Login = (props: LoginProps) => {
                                         setOtpValidationError("");
                                       }}
                                       disabled={isOtpSent}
-                                      placeholder="Ej. 412 123 4567"
+                                      placeholder={t("login_phone_placeholder")}
                                     />
                                   </motion.div>
                                   <p className="text-[11px] text-slate-400">
-                                    Ingrese su número sin el 0 inicial (ej. 412,
-                                    414, 416, 424).
+                                    {t("login_phone_helper")}
                                   </p>
                                   {otpError && (
                                     <p className="text-xs text-red-500">
@@ -930,9 +929,18 @@ const Login = (props: LoginProps) => {
             </CardContent>
           </Card>
 
-          <LanguageSelectorLogin />
+          <div className="flex flex-col items-center gap-2 pt-1">
+            <Link
+              href="/descargar-app"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#00a3ff]/30 bg-white/90 px-4 py-2 text-xs font-semibold text-[#03254c] shadow-xs hover:bg-[#00a3ff]/10 hover:border-[#00a3ff]/60 transition-colors"
+            >
+              <span>Descargar SIGMED APP MÓVIL (Android)</span>
+              <ArrowRight className="size-3.5 text-[#00a3ff]" />
+            </Link>
+            <LanguageSelectorLogin />
+          </div>
           <p className="text-center text-[11px] font-medium text-white/80 md:hidden pt-1 pb-2">
-            MPPS · IVSS · Dirección de Salud Regional
+            {t("login_regional_footer")}
           </p>
         </motion.div>
       </div>

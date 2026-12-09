@@ -27,6 +27,7 @@ import Page from "@/components/Common/Page";
 
 import query from "@/Utils/request/query";
 import AdminOrganizationNavbar from "@/pages/Admin/organizations/components/AdminOrganizationNavbar";
+import { OrganizationResponsibleSummary } from "@/pages/Organization/components/OrganizationResponsibleSummary";
 import RoleOrganizationConnections from "@/pages/Organization/components/RoleOrganizationConnections";
 import {
   Organization,
@@ -300,16 +301,28 @@ export default function AdminOrganizationList({
               >
                 {organizationId && org && (
                   <>
-                    <div className="flex items-center">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <h2 className="text-xl font-semibold">{org.name}</h2>
+                      <AdminOrganizationFormSheet
+                        organizationType={organizationType}
+                        parentId={org.parent?.id}
+                        org={org}
+                      />
                     </div>
-                    <div className="mt-2">
-                      {org.description && (
+                    {org.description && (
+                      <div className="mt-2">
                         <p className="text-sm text-gray-500 break-all whitespace-normal">
                           {org.description}
                         </p>
-                      )}
-                    </div>
+                      </div>
+                    )}
+                    {org.responsible && (
+                      <OrganizationResponsibleSummary
+                        responsible={org.responsible}
+                        variant="detailed"
+                        className="mt-3"
+                      />
+                    )}
                   </>
                 )}
                 <div className="mt-4">

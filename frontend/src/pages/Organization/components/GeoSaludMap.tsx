@@ -35,11 +35,19 @@ import {
 import useBreakpoints from "@/hooks/useBreakpoints";
 
 import {
+  TRAFFIC_LIGHT_META,
+  TRAFFIC_LIGHT_ORDER,
+  TrafficLightStatus,
+} from "@/types/indicators/thresholds";
+
+import {
   clusterFacilities,
   FACILITY_CATEGORY_META,
   FACILITY_CATEGORY_ORDER,
   FacilityCategoryId,
+  GeoSaludColorMode,
   GeoSaludFacilityItem,
+  getMarkerVisualMeta,
   LocatedGeoSaludFacility,
   MAP_STYLE_OPTIONS,
   MAP_TILE_PROVIDERS,
@@ -85,6 +93,8 @@ interface GeoSaludMapProps {
   onContainerResize: (width: number, height: number) => void;
   isLoading: boolean;
   isFetching: boolean;
+  colorMode?: GeoSaludColorMode;
+  facilityStatusMap?: Map<string, TrafficLightStatus>;
   children?: React.ReactNode;
   className?: string;
 }
@@ -103,6 +113,8 @@ export function GeoSaludMap({
   onContainerResize,
   isLoading,
   isFetching,
+  colorMode = "category",
+  facilityStatusMap,
   children,
   className,
 }: GeoSaludMapProps) {
@@ -144,6 +156,21 @@ export function GeoSaludMap({
   );
 
   const legendEntries = useMemo(() => {
+    if (colorMode === "metrics") {
+      const counts = new Map<TrafficLightStatus, number>();
+      for (const item of locatedItems) {
+        const status = facilityStatusMap?.get(item.facility.id) ?? "gray";
+        counts.set(status, (counts.get(status) ?? 0) + 1);
+      }
+
+      return TRAFFIC_LIGHT_ORDER.map((status) => ({
+        id: status,
+        bgClass: TRAFFIC_LIGHT_META[status].bgClass,
+        labelKey: TRAFFIC_LIGHT_META[status].labelKey,
+        count: counts.get(status) ?? 0,
+      }));
+    }
+
     const counts = new Map<FacilityCategoryId, number>();
     for (const item of locatedItems) {
       counts.set(item.category.id, (counts.get(item.category.id) ?? 0) + 1);
@@ -152,10 +179,12 @@ export function GeoSaludMap({
     return FACILITY_CATEGORY_ORDER.filter((categoryId) =>
       counts.has(categoryId),
     ).map((categoryId) => ({
-      meta: FACILITY_CATEGORY_META[categoryId],
+      id: categoryId,
+      bgClass: FACILITY_CATEGORY_META[categoryId].bgClass,
+      labelKey: FACILITY_CATEGORY_META[categoryId].labelKey,
       count: counts.get(categoryId) ?? 0,
     }));
-  }, [locatedItems]);
+  }, [colorMode, facilityStatusMap, locatedItems]);
 
   const currentStyleMeta =
     MAP_STYLE_OPTIONS.find((option) => option.id === mapStyle) ??
@@ -248,6 +277,11 @@ export function GeoSaludMap({
             const [dx, dy] = pixelOffset;
             const isSelected = selectedFacilityId === item.facility.id;
             const isHighlighted = activePinId === item.facility.id;
+            const markerVisual = getMarkerVisualMeta(
+              item,
+              colorMode,
+              facilityStatusMap?.get(item.facility.id),
+            );
 
             return (
               <Overlay
@@ -296,7 +330,7 @@ export function GeoSaludMap({
                         aria-hidden="true"
                         className={cn(
                           "absolute top-0.5 size-9 animate-ping rounded-full opacity-45",
-                          item.category.bgClass,
+                          markerVisual.bgClass,
                         )}
                       />
                     )}
@@ -304,8 +338,8 @@ export function GeoSaludMap({
                     <span
                       className={cn(
                         "group-focus-visible:ring-primary-500/60 relative flex size-9 items-center justify-center rounded-full border-2 border-white text-white shadow-md transition-shadow group-focus-visible:ring-4",
-                        item.category.bgClass,
-                        isSelected && cn("ring-4", item.category.pinRingClass),
+                        markerVisual.bgClass,
+                        isSelected && cn("ring-4", markerVisual.pinRingClass),
                       )}
                     >
                       <CategoryPinIcon
@@ -318,7 +352,7 @@ export function GeoSaludMap({
                       aria-hidden="true"
                       className={cn(
                         "-mt-1.5 size-2.5 rotate-45 border-r-2 border-b-2 border-white shadow-xs",
-                        item.category.bgClass,
+                        markerVisual.bgClass,
                       )}
                     />
                   </button>
@@ -462,7 +496,11 @@ export function GeoSaludMap({
             aria-expanded={legendExpanded}
             className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs font-semibold text-gray-800"
           >
-            <span>{t("geosalud_legend")}</span>
+            <span>
+              {colorMode === "metrics"
+                ? t("geosalud_legend_metrics")
+                : t("geosalud_legend")}
+            </span>
             {legendExpanded ? (
               <ChevronDown className="size-3.5 text-gray-500" />
             ) : (
@@ -472,9 +510,9 @@ export function GeoSaludMap({
 
           {legendExpanded && (
             <div className="space-y-1.5 border-t border-gray-200/70 px-3 py-2">
-              {legendEntries.map(({ meta, count }) => (
+              {legendEntries.map((entry) => (
                 <div
-                  key={meta.id}
+                  key={entry.id}
                   className="flex items-center justify-between gap-3 text-[11px]"
                 >
                   <span className="flex min-w-0 items-center gap-2 text-gray-700">
@@ -482,13 +520,13 @@ export function GeoSaludMap({
                       aria-hidden="true"
                       className={cn(
                         "size-2.5 shrink-0 rounded-full",
-                        meta.bgClass,
+                        entry.bgClass,
                       )}
                     />
-                    <span className="truncate">{t(meta.labelKey)}</span>
+                    <span className="truncate">{t(entry.labelKey)}</span>
                   </span>
                   <span className="shrink-0 font-semibold text-gray-500 tabular-nums">
-                    {count}
+                    {entry.count}
                   </span>
                 </div>
               ))}
