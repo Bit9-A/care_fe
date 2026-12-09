@@ -16,7 +16,12 @@ import {
   sendHeartbeat,
   UnauthorizedDeviceError,
 } from "./api";
-import { playCallChime } from "./chime";
+import {
+  announceTurnVoice,
+  isAudioUnlocked,
+  playCallChime,
+  unlockAudio,
+} from "./chime";
 import { buildDemoSnapshot, DEMO_ACCESS_CODE, DEMO_CREDENTIALS } from "./demo";
 import type { TvCredentials, TvSnapshot } from "./types";
 
@@ -61,6 +66,14 @@ export function App() {
   const [pinInput, setPinInput] = useState("");
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isDemoMode, setIsDemoMode] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sigmed_tv_sound") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() => isAudioUnlocked());
 
   const etagRef = useRef<string | null>(null);
   const lastCallIdRef = useRef<string | null>(null);
@@ -76,6 +89,26 @@ export function App() {
   useEffect(() => {
     const id = window.setInterval(() => setClock(new Date()), 15000);
     return () => window.clearInterval(id);
+  }, []);
+
+  // Desbloqueo automático de audio en la primera interacción (tap o control remoto)
+  useEffect(() => {
+    const tryUnlock = async () => {
+      const ok = await unlockAudio();
+      if (ok) {
+        setAudioUnlocked(true);
+      }
+    };
+    void tryUnlock();
+    const onInteract = () => {
+      void tryUnlock();
+    };
+    window.addEventListener("pointerdown", onInteract, { passive: true });
+    window.addEventListener("keydown", onInteract, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", onInteract);
+      window.removeEventListener("keydown", onInteract);
+    };
   }, []);
 
   // Secuencia oculta para cerrar sesión (Enter/OK x5 o Ctrl+Shift+A)
@@ -248,7 +281,16 @@ export function App() {
                 setPageIndex(Math.floor(idx / pCount));
               }
             }
-            playCallChime();
+            if (soundEnabled) {
+              playCallChime();
+              if (res.data.priority) {
+                announceTurnVoice({
+                  token: res.data.priority.token,
+                  specialty: res.data.priority.specialty,
+                  room: res.data.priority.room,
+                });
+              }
+            }
           }
         }
       } catch (err) {
@@ -472,6 +514,37 @@ export function App() {
             </div>
           </div>
           <div className="tv-meta">
+            <button
+              type="button"
+              className={`tv-sound-btn ${!soundEnabled ? "tv-sound-btn--muted" : audioUnlocked ? "tv-sound-btn--active" : ""}`}
+              onClick={async () => {
+                const nextEnabled = audioUnlocked ? !soundEnabled : true;
+                setSoundEnabled(nextEnabled);
+                try {
+                  localStorage.setItem("sigmed_tv_sound", String(nextEnabled));
+                } catch {
+                  // Ignorar si localStorage falla
+                }
+                if (nextEnabled) {
+                  const ok = await unlockAudio();
+                  setAudioUnlocked(ok);
+                  playCallChime();
+                }
+              }}
+              title={
+                !soundEnabled
+                  ? "Sonido silenciado (clic para activar)"
+                  : audioUnlocked
+                    ? "Sonido activo (clic para silenciar)"
+                    : "Clic para activar sonido de llamado"
+              }
+            >
+              {!soundEnabled
+                ? "🔇 Silencio"
+                : audioUnlocked
+                  ? "🔊 Sonido"
+                  : "🔔 Activar audio"}
+            </button>
             {totalPages > 1 && (
               <div className="tv-dots" aria-hidden="true">
                 {Array.from({ length: totalPages }).map((_, idx) => (
@@ -538,19 +611,35 @@ export function App() {
                     )}
                   </div>
 
-                  <div className="tv-card__now-box">
+                  <div
+                    className={`tv-card__now-box ${
+                      spec.now_calling
+                        ? spec.now_calling.status === "LLAMADO"
+                          ? "tv-card__now-box--calling"
+                          : "tv-card__now-box--consult"
+                        : ""
+                    }`}
+                  >
+                    <div className="tv-card__section-label">
+                      <span>TURNO ACTUAL</span>
+                      {spec.now_calling && (
+                        <span
+                          className={`tv-status-badge ${
+                            spec.now_calling.status === "EN_CONSULTA"
+                              ? "tv-status-badge--consult"
+                              : ""
+                          }`}
+                        >
+                          {spec.now_calling.status === "LLAMADO"
+                            ? "LLAMADO"
+                            : "EN CONSULTA"}
+                        </span>
+                      )}
+                    </div>
                     {spec.now_calling ? (
                       <div className="tv-card__main">
                         <div className="tv-card__token-group">
                           <div className="tv-card__token">{spec.now_calling.token}</div>
-                          <span
-                            className={`tv-status-badge ${spec.now_calling.status === "EN_CONSULTA"
-                                ? "tv-status-badge--consult"
-                                : ""
-                              }`}
-                          >
-                            {spec.now_calling.status === "LLAMADO" ? "LLAMADO" : "EN CONSULTA"}
-                          </span>
                         </div>
                         {showDocDisplay && <div className="tv-card__cedula">{docDisplay}</div>}
                       </div>
@@ -563,30 +652,60 @@ export function App() {
                     )}
                   </div>
 
-                  <div className="tv-airport-board">
-                    <div className="tv-airport-header">
-                      <span>PRÓXIMOS TURNOS</span>
-                      <span>CÉDULA</span>
-                    </div>
-                    {spec.next.length === 0 ? (
-                      <div className="tv-airport-empty">Sin pacientes en espera</div>
-                    ) : (
-                      <div className="tv-airport-list">
-                        {spec.next.slice(0, snapshot?.layout.next_count ?? 5).map((n, idx) => {
-                          const nextDoc = n.id_display || n.id_masked;
-                          return (
-                            <div key={`${n.token}-${idx}`} className="tv-airport-row">
-                              <span className="tv-airport-pos">{idx + 1}.</span>
-                              <span className="tv-airport-token">{n.token}</span>
-                              <span className="tv-airport-cedula">
-                                {nextDoc && nextDoc !== "---" ? nextDoc : "—"}
+                  {(() => {
+                    const maxNext = snapshot?.layout.next_count ?? 5;
+                    const visibleNext = spec.next.slice(0, maxNext);
+                    const nextUp = visibleNext[0] ?? null;
+                    const queuedRest = visibleNext.slice(1);
+                    const nextUpDoc = nextUp ? nextUp.id_display || nextUp.id_masked : null;
+
+                    return (
+                      <div className="tv-airport-board">
+                        {nextUp ? (
+                          <div className="tv-next-spotlight">
+                            <div className="tv-next-spotlight__left">
+                              <span className="tv-next-spotlight__badge">
+                                SIGUIENTE EN PASAR
+                              </span>
+                              <span className="tv-next-spotlight__token">
+                                {nextUp.token}
                               </span>
                             </div>
-                          );
-                        })}
+                            <span className="tv-next-spotlight__cedula">
+                              {nextUpDoc && nextUpDoc !== "---" ? nextUpDoc : "—"}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="tv-airport-empty">
+                            Sin pacientes en espera
+                          </div>
+                        )}
+
+                        {queuedRest.length > 0 && (
+                          <>
+                            <div className="tv-airport-header">
+                              <span>EN ESPERA</span>
+                              <span>CÉDULA</span>
+                            </div>
+                            <div className="tv-airport-list">
+                              {queuedRest.map((n, idx) => {
+                                const nextDoc = n.id_display || n.id_masked;
+                                return (
+                                  <div key={`${n.token}-${idx + 1}`} className="tv-airport-row">
+                                    <span className="tv-airport-pos">{idx + 2}.</span>
+                                    <span className="tv-airport-token">{n.token}</span>
+                                    <span className="tv-airport-cedula">
+                                      {nextDoc && nextDoc !== "---" ? nextDoc : "—"}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })()}
                 </section>
               );
             })

@@ -138,6 +138,39 @@ body,
   color: var(--text-muted);
 }
 
+.tv-sound-btn {
+  appearance: none;
+  border: 1px solid rgba(3, 37, 76, 0.16);
+  background: rgba(255, 255, 255, 0.85);
+  color: #03254c;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  font-family: "Outfit", sans-serif;
+  font-size: clamp(0.72rem, 0.88vw, 0.92rem);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.tv-sound-btn:hover,
+.tv-sound-btn:focus-visible {
+  background: rgba(0, 163, 255, 0.12);
+  border-color: var(--accent);
+  outline: none;
+}
+
+.tv-sound-btn--active {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #065f46;
+}
+
+.tv-sound-btn--muted {
+  background: rgba(100, 116, 139, 0.14);
+  border-color: rgba(100, 116, 139, 0.3);
+  color: #475569;
+}
+
 /* Grid adaptativo (1x1, 2x1, 2x2) */
 .tv-grid {
   flex: 1;
@@ -205,10 +238,35 @@ body,
 }
 
 .tv-card__now-box {
-  padding: 0.7vh 1vw;
-  border-radius: 10px;
+  padding: 0.75vh 1vw;
+  border-radius: 12px;
   background: rgba(3, 37, 76, 0.045);
-  border: 1px solid rgba(3, 37, 76, 0.08);
+  border: 1.5px solid rgba(3, 37, 76, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35vh;
+}
+
+.tv-card__now-box--calling {
+  background: linear-gradient(135deg, rgba(0, 163, 255, 0.16), rgba(0, 118, 190, 0.08));
+  border-color: rgba(0, 163, 255, 0.55);
+  box-shadow: 0 6px 20px rgba(0, 118, 190, 0.12);
+}
+
+.tv-card__now-box--consult {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(5, 150, 105, 0.06));
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.tv-card__section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6vw;
+  font-size: clamp(0.68rem, 0.82vw, 0.85rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
 }
 
 .tv-card__main {
@@ -245,9 +303,57 @@ body,
   flex: 1;
   display: flex;
   flex-direction: column;
+  gap: 0.5vh;
   min-height: 0;
   border-top: 1px solid var(--border-subtle);
-  padding-top: 0.6vh;
+  padding-top: 0.65vh;
+}
+
+.tv-next-spotlight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8vw;
+  padding: 0.6vh 0.9vw;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(251, 191, 36, 0.1));
+  border: 1.5px solid rgba(217, 119, 6, 0.5);
+}
+
+.tv-next-spotlight__left {
+  display: flex;
+  align-items: center;
+  gap: 0.7vw;
+}
+
+.tv-next-spotlight__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: clamp(0.64rem, 0.78vw, 0.82rem);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.tv-next-spotlight__token {
+  font-family: "Outfit", sans-serif;
+  font-size: clamp(1.2rem, 1.8vw, 2rem);
+  font-weight: 800;
+  color: #78350f;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.tv-next-spotlight__cedula {
+  font-family: "Outfit", sans-serif;
+  font-size: clamp(0.95rem, 1.3vw, 1.45rem);
+  font-weight: 800;
+  color: #92400e;
+  font-variant-numeric: tabular-nums;
 }
 
 .tv-airport-header {
