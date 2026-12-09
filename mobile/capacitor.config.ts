@@ -6,7 +6,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  */
 const config: CapacitorConfig = {
   appId: "ve.gob.tachira.salud.pacientes",
-  appName: "SPNS Pacientes",
+  appName: "SIGMED",
   webDir: "dist",
   backgroundColor: "#03254c",
   server: {

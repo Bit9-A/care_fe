@@ -133,9 +133,9 @@ function IconClose() {
 function Logo() {
   return (
     <div className="brand">
-      <img src="/logo.png" alt="SPNS Táchira" className="brand-logo" />
+      <img src="/logo.png" alt="SIGMED Táchira" className="brand-logo" />
       <div>
-        <strong>SPNS</strong>
+        <strong>SIGMED</strong>
         <span>Táchira</span>
       </div>
     </div>
@@ -186,7 +186,7 @@ function DemoLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
       <div className="login-shell">
         <form className="login-card" onSubmit={submit} noValidate>
           <header className="login-header">
-            <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+            <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
             <h1>Sus citas, en su dispositivo</h1>
             <p>
               Consulte, agende y confirme su asistencia en pocos pasos. Sin
@@ -497,7 +497,7 @@ function KioskLogin({
         {step === "welcome" && (
           <section key="kiosk-welcome" className="login-card login-card--animate">
             <header className="login-header">
-              <img src="/logo.png" alt="SPNS Táchira" className="login-logo" />
+              <img src="/logo.png" alt="SIGMED Táchira" className="login-logo" />
               <h1>¡Bienvenido!</h1>
             </header>
 
@@ -1190,7 +1190,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
         {step === "welcome" && (
           <section key="welcome" className="login-card login-card--animate">
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+              <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
               <span className="login-chip">Sistema Público Nacional de Salud</span>
               <h1>Sus citas médicas</h1>
               <p>Toque una opción para comenzar:</p>
@@ -1260,7 +1260,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
             </div>
 
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+              <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
               <h1>Ingresar</h1>
               <p>Escriba su correo electrónico y su contraseña.</p>
             </header>
@@ -1596,7 +1596,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
         {step === "pick" && (
           <div className="login-card">
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+              <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
               <h1>Seleccione el paciente</h1>
               <p>Hay varios perfiles asociados a este número telefónico.</p>
             </header>
@@ -3818,7 +3818,7 @@ export default function App() {
           <div className="login-card">
             <div className="loading-box" role="status" aria-live="polite">
               <Spinner />
-              <span>Conectando con SPNS...</span>
+              <span>Conectando con SIGMED...</span>
             </div>
           </div>
         </div>

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">SPNS Pacientes</string>
-    <string name="title_activity_main">SPNS Pacientes</string>
+    <string name="app_name">SIGMED</string>
+    <string name="title_activity_main">SIGMED</string>
     <string name="package_name">ve.gob.tachira.salud.pacientes</string>
     <string name="custom_url_scheme">ve.gob.tachira.salud.pacientes</string>
 </resources>
