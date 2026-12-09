@@ -434,22 +434,22 @@ def _descriptors_from_configured(
 
 
 def _resource_display_label(res: SchedulableResource) -> tuple[str, str, str, int | None]:
+    room = res.location.name if res.location_id and res.location else "Consultorio"
     if res.healthcare_service_id and res.healthcare_service:
-        room = res.location.name if res.location_id and res.location else "Consultorio"
         return (
             f"hs:{res.healthcare_service_id}",
             res.healthcare_service.name,
             room,
             res.healthcare_service_id,
         )
-    if res.location_id and res.location:
-        name = res.location.name
-    elif res.user_id and res.user:
+    if res.user_id and res.user:
         full = f"{res.user.first_name} {res.user.last_name}".strip()
         name = full or res.user.username
+    elif res.location_id and res.location:
+        name = res.location.name
     else:
         name = "Consulta General"
-    return f"res:{res.id}", name, "Consultorio", None
+    return f"res:{res.id}", name, room, None
 
 
 def _build_specialty_descriptors(screen: TvScreen, local_today) -> list[_SpecialtyDescriptor]:
@@ -459,6 +459,52 @@ def _build_specialty_descriptors(screen: TvScreen, local_today) -> list[_Special
             "display_order", "name"
         )
     )
+    selected_location_ids = list(screen.locations.values_list("id", flat=True))
+    selected_resource_ids = list(screen.resources.values_list("id", flat=True))
+
+    if assigned and not selected_location_ids and not selected_resource_ids:
+        return _descriptors_from_configured(facility_id, assigned)
+
+    if selected_location_ids or selected_resource_ids:
+        filter_q = Q()
+        if selected_location_ids:
+            filter_q |= Q(location_id__in=selected_location_ids)
+        if selected_resource_ids:
+            filter_q |= Q(id__in=selected_resource_ids)
+
+        resources_qs = (
+            SchedulableResource.objects.select_related(
+                "healthcare_service", "location", "user"
+            )
+            .filter(facility_id=facility_id, deleted=False)
+            .filter(filter_q)
+        )
+        if assigned:
+            hs_ids = [s.healthcare_service_id for s in assigned if s.healthcare_service_id]
+            if hs_ids:
+                resources_qs = resources_qs.filter(healthcare_service_id__in=hs_ids)
+
+        grouped_custom: dict[str, _SpecialtyDescriptor] = {}
+        for res in resources_qs.order_by("id"):
+            key, name, room, hs_id = _resource_display_label(res)
+            if key in grouped_custom:
+                grouped_custom[key].resource_ids.append(res.id)
+            else:
+                grouped_custom[key] = _SpecialtyDescriptor(
+                    spec_id=key,
+                    pub_name=name,
+                    room_label=room,
+                    healthcare_service_id=hs_id,
+                    token_category_id=None,
+                    resource_ids=[res.id],
+                    avg_consult_min=15,
+                    min_consult_min=10,
+                    max_consult_min=20,
+                    basis="sala_personalizada",
+                )
+        if grouped_custom:
+            return list(grouped_custom.values())
+
     if assigned:
         return _descriptors_from_configured(facility_id, assigned)
 

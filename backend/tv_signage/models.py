@@ -39,6 +39,18 @@ class TvScreen(models.Model):
         related_name="tv_screens",
         help_text="Especialidades visibles en esta pantalla (vacío = todas las de la sede).",
     )
+    locations = models.ManyToManyField(
+        "emr.FacilityLocation",
+        blank=True,
+        related_name="tv_screens",
+        help_text="Salas o ubicaciones visibles en esta pantalla (vacío = todas).",
+    )
+    resources = models.ManyToManyField(
+        "emr.SchedulableResource",
+        blank=True,
+        related_name="tv_screens",
+        help_text="Agendas o consultorios visibles en esta pantalla (vacío = todos).",
+    )
 
     last_heartbeat_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

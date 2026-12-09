@@ -6,6 +6,7 @@ from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from care.emr.models.location import FacilityLocation
 from care.emr.models.organization import FacilityOrganizationUser
 from care.emr.models.scheduling.schedule import SchedulableResource
 from care.facility.models.facility import Facility
@@ -330,7 +331,50 @@ def _serialize_admin_screen(screen: TvScreen) -> dict:
             screen.last_heartbeat_at.isoformat() if screen.last_heartbeat_at else None
         ),
         "specialty_ids": [str(s_id) for s_id in screen.specialties.values_list("id", flat=True)],
+        "location_ids": [
+            str(ext_id) for ext_id in screen.locations.values_list("external_id", flat=True)
+        ],
+        "resource_ids": [
+            str(ext_id) for ext_id in screen.resources.values_list("external_id", flat=True)
+        ],
     }
+
+
+def _apply_screen_filters(screen: TvScreen, data: dict) -> str | None:
+    if "specialty_ids" in data:
+        spec_ids = data.get("specialty_ids") or []
+        specs = list(
+            DisplaySpecialty.objects.filter(
+                id__in=spec_ids, facility=screen.facility, is_active=True
+            )
+        )
+        if len(specs) != len(set(spec_ids)):
+            return "Una o más especialidades no pertenecen a esta sede."
+        screen.specialties.set(specs)
+
+    if "location_ids" in data:
+        loc_ids = data.get("location_ids") or []
+        locs = list(
+            FacilityLocation.objects.filter(
+                external_id__in=loc_ids, facility=screen.facility, deleted=False
+            )
+        )
+        if len(locs) != len(set(loc_ids)):
+            return "Una o más ubicaciones no pertenecen a esta sede."
+        screen.locations.set(locs)
+
+    if "resource_ids" in data:
+        res_ids = data.get("resource_ids") or []
+        resources = list(
+            SchedulableResource.objects.filter(
+                external_id__in=res_ids, facility=screen.facility, deleted=False
+            )
+        )
+        if len(resources) != len(set(res_ids)):
+            return "Una o más agendas no pertenecen a esta sede."
+        screen.resources.set(resources)
+
+    return None
 
 
 class AdminScreensListView(APIView):
@@ -339,7 +383,9 @@ class AdminScreensListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        qs = TvScreen.objects.select_related("facility").prefetch_related("specialties")
+        qs = TvScreen.objects.select_related("facility").prefetch_related(
+            "specialties", "locations", "resources"
+        )
         facility_ext = request.query_params.get("facility_id")
         if facility_ext:
             qs = qs.filter(facility__external_id=facility_ext)
@@ -383,14 +429,10 @@ class AdminScreensListView(APIView):
             idle_video_s=int(data.get("idle_video_s") or 25),
             auto_call_first=bool(data.get("auto_call_first", True)),
         )
-        spec_ids = data.get("specialty_ids") or []
-        if spec_ids:
-            specs = list(
-                DisplaySpecialty.objects.filter(
-                    id__in=spec_ids, facility=facility, is_active=True
-                )
-            )
-            screen.specialties.set(specs)
+        err = _apply_screen_filters(screen, data)
+        if err:
+            screen.delete()
+            return Response({"detail": err}, status=status.HTTP_400_BAD_REQUEST)
 
         TvAuditLog.objects.create(
             facility=facility,
@@ -409,7 +451,9 @@ class AdminScreenDetailView(APIView):
 
     def get(self, request, screen_id):
         screen = get_object_or_404(
-            TvScreen.objects.select_related("facility").prefetch_related("specialties"),
+            TvScreen.objects.select_related("facility").prefetch_related(
+                "specialties", "locations", "resources"
+            ),
             pk=screen_id,
         )
         if not _user_can_manage_facility(request.user, screen.facility):
@@ -418,7 +462,9 @@ class AdminScreenDetailView(APIView):
 
     def patch(self, request, screen_id):
         screen = get_object_or_404(
-            TvScreen.objects.select_related("facility").prefetch_related("specialties"),
+            TvScreen.objects.select_related("facility").prefetch_related(
+                "specialties", "locations", "resources"
+            ),
             pk=screen_id,
         )
         if not _user_can_manage_facility(request.user, screen.facility):
@@ -438,19 +484,9 @@ class AdminScreenDetailView(APIView):
             if field in data:
                 setattr(screen, field, data[field])
 
-        if "specialty_ids" in data:
-            spec_ids = data["specialty_ids"] or []
-            specs = list(
-                DisplaySpecialty.objects.filter(
-                    id__in=spec_ids, facility=screen.facility, is_active=True
-                )
-            )
-            if len(specs) != len(set(spec_ids)):
-                return Response(
-                    {"detail": "Una o más especialidades no pertenecen a esta sede."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            screen.specialties.set(specs)
+        err = _apply_screen_filters(screen, data)
+        if err:
+            return Response({"detail": err}, status=status.HTTP_400_BAD_REQUEST)
 
         screen.save()
         cache.delete(f"tv_snapshot:{screen.id}")
@@ -466,8 +502,33 @@ class AdminScreenDetailView(APIView):
         return Response(_serialize_admin_screen(screen))
 
 
+def _serialize_specialty(s: DisplaySpecialty) -> dict:
+    return {
+        "id": str(s.id),
+        "name": s.name,
+        "shorthand": s.shorthand,
+        "room_label": s.room_label,
+        "display_order": s.display_order,
+        "avg_consult_min": s.avg_consult_min,
+        "is_sensitive": s.is_sensitive,
+    }
+
+
+def _resource_option_name(res: SchedulableResource) -> str:
+    if res.healthcare_service_id and res.healthcare_service:
+        return res.healthcare_service.name
+    if res.user_id and res.user:
+        full = f"{res.user.first_name} {res.user.last_name}".strip()
+        if full:
+            return full
+        return res.user.username
+    if res.location_id and res.location:
+        return res.location.name
+    return f"Agenda #{res.id}"
+
+
 class AdminFacilitySpecialtiesView(APIView):
-    """GET /api/tv_signage/v1/admin/tv-citas/facilities/{facility_id}/specialties/"""
+    """GET / POST /api/tv_signage/v1/admin/tv-citas/facilities/{facility_id}/specialties/"""
 
     permission_classes = [IsAuthenticated]
 
@@ -479,17 +540,93 @@ class AdminFacilitySpecialtiesView(APIView):
         specs = DisplaySpecialty.objects.filter(
             facility=facility, is_active=True
         ).order_by("display_order", "name")
+        return Response([_serialize_specialty(s) for s in specs])
+
+    def post(self, request, facility_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response(status=status.HTTP_404_NOT_FOUND)
+
+        name = (request.data.get("name") or "").strip()
+        shorthand = (request.data.get("shorthand") or "").strip().upper()
+        room_label = (request.data.get("room_label") or "").strip() or "Consultorio"
+        if not name or not shorthand:
+            return Response(
+                {"detail": "Nombre y sigla son requeridos."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        spec = DisplaySpecialty.objects.create(
+            facility=facility,
+            name=name[:120],
+            shorthand=shorthand[:16],
+            room_label=room_label[:80],
+        )
+        return Response(_serialize_specialty(spec), status=status.HTTP_201_CREATED)
+
+
+class AdminFacilitySpecialtyDetailView(APIView):
+    """DELETE /api/tv_signage/v1/admin/tv-citas/facilities/{facility_id}/specialties/{spec_id}/"""
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, facility_id, spec_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response(status=status.HTTP_404_NOT_FOUND)
+
+        spec = get_object_or_404(DisplaySpecialty, id=spec_id, facility=facility)
+        spec.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdminFacilityOptionsView(APIView):
+    """GET /api/tv_signage/v1/admin/tv-citas/facilities/{facility_id}/options/"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, facility_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response(status=status.HTTP_404_NOT_FOUND)
+
+        specs = DisplaySpecialty.objects.filter(
+            facility=facility, is_active=True
+        ).order_by("display_order", "name")
+        locs = FacilityLocation.objects.filter(
+            facility=facility, deleted=False
+        ).order_by("name")
+        resources = (
+            SchedulableResource.objects.select_related(
+                "healthcare_service", "location", "user"
+            )
+            .filter(facility=facility, deleted=False)
+            .order_by("id")
+        )
+
         return Response(
-            [
-                {
-                    "id": str(s.id),
-                    "name": s.name,
-                    "shorthand": s.shorthand,
-                    "room_label": s.room_label,
-                    "display_order": s.display_order,
-                    "avg_consult_min": s.avg_consult_min,
-                    "is_sensitive": s.is_sensitive,
-                }
-                for s in specs
-            ]
+            {
+                "specialties": [_serialize_specialty(s) for s in specs],
+                "locations": [
+                    {
+                        "id": str(loc.external_id),
+                        "name": loc.name,
+                        "form": loc.form,
+                    }
+                    for loc in locs
+                ],
+                "resources": [
+                    {
+                        "id": str(res.external_id),
+                        "name": _resource_option_name(res),
+                        "resource_type": res.resource_type,
+                        "location_name": res.location.name if res.location_id and res.location else None,
+                        "service_name": (
+                            res.healthcare_service.name
+                            if res.healthcare_service_id and res.healthcare_service
+                            else None
+                        ),
+                    }
+                    for res in resources
+                ],
+            }
         )

@@ -56,6 +56,8 @@ interface TvScreenItem {
   auto_call_first: boolean;
   last_heartbeat_at: string | null;
   specialty_ids: string[];
+  location_ids: string[];
+  resource_ids: string[];
 }
 
 interface FacilitySpecialtyItem {
@@ -68,9 +70,31 @@ interface FacilitySpecialtyItem {
   is_sensitive: boolean;
 }
 
+interface FacilityLocationOption {
+  id: string;
+  name: string;
+  form: string;
+}
+
+interface FacilityResourceOption {
+  id: string;
+  name: string;
+  resource_type: string;
+  location_name: string | null;
+  service_name: string | null;
+}
+
+interface FacilityTvOptionsResponse {
+  specialties: FacilitySpecialtyItem[];
+  locations: FacilityLocationOption[];
+  resources: FacilityResourceOption[];
+}
+
 export function TvCitasSettings({ facilityId }: { facilityId: string }) {
   const [screens, setScreens] = useState<TvScreenItem[]>([]);
   const [specialties, setSpecialties] = useState<FacilitySpecialtyItem[]>([]);
+  const [locations, setLocations] = useState<FacilityLocationOption[]>([]);
+  const [resources, setResources] = useState<FacilityResourceOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [linkCodes, setLinkCodes] = useState<
@@ -85,21 +109,39 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
   const [newCode, setNewCode] = useState("");
   const [creating, setCreating] = useState(false);
 
+  // Crear nueva especialidad TV
+  const [specName, setSpecName] = useState("");
+  const [specShorthand, setSpecShorthand] = useState("");
+  const [specRoom, setSpecRoom] = useState("");
+  const [creatingSpec, setCreatingSpec] = useState(false);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [screensRes, specsRes] = await Promise.all([
+      const [screensRes, optionsRes] = await Promise.all([
         tvApiRequest<TvScreenItem[]>(
           `/api/tv_signage/v1/admin/tv-citas/screens/?facility_id=${facilityId}`,
           { method: "GET" },
         ),
-        tvApiRequest<FacilitySpecialtyItem[]>(
-          `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/specialties/`,
+        tvApiRequest<FacilityTvOptionsResponse>(
+          `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/options/`,
           { method: "GET" },
         ),
       ]);
-      if (screensRes.data) setScreens(screensRes.data);
-      if (specsRes.data) setSpecialties(specsRes.data);
+      if (screensRes.data) {
+        setScreens(
+          screensRes.data.map((s) => ({
+            ...s,
+            location_ids: s.location_ids || [],
+            resource_ids: s.resource_ids || [],
+          })),
+        );
+      }
+      if (optionsRes.data) {
+        setSpecialties(optionsRes.data.specialties || []);
+        setLocations(optionsRes.data.locations || []);
+        setResources(optionsRes.data.resources || []);
+      }
     } catch {
       toast.error("No se pudo cargar la configuración de App TV");
     } finally {
@@ -146,12 +188,47 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
     );
   }
 
-  function toggleSpecialty(screen: TvScreenItem, specId: string) {
-    const exists = screen.specialty_ids.includes(specId);
+  function toggleSelection(
+    screen: TvScreenItem,
+    field: "specialty_ids" | "location_ids" | "resource_ids",
+    itemId: string,
+  ) {
+    const current = screen[field] || [];
+    const exists = current.includes(itemId);
     const updated = exists
-      ? screen.specialty_ids.filter((id) => id !== specId)
-      : [...screen.specialty_ids, specId];
-    updateLocalScreen(screen.id, { specialty_ids: updated });
+      ? current.filter((id) => id !== itemId)
+      : [...current, itemId];
+    updateLocalScreen(screen.id, { [field]: updated });
+  }
+
+  async function handleCreateSpecialty(e: React.FormEvent) {
+    e.preventDefault();
+    if (!specName.trim() || !specShorthand.trim()) return;
+    setCreatingSpec(true);
+    try {
+      const res = await tvApiRequest<FacilitySpecialtyItem>(
+        `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/specialties/`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: specName.trim(),
+            shorthand: specShorthand.trim().toUpperCase(),
+            room_label: specRoom.trim() || "Consultorio",
+          }),
+        },
+      );
+      if (res.data) {
+        setSpecialties((prev) => [...prev, res.data!]);
+        setSpecName("");
+        setSpecShorthand("");
+        setSpecRoom("");
+        toast.success("Especialidad / sala TV agregada");
+      }
+    } catch {
+      toast.error("No se pudo agregar la especialidad TV");
+    } finally {
+      setCreatingSpec(false);
+    }
   }
 
   async function handleSaveScreen(screen: TvScreenItem) {
@@ -170,6 +247,8 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
             idle_video_s: Number(screen.idle_video_s) || 25,
             is_active: screen.is_active,
             specialty_ids: screen.specialty_ids,
+            location_ids: screen.location_ids,
+            resource_ids: screen.resource_ids,
           }),
         },
       );
@@ -283,6 +362,64 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
               </div>
               <Button type="submit" disabled={creating} className="w-full sm:w-auto">
                 {creating ? "Creando..." : "Crear pantalla TV"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Agregar especialidad / etiqueta de sala para TV
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleCreateSpecialty}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end"
+            >
+              <div className="space-y-2">
+                <Label htmlFor="tv-spec-name" className="block leading-snug">
+                  Nombre especialidad
+                </Label>
+                <Input
+                  id="tv-spec-name"
+                  placeholder="Ej. Medicina General"
+                  value={specName}
+                  onChange={(e) => setSpecName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="tv-spec-shorthand" className="block leading-snug">
+                  Sigla
+                </Label>
+                <Input
+                  id="tv-spec-shorthand"
+                  placeholder="Ej. MG"
+                  value={specShorthand}
+                  onChange={(e) => setSpecShorthand(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="tv-spec-room" className="block leading-snug">
+                  Sala / Consultorio
+                </Label>
+                <Input
+                  id="tv-spec-room"
+                  placeholder="Ej. Consultorio 1"
+                  value={specRoom}
+                  onChange={(e) => setSpecRoom(e.target.value)}
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={creatingSpec}
+                className="w-full sm:w-auto"
+              >
+                {creatingSpec ? "Agregando..." : "Agregar especialidad"}
               </Button>
             </form>
           </CardContent>
@@ -420,16 +557,89 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
                       </div>
                     </div>
 
+                    {locations.length > 0 && (
+                      <div>
+                        <Label className="mb-2 block">
+                          Salas / Ubicaciones visibles en esta TV{" "}
+                          <span className="font-normal text-gray-500">
+                            (opcional: filtra por consultorio o sala física)
+                          </span>
+                        </Label>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                          {locations.map((loc) => {
+                            const checked = screen.location_ids.includes(loc.id);
+                            return (
+                              <label
+                                key={loc.id}
+                                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+                                  checked
+                                    ? "border-sky-500 bg-sky-50 font-medium text-sky-900"
+                                    : "border-gray-200 bg-white text-gray-700"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleSelection(screen, "location_ids", loc.id)
+                                  }
+                                />
+                                <span className="truncate">{loc.name}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {resources.length > 0 && (
+                      <div>
+                        <Label className="mb-2 block">
+                          Agendas / Consultorios visibles en esta TV{" "}
+                          <span className="font-normal text-gray-500">
+                            (si no marcas ninguno ni especialidades, muestra toda la sede)
+                          </span>
+                        </Label>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                          {resources.map((res) => {
+                            const checked = screen.resource_ids.includes(res.id);
+                            return (
+                              <label
+                                key={res.id}
+                                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+                                  checked
+                                    ? "border-sky-500 bg-sky-50 font-medium text-sky-900"
+                                    : "border-gray-200 bg-white text-gray-700"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleSelection(screen, "resource_ids", res.id)
+                                  }
+                                />
+                                <span className="truncate">
+                                  {res.name}
+                                  {res.location_name ? ` (${res.location_name})` : ""}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     <div>
                       <Label className="mb-2 block">
                         Especialidades visibles en esta TV{" "}
                         <span className="font-normal text-gray-500">
-                          (si no marcas ninguna, muestra todas las de la sede)
+                          (si no marcas ninguna ni salas/agendas, muestra toda la sede)
                         </span>
                       </Label>
                       {specialties.length === 0 ? (
                         <p className="text-xs text-gray-500">
-                          Sin especialidades registradas en DisplaySpecialty para esta sede.
+                          Sin especialidades registradas en DisplaySpecialty para esta sede. Podés crear una arriba o filtrar por salas/agendas.
                         </p>
                       ) : (
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -447,7 +657,9 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
                                 <input
                                   type="checkbox"
                                   checked={checked}
-                                  onChange={() => toggleSpecialty(screen, spec.id)}
+                                  onChange={() =>
+                                    toggleSelection(screen, "specialty_ids", spec.id)
+                                  }
                                 />
                                 <span>
                                   {spec.shorthand} · {spec.name}
