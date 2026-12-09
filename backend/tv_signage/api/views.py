@@ -1,3 +1,6 @@
+import uuid
+from urllib.parse import parse_qs, urlparse
+
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -77,6 +80,10 @@ class QrPairingStatusView(APIView):
 
     def get(self, request, session_id):
         poll_secret = request.META.get("HTTP_X_POLL_SECRET", "")
+        if not poll_secret:
+            auth_header = request.META.get("HTTP_AUTHORIZATION", "").strip()
+            if auth_header.lower().startswith("poll "):
+                poll_secret = auth_header[5:].strip()
         try:
             data = poll_qr_pairing_session(str(session_id), poll_secret)
         except EnrollmentError as exc:
@@ -251,7 +258,14 @@ class AdminScreenPairQrView(APIView):
             request.data.get("qr_payload") or request.data.get("session_id") or ""
         ).strip()
         session_id = raw_qr.removeprefix("sigmed-tv:").strip()
-        if not session_id:
+        if "://" in session_id:
+            parsed = urlparse(session_id)
+            qs = parse_qs(parsed.query)
+            candidate = (qs.get("session") or qs.get("qr") or [""])[0].strip()
+            session_id = candidate.removeprefix("sigmed-tv:").strip()
+        try:
+            uuid.UUID(session_id)
+        except (ValueError, TypeError):
             return Response(
                 {"detail": "Código QR inválido."},
                 status=status.HTTP_400_BAD_REQUEST,

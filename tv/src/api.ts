@@ -133,7 +133,7 @@ export async function pollQrPairingSession(
     `${API_BASE}/api/tv_signage/v1/pairing-session/${encodeURIComponent(session.session_id)}/status/`,
     {
       headers: {
-        "X-Poll-Secret": session.poll_secret,
+        Authorization: `Poll ${session.poll_secret}`,
       },
     },
   );
