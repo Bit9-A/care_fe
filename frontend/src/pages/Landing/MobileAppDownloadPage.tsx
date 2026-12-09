@@ -48,7 +48,7 @@ export function MobileAppDownloadPage() {
           <div className="flex items-center gap-3 min-w-0">
             <img
               src="/images/logo-spns.png"
-              alt="SPNS Táchira"
+              alt="SIGMED Táchira"
               className="h-9 w-auto shrink-0 object-contain"
             />
             <div className="hidden sm:block h-6 w-px bg-slate-200" />
@@ -144,7 +144,7 @@ export function MobileAppDownloadPage() {
                 </h2>
                 <img
                   src="/images/logo-spns-mark.png"
-                  alt="Marca SPNS"
+                  alt="Marca SIGMED"
                   className="h-7 w-7 object-contain opacity-90"
                 />
               </div>
@@ -196,7 +196,7 @@ export function MobileAppDownloadPage() {
       <footer className="border-t border-slate-200/80 bg-white py-4 px-4 sm:px-6">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            SPNS Táchira · Sistema Público Nacional de Salud
+            SIGMED Táchira · Sistema Público Nacional de Salud
           </span>
           <span>SIGMED APP MÓVIL · Versión Android</span>
         </div>

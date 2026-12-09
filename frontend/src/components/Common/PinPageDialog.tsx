@@ -52,7 +52,8 @@ function PinPageDialog({ url }: PinPageDialogProps) {
   useEffect(() => {
     if (open) {
       // Try to get a sensible default title from the page
-      const pageTitle = document.title?.replace(" | CARE", "") || "";
+      const pageTitle =
+        document.title?.replace(" | SIGMED", "").replace(" | CARE", "") || "";
       setTitle(pageTitle);
       setIncludeQueryParams(false);
     }

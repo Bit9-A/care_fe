@@ -79,7 +79,7 @@ export function LoadingAnimationSvg({ className }: { className?: string }) {
 
       <div className="flex flex-col items-center gap-1">
         <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-[#246a92] font-display">
-          SPNS Táchira
+          SIGMED Táchira
         </span>
         <p className="text-center text-xs font-medium tracking-wider text-slate-500">
           {t("loading_animation_text", "Cargando sistema")}
