@@ -358,7 +358,11 @@ export function App() {
       <main className="enroll-screen">
         <div className="enroll-card enroll-card--wide">
           <div className="enroll-header">
-            <img className="enroll-logo" src="/logo.png" alt="SIGMED Táchira" />
+            <img
+              className="enroll-logo"
+              src={`${import.meta.env.BASE_URL}logo.png`}
+              alt="SIGMED Táchira"
+            />
             <h1>SIGMED Táchira · TV Citas</h1>
             <p>
               Vincula esta pantalla escaneando el código QR desde SIGMED o ingresando el código de 6 caracteres.
@@ -440,7 +444,11 @@ export function App() {
               title="Opciones de pantalla / Cerrar sesión"
               aria-label="Abrir opciones de pantalla SIGMED"
             >
-              <img src="/logo.png" alt="SIGMED" className="tv-logo-img" />
+              <img
+                src={`${import.meta.env.BASE_URL}logo.png`}
+                alt="SIGMED"
+                className="tv-logo-img"
+              />
             </button>
             <div>
               <div className="tv-brand__title">{creds.screen.facility_name}</div>
@@ -612,7 +620,11 @@ export function App() {
         >
           <div className="admin-modal__box">
             <div className="admin-modal__header">
-              <img src="/logo.png" alt="SIGMED" className="admin-modal__logo" />
+              <img
+                src={`${import.meta.env.BASE_URL}logo.png`}
+                alt="SIGMED"
+                className="admin-modal__logo"
+              />
               <div>
                 <h2 id="tv-modal-title">Opciones de pantalla</h2>
                 <span className="admin-modal__sub">Control de vinculación SIGMED</span>
