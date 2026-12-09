@@ -13,6 +13,7 @@ class InventoryItemStatusOptions(str, Enum):
     active = "active"
     inactive = "inactive"
     entered_in_error = "entered_in_error"
+    quarantined = "quarantined"
 
 
 class BaseInventoryItemSpec(EMRResource):
@@ -24,6 +25,8 @@ class BaseInventoryItemSpec(EMRResource):
     id: UUID4 | None = None
 
     status: InventoryItemStatusOptions
+    status_reason: str | None = None
+    status_note: str | None = None
 
 
 class InventoryItemWriteSpec(BaseInventoryItemSpec):
@@ -36,12 +39,14 @@ class InventoryItemReadSpec(BaseInventoryItemSpec):
     net_content: Decimal = Field(max_digits=20, decimal_places=0)
     product: dict
     location: dict
+    analytics: dict | None = None
 
     @classmethod
     def perform_extra_serialization(cls, mapping, obj):
         mapping["id"] = obj.external_id
         mapping["product"] = ProductReadSpec.serialize(obj.product).to_json()
         mapping["location"] = FacilityLocationListSpec.serialize(obj.location).to_json()
+        mapping["analytics"] = getattr(obj, "_analytics", None)
 
 
 class InventoryItemRetrieveSpec(InventoryItemReadSpec):
