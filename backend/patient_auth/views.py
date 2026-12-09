@@ -13,10 +13,12 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
+from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from care.facility.models import Facility
 from care.emr.models.scheduling import (
     Schedule,
     Token,
@@ -269,6 +271,70 @@ class AgendaFacilitiesView(APIView):
             .distinct()
         )
         return Response({"results": [str(fid) for fid in facility_ids if fid]})
+
+
+class FacilitySpecialtiesView(APIView):
+    """Public specialties (grouped practitioners) with open agenda at a facility."""
+
+    authentication_classes = []
+    permission_classes = []
+
+    @staticmethod
+    def _label(name: str) -> str:
+        cleaned = (name or "").strip()
+        for prefix in ("Consulta de ", "Consulta ", "Consultas de "):
+            if cleaned.lower().startswith(prefix.lower()):
+                cleaned = cleaned[len(prefix):].strip()
+                break
+        lowered = cleaned.lower()
+        if lowered in {"medica", "médica", "medicina", "medicina general"}:
+            return "Medicina General"
+        if not cleaned:
+            return "Consulta médica"
+        return cleaned[:1].upper() + cleaned[1:]
+
+    def get(self, request, facility_external_id):
+        facility = get_object_or_404(Facility, external_id=facility_external_id)
+        today = timezone.localdate()
+        schedules = (
+            Schedule.objects.filter(
+                resource__facility=facility,
+                is_public=True,
+                valid_to__date__gte=today,
+                availability__slot_type="appointment",
+            )
+            .select_related("resource__user")
+            .distinct()
+        )
+
+        grouped: dict[str, list[dict]] = {}
+        seen: set[tuple[str, str]] = set()
+        for schedule in schedules:
+            user = schedule.resource.user if schedule.resource else None
+            if not user:
+                continue
+            label = self._label(schedule.name)
+            user_key = str(user.external_id)
+            if (label, user_key) in seen:
+                continue
+            seen.add((label, user_key))
+            full_name = " ".join(
+                part
+                for part in [user.prefix, user.first_name, user.last_name]
+                if part
+            ).strip()
+            grouped.setdefault(label, []).append(
+                {"id": user_key, "name": full_name or user.username}
+            )
+
+        return Response(
+            {
+                "results": [
+                    {"name": label, "practitioners": docs}
+                    for label, docs in sorted(grouped.items())
+                ]
+            }
+        )
 
 
 class PasswordLoginView(APIView):
