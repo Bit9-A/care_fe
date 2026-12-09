@@ -1,3 +1,4 @@
+/* eslint-disable i18next/no-literal-string */
 import careConfig from "@careConfig";
 import { useMutation } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
@@ -5,11 +6,18 @@ import { Link, useQueryParams } from "raviger";
 import { useEffect, useState } from "react";
 import ReCaptcha from "react-google-recaptcha";
 import { useTranslation } from "react-i18next";
-import { isValidPhoneNumber } from "react-phone-number-input";
 import { toast } from "sonner";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Eye, EyeOff, Lock, User, UserCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  User,
+  UserCheck,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -27,7 +35,6 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
-import { PhoneInput } from "@/components/ui/phone-input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { ForgotPasswordPanel } from "@/components/Auth/ForgotPasswordPanel";
@@ -48,33 +55,11 @@ import mutate from "@/Utils/request/mutate";
 import { HTTPError } from "@/Utils/request/types";
 import authApi from "@/types/auth/authApi";
 import { TokenData } from "@/types/otp/otp";
-import otpApi from "@/types/otp/otpApi";
 
 import { clearQueryPersistenceCache } from "@/Utils/request/queryClient";
 import { invalidateAllPaymentReconcilationLocationCaches } from "@/atoms/paymentReconcilationLocationAtom";
 import { clearQueuePractitionerCache } from "@/atoms/queuePractitionerAtom";
 import { AuthHero } from "./AuthHero";
-
-interface OtpLoginData {
-  phone_number: string;
-  otp: string;
-}
-
-interface OtpError {
-  type: string;
-  loc: string[];
-  msg: string;
-  input: string;
-  ctx: {
-    error: string;
-  };
-  url: string;
-}
-
-interface OtpValidationError {
-  otp?: string;
-  [key: string]: string | undefined;
-}
 
 type LoginMode = "patient" | "staff";
 
@@ -113,14 +98,24 @@ const Login = (props: LoginProps) => {
     setAuthDirection(-1);
     setForgotPassword(false);
   };
+  const [patientAuthMode, setPatientAuthMode] = useState<"password" | "otp">(
+    "password",
+  );
   const [isOtpSent, setIsOtpSent] = useState(false);
-  const [phone, setPhone] = useState("");
+  const [patientEmail, setPatientEmail] = useState("");
+  const [patientPassword, setPatientPassword] = useState("");
+  const [showPatientPassword, setShowPatientPassword] = useState(false);
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState<string>("");
   const [otpValidationError, setOtpValidationError] = useState<string>("");
   const [resendOtpCountdown, setResendOtpCountdown] = useState(0);
   const [focusedField, setFocusedField] = useState<
-    "username" | "password" | "phone" | null
+    | "username"
+    | "password"
+    | "phone"
+    | "patientEmail"
+    | "patientPassword"
+    | null
   >(null);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockActivo, setCapsLockActivo] = useState(false);
@@ -149,66 +144,124 @@ const Login = (props: LoginProps) => {
     localStorage.setItem(LocalStorageKeys.loginPreference, activeTab);
   }, [activeTab]);
 
-  // Send OTP Mutation
+  // Send Email OTP Mutation
   const { mutate: sendOtp, isPending: sendOtpPending } = useMutation({
-    mutationFn: mutate(otpApi.send),
+    mutationFn: async (data: { email: string }) => {
+      const res = await fetch(
+        `${careConfig.apiUrl}/api/patient_auth/send-email-otp/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: data.email.trim().toLowerCase() }),
+        },
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          body.detail || body.email || "No se pudo enviar el código al correo",
+        );
+      }
+      return body;
+    },
     onSuccess: () => {
       setIsOtpSent(true);
       setOtpError("");
-      toast.success(t("send_otp_success"));
+      toast.success("Código enviado a tu correo electrónico");
     },
-    onError: (error: any) => {
-      const errors = error?.data || [];
-      if (Array.isArray(errors) && errors.length > 0) {
-        const firstError = errors[0] as OtpError;
-        setOtpError(firstError.msg);
-      } else {
-        setOtpError("send_otp_error");
-      }
+    onError: (error: Error) => {
+      setOtpError(error.message || "No se pudo enviar el código al correo");
     },
   });
 
-  // Verify OTP Mutation
+  // Verify Email OTP Mutation
   const { mutate: verifyOtp, isPending: verifyOtpPending } = useMutation({
-    mutationFn: async (data: OtpLoginData) => {
-      const response = await mutate(otpApi.login, { silent: true })(data);
-      if ("errors" in response) {
-        throw response;
+    mutationFn: async (data: { email: string; otp: string }) => {
+      const res = await fetch(
+        `${careConfig.apiUrl}/api/patient_auth/verify-email-otp/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: data.email.trim().toLowerCase(),
+            otp: data.otp.trim(),
+          }),
+        },
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          body.otp || body.detail || "Código inválido o expirado",
+        );
       }
-      return response;
+      return body as {
+        access: string;
+        email?: string;
+        phone_number?: string;
+      };
     },
-    onSuccess: async (response: { access: string }) => {
-      const { access } = response;
-      if (access) {
+    onSuccess: async (response) => {
+      if (response.access) {
         setOtpValidationError("");
         const tokenData: TokenData = {
-          token: access,
-          phoneNumber: phone,
+          token: response.access,
+          phoneNumber: response.phone_number || response.email || patientEmail,
           createdAt: new Date().toISOString(),
         };
         patientLogin(tokenData, `/patient/home`);
       }
     },
-    onError: (error: any) => {
-      let errorMessage = "invalid_otp";
-      if (
-        error.cause &&
-        Array.isArray(error.cause.errors) &&
-        error.cause.errors.length > 0
-      ) {
-        const otpError = error.cause.errors.find(
-          (e: OtpValidationError) => e.otp,
-        );
-        if (otpError && otpError.otp) {
-          errorMessage = otpError.otp;
-        }
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-      setOtpValidationError(errorMessage);
-      toast.error(errorMessage);
+    onError: (error: Error) => {
+      const msg = error.message || "Código inválido";
+      setOtpValidationError(msg);
+      toast.error(msg);
     },
   });
+
+  // Patient Email + Password Login Mutation
+  const { mutate: loginPatientPassword, isPending: patientPasswordPending } =
+    useMutation({
+      mutationFn: async (data: { email: string; password: string }) => {
+        const res = await fetch(
+          `${careConfig.apiUrl}/api/patient_auth/login/`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: data.email.trim().toLowerCase(),
+              password: data.password,
+            }),
+          },
+        );
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            body.detail || body.password || "Correo o contraseña incorrectos",
+          );
+        }
+        return body as {
+          access: string;
+          email?: string;
+          phone_number?: string;
+        };
+      },
+      onSuccess: (response) => {
+        if (response.access) {
+          setOtpError("");
+          const tokenData: TokenData = {
+            token: response.access,
+            phoneNumber:
+              response.phone_number || response.email || patientEmail,
+            createdAt: new Date().toISOString(),
+          };
+          patientLogin(tokenData, `/patient/home`);
+        }
+      },
+      onError: (error: Error) => {
+        const msg = error.message || "Correo o contraseña incorrectos";
+        setOtpError(msg);
+        toast.error(msg);
+      },
+    });
 
   // Forgot Password Mutation
   const { mutate: submitForgetPassword, isPending: forgotPasswordPending } =
@@ -317,28 +370,47 @@ const Login = (props: LoginProps) => {
     }
   };
 
-  // Handle OTP flow
+  // Handle Patient Auth (email + password or email OTP)
   const handlePatientLogin = async (e: React.SubmitEvent) => {
     e.preventDefault();
+    const emailClean = patientEmail.trim().toLowerCase();
+    if (!emailClean || !emailClean.includes("@")) {
+      setOtpError("Ingresa un correo electrónico válido");
+      return;
+    }
+
+    if (patientAuthMode === "password") {
+      if (!patientPassword) {
+        setOtpError("Ingresa tu contraseña");
+        return;
+      }
+      loginPatientPassword({ email: emailClean, password: patientPassword });
+      return;
+    }
 
     if (!isOtpSent) {
-      sendOtp({ phone_number: phone });
+      sendOtp({ email: emailClean });
       setResendOtpCountdown(resendOtpTimeout);
     } else {
-      verifyOtp({ phone_number: phone, otp });
+      verifyOtp({ email: emailClean, otp });
     }
   };
 
   const resetPatientLogin = () => {
     setIsOtpSent(false);
-    setPhone("");
+    setPatientEmail("");
+    setPatientPassword("");
     setOtp("");
     setOtpError("");
     setOtpValidationError("");
   };
 
   // Loading state derived from mutations
-  const isLoading = isAuthenticating || sendOtpPending || verifyOtpPending;
+  const isLoading =
+    isAuthenticating ||
+    sendOtpPending ||
+    verifyOtpPending ||
+    patientPasswordPending;
 
   const renderStaffForm = () => (
     <motion.form
@@ -359,7 +431,7 @@ const Login = (props: LoginProps) => {
             htmlFor="username"
             className={cn(
               "text-xs font-semibold transition-colors duration-200",
-              focusedField === "username" ? "text-[#0076be]" : "text-slate-700",
+              focusedField === "username" ? "text-[#246a92]" : "text-slate-700",
             )}
           >
             {t("username")}
@@ -368,7 +440,7 @@ const Login = (props: LoginProps) => {
             <motion.span
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
             >
               <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
               {t("active")}
@@ -381,12 +453,12 @@ const Login = (props: LoginProps) => {
             scale: focusedField === "username" ? 1.008 : 1,
             boxShadow:
               focusedField === "username"
-                ? "0 0 0 3px rgba(0, 163, 255, 0.14), 0 4px 12px -2px rgba(0, 163, 255, 0.15)"
+                ? "0 0 0 3px rgba(58, 155, 208, 0.14), 0 4px 12px -2px rgba(58, 155, 208, 0.15)"
                 : "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
             borderColor: errors.username
               ? "#ef4444"
               : focusedField === "username"
-                ? "#00a3ff"
+                ? "#3a9bd0"
                 : "#e2e8f0",
             backgroundColor:
               focusedField === "username" ? "#ffffff" : "#f8fafc",
@@ -397,7 +469,7 @@ const Login = (props: LoginProps) => {
           <motion.div
             animate={{
               scale: focusedField === "username" ? 1.12 : 1,
-              color: focusedField === "username" ? "#00a3ff" : "#94a3b8",
+              color: focusedField === "username" ? "#3a9bd0" : "#94a3b8",
             }}
             transition={{ duration: 0.2 }}
             className="pl-3 pr-2 flex items-center pointer-events-none shrink-0"
@@ -431,7 +503,7 @@ const Login = (props: LoginProps) => {
             htmlFor="password"
             className={cn(
               "text-xs font-semibold transition-colors duration-200",
-              focusedField === "password" ? "text-[#0076be]" : "text-slate-700",
+              focusedField === "password" ? "text-[#246a92]" : "text-slate-700",
             )}
           >
             {t("password")}
@@ -440,7 +512,7 @@ const Login = (props: LoginProps) => {
             <motion.span
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
             >
               <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
               {t("login_field_secure")}
@@ -453,12 +525,12 @@ const Login = (props: LoginProps) => {
             scale: focusedField === "password" ? 1.008 : 1,
             boxShadow:
               focusedField === "password"
-                ? "0 0 0 3px rgba(0, 163, 255, 0.14), 0 4px 12px -2px rgba(0, 163, 255, 0.15)"
+                ? "0 0 0 3px rgba(58, 155, 208, 0.14), 0 4px 12px -2px rgba(58, 155, 208, 0.15)"
                 : "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
             borderColor: errors.password
               ? "#ef4444"
               : focusedField === "password"
-                ? "#00a3ff"
+                ? "#3a9bd0"
                 : "#e2e8f0",
             backgroundColor:
               focusedField === "password" ? "#ffffff" : "#f8fafc",
@@ -469,7 +541,7 @@ const Login = (props: LoginProps) => {
           <motion.div
             animate={{
               scale: focusedField === "password" ? 1.12 : 1,
-              color: focusedField === "password" ? "#00a3ff" : "#94a3b8",
+              color: focusedField === "password" ? "#3a9bd0" : "#94a3b8",
             }}
             transition={{ duration: 0.2 }}
             className="pl-3 pr-2 flex items-center pointer-events-none shrink-0"
@@ -496,7 +568,7 @@ const Login = (props: LoginProps) => {
             type="button"
             tabIndex={-1}
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-2 p-1 rounded-md text-slate-400 hover:text-[#00a3ff] hover:bg-[#00a3ff]/10 transition-colors"
+            className="absolute right-2 p-1 rounded-md text-slate-400 hover:text-[#3a9bd0] hover:bg-[#3a9bd0]/10 transition-colors"
           >
             {showPassword ? (
               <EyeOff className="size-4" />
@@ -531,7 +603,7 @@ const Login = (props: LoginProps) => {
           variant="link"
           type="button"
           onClick={openForgotPassword}
-          className="h-auto p-0 text-xs font-medium text-[#0076be] hover:text-[#00a3ff]"
+          className="h-auto p-0 text-xs font-medium text-[#246a92] hover:text-[#3a9bd0]"
         >
           {t("forget_password")}
         </Button>
@@ -544,7 +616,7 @@ const Login = (props: LoginProps) => {
       >
         <Button
           type="submit"
-          className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#00a3ff]/25 hover:shadow-md hover:shadow-[#00a3ff]/35 transition-all bg-[#00a3ff] hover:bg-[#008fe6] text-white"
+          className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#3a9bd0]/25 hover:shadow-md hover:shadow-[#3a9bd0]/35 transition-all bg-[#3a9bd0] hover:bg-[#2a80b0] text-white"
           disabled={isLoading}
         >
           {isLoading ? (
@@ -572,11 +644,11 @@ const Login = (props: LoginProps) => {
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           className="w-full max-w-[400px] space-y-3 my-auto"
         >
-          <Card className="group/card w-full rounded-2xl border border-white/60 md:border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(3,37,76,0.45)] md:shadow-[0_14px_45px_-8px_rgba(0,163,255,0.16),0_4px_16px_-2px_rgba(15,23,42,0.05)] hover:shadow-[0_24px_60px_-10px_rgba(0,163,255,0.26)] hover:border-[#00a3ff]/40 bg-white/95 md:bg-white backdrop-blur-xl overflow-hidden transition-all duration-300">
+          <Card className="group/card w-full rounded-2xl border border-white/60 md:border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(3,37,76,0.45)] md:shadow-[0_14px_45px_-8px_rgba(58, 155, 208,0.16),0_4px_16px_-2px_rgba(15,23,42,0.05)] hover:shadow-[0_24px_60px_-10px_rgba(58, 155, 208,0.26)] hover:border-[#3a9bd0]/40 bg-white/95 md:bg-white backdrop-blur-xl overflow-hidden transition-all duration-300">
             <CardHeader className="space-y-1 px-6 pt-5 pb-3 items-center text-center">
               <motion.img
                 src="/images/LogoRAG.png"
-                alt="Logo SPNS Táchira"
+                alt="Logo SIGMED"
                 initial={{ opacity: 0, scale: 0.88 }}
                 animate={{ opacity: 1, scale: 1 }}
                 whileHover={{ scale: 1.07, rotate: 1.5 }}
@@ -667,7 +739,7 @@ const Login = (props: LoginProps) => {
                         <TabsList className="grid grid-cols-2 w-full h-10 p-1 bg-slate-100 rounded-xl mb-4 border border-slate-200/80">
                           {!disablePatientLogin && (
                             <TabsTrigger
-                              className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#0076be] data-[state=active]:shadow-none transition-colors select-none"
+                              className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#246a92] data-[state=active]:shadow-none transition-colors select-none"
                               value="patient"
                             >
                               {activeTab === "patient" && (
@@ -737,116 +809,148 @@ const Login = (props: LoginProps) => {
                                 <div className="space-y-1.5">
                                   <div className="flex items-center justify-between">
                                     <Label
-                                      htmlFor="phone"
+                                      htmlFor="patient-email"
                                       className={cn(
                                         "text-xs font-semibold transition-colors duration-200",
-                                        focusedField === "phone"
-                                          ? "text-[#0076be]"
+                                        focusedField === "patientEmail"
+                                          ? "text-[#246a92]"
                                           : "text-slate-700",
                                       )}
                                     >
-                                      {t("phone_number")}
+                                      Correo electrónico
                                     </Label>
-                                    {focusedField === "phone" && (
-                                      <motion.span
-                                        initial={{ opacity: 0, scale: 0.85 }}
-                                        animate={{ opacity: 1, scale: 1 }}
-                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
-                                      >
-                                        <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
-                                        {t("active")}
-                                      </motion.span>
-                                    )}
                                   </div>
-                                  <motion.div
-                                    animate={{
-                                      scale:
-                                        focusedField === "phone" ? 1.008 : 1,
-                                      boxShadow:
-                                        focusedField === "phone"
-                                          ? "0 0 0 3px rgba(0, 163, 255, 0.14), 0 4px 12px -2px rgba(0, 163, 255, 0.15)"
-                                          : "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
-                                      borderColor: otpError
-                                        ? "#ef4444"
-                                        : focusedField === "phone"
-                                          ? "#00a3ff"
-                                          : "#e2e8f0",
-                                      backgroundColor:
-                                        focusedField === "phone"
-                                          ? "#ffffff"
-                                          : "#f8fafc",
-                                    }}
-                                    transition={{
-                                      duration: 0.2,
-                                      ease: "easeOut",
-                                    }}
-                                    onFocus={() => setFocusedField("phone")}
-                                    onBlur={() => setFocusedField(null)}
-                                    className="relative flex items-center rounded-xl border overflow-hidden h-10"
-                                  >
-                                    <PhoneInput
-                                      id="phone"
-                                      name="phone"
-                                      embedded
-                                      value={phone}
-                                      onChange={(value) => {
-                                        setPhone(value ?? "");
+                                  <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-3 gap-2">
+                                    <Mail className="size-4 text-slate-400 shrink-0" />
+                                    <input
+                                      id="patient-email"
+                                      name="patient-email"
+                                      type="email"
+                                      required
+                                      autoComplete="email"
+                                      placeholder="correo@ejemplo.com"
+                                      disabled={
+                                        patientAuthMode === "otp" && isOtpSent
+                                      }
+                                      value={patientEmail}
+                                      onFocus={() =>
+                                        setFocusedField("patientEmail")
+                                      }
+                                      onBlur={() => setFocusedField(null)}
+                                      onChange={(e) => {
+                                        setPatientEmail(e.target.value);
                                         setOtpError("");
                                         setOtpValidationError("");
                                       }}
-                                      disabled={isOtpSent}
-                                      placeholder={t("login_phone_placeholder")}
+                                      className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
                                     />
-                                  </motion.div>
-                                  <p className="text-[11px] text-slate-400">
-                                    {t("login_phone_helper")}
-                                  </p>
-                                  {otpError && (
-                                    <p className="text-xs text-red-500">
-                                      {t(otpError)}
-                                    </p>
-                                  )}
+                                  </div>
                                 </div>
 
-                                {isOtpSent && (
-                                  <div className="space-y-2">
-                                    <Label htmlFor="otp" className="mb-4">
-                                      {t("enter_otp")}
+                                {patientAuthMode === "password" ? (
+                                  <div className="space-y-1.5">
+                                    <Label
+                                      htmlFor="patient-password"
+                                      className={cn(
+                                        "text-xs font-semibold transition-colors duration-200",
+                                        focusedField === "patientPassword"
+                                          ? "text-[#246a92]"
+                                          : "text-slate-700",
+                                      )}
+                                    >
+                                      Contraseña
                                     </Label>
-                                    <div className="flex justify-center">
-                                      <InputOTP
-                                        id="otp"
-                                        value={otp}
-                                        maxLength={5}
-                                        pattern={REGEXP_ONLY_DIGITS}
-                                        autoComplete="one-time-code"
-                                        autoFocus
-                                        onChange={(value) => {
-                                          setOtp(value);
-                                          setOtpValidationError("");
+                                    <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-3 gap-2">
+                                      <Lock className="size-4 text-slate-400 shrink-0" />
+                                      <input
+                                        id="patient-password"
+                                        name="patient-password"
+                                        type={
+                                          showPatientPassword
+                                            ? "text"
+                                            : "password"
+                                        }
+                                        required
+                                        autoComplete="current-password"
+                                        placeholder="Ingresa tu contraseña"
+                                        value={patientPassword}
+                                        onFocus={() =>
+                                          setFocusedField("patientPassword")
+                                        }
+                                        onBlur={() => setFocusedField(null)}
+                                        onChange={(e) => {
+                                          setPatientPassword(e.target.value);
+                                          setOtpError("");
                                         }}
+                                        className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        tabIndex={-1}
+                                        onClick={() =>
+                                          setShowPatientPassword((v) => !v)
+                                        }
+                                        className="text-slate-400 hover:text-slate-600"
                                       >
-                                        <InputOTPGroup>
-                                          {[...Array(5)].map((_, index) => (
-                                            <InputOTPSlot
-                                              key={index}
-                                              index={index}
-                                              className={cn(
-                                                "size-10",
-                                                otpValidationError &&
-                                                  "border-red-500 focus-visible:ring-red-500",
-                                              )}
-                                            />
-                                          ))}
-                                        </InputOTPGroup>
-                                      </InputOTP>
+                                        {showPatientPassword ? (
+                                          <EyeOff className="size-4" />
+                                        ) : (
+                                          <Eye className="size-4" />
+                                        )}
+                                      </button>
                                     </div>
-                                    {otpValidationError && (
-                                      <p className="text-sm text-red-500 text-center">
-                                        {t(otpValidationError)}
-                                      </p>
-                                    )}
                                   </div>
+                                ) : (
+                                  isOtpSent && (
+                                    <div className="space-y-2">
+                                      <Label
+                                        htmlFor="otp"
+                                        className="mb-2 block"
+                                      >
+                                        Ingresa el código de 6 dígitos enviado a
+                                        tu correo
+                                      </Label>
+                                      <div className="flex justify-center">
+                                        <InputOTP
+                                          id="otp"
+                                          value={otp}
+                                          maxLength={6}
+                                          pattern={REGEXP_ONLY_DIGITS}
+                                          autoComplete="one-time-code"
+                                          autoFocus
+                                          onChange={(value) => {
+                                            setOtp(value);
+                                            setOtpValidationError("");
+                                          }}
+                                        >
+                                          <InputOTPGroup>
+                                            {[...Array(6)].map((_, index) => (
+                                              <InputOTPSlot
+                                                key={index}
+                                                index={index}
+                                                className={cn(
+                                                  "size-10",
+                                                  otpValidationError &&
+                                                    "border-red-500 focus-visible:ring-red-500",
+                                                )}
+                                              />
+                                            ))}
+                                          </InputOTPGroup>
+                                        </InputOTP>
+                                      </div>
+                                      {otpValidationError && (
+                                        <p className="text-sm text-red-500 text-center">
+                                          {otpValidationError}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )
+                                )}
+
+                                {otpError && (
+                                  <p className="text-xs text-red-500">
+                                    {otpError}
+                                  </p>
                                 )}
 
                                 <motion.div
@@ -859,8 +963,10 @@ const Login = (props: LoginProps) => {
                                     className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#00a3ff]/25 hover:shadow-md hover:shadow-[#00a3ff]/35 transition-all bg-[#00a3ff] hover:bg-[#008fe6] text-white"
                                     disabled={
                                       isLoading ||
-                                      !isValidPhoneNumber(phone) ||
-                                      (isOtpSent && otp.length !== 5)
+                                      !patientEmail.includes("@") ||
+                                      (patientAuthMode === "password"
+                                        ? !patientPassword
+                                        : isOtpSent && otp.length !== 6)
                                     }
                                   >
                                     {isLoading ? (
@@ -868,53 +974,77 @@ const Login = (props: LoginProps) => {
                                     ) : (
                                       <span className="inline-flex items-center justify-center gap-2">
                                         <span>
-                                          {isOtpSent
-                                            ? t("verify_otp")
-                                            : t("send_otp")}
+                                          {patientAuthMode === "password"
+                                            ? "Ingresar"
+                                            : isOtpSent
+                                              ? "Verificar código"
+                                              : "Enviar código al correo"}
                                         </span>
                                         <ArrowRight className="size-4 transition-transform duration-200 group-hover/btn:translate-x-1" />
                                       </span>
                                     )}
                                   </Button>
                                 </motion.div>
-                                {isOtpSent && (
+
+                                <div className="text-center">
+                                  <Button
+                                    type="button"
+                                    variant="link"
+                                    className="h-auto p-0 text-xs text-[#008fe6]"
+                                    onClick={() => {
+                                      setPatientAuthMode((m) =>
+                                        m === "password" ? "otp" : "password",
+                                      );
+                                      setIsOtpSent(false);
+                                      setOtp("");
+                                      setOtpError("");
+                                      setOtpValidationError("");
+                                    }}
+                                  >
+                                    {patientAuthMode === "password"
+                                      ? "¿Prefieres ingresar con código OTP al correo?"
+                                      : "Ingresar con correo y contraseña"}
+                                  </Button>
+                                </div>
+
+                                {patientAuthMode === "otp" && isOtpSent && (
                                   <div className="flex flex-col items-center gap-2 text-center">
                                     {resendOtpCountdown <= 0 ? (
                                       <Button
                                         variant="link"
                                         type="button"
-                                        className="h-auto p-0"
+                                        className="h-auto p-0 text-xs"
                                         onClick={() => {
-                                          sendOtp({ phone_number: phone });
+                                          sendOtp({
+                                            email: patientEmail
+                                              .trim()
+                                              .toLowerCase(),
+                                          });
                                           setResendOtpCountdown(
                                             resendOtpTimeout,
                                           );
                                         }}
                                       >
-                                        {t("resend_otp")}
+                                        Reenviar código al correo
                                       </Button>
                                     ) : (
-                                      <p className="text-sm text-gray-500">
-                                        {t("resend_otp_timer", {
-                                          time: resendOtpCountdown,
-                                        })}
+                                      <p className="text-xs text-gray-500">
+                                        Reenviar en {resendOtpCountdown}s
                                       </p>
                                     )}
-                                    <div className="flex items-center text-sm">
-                                      <Button
-                                        variant="link"
-                                        type="button"
-                                        className="h-auto p-0 text-primary-600"
-                                        onClick={() => {
-                                          setIsOtpSent(false);
-                                          setOtp("");
-                                          setOtpError("");
-                                          setOtpValidationError("");
-                                        }}
-                                      >
-                                        {t("change_phone_number")}
-                                      </Button>
-                                    </div>
+                                    <Button
+                                      variant="link"
+                                      type="button"
+                                      className="h-auto p-0 text-xs text-slate-600"
+                                      onClick={() => {
+                                        setIsOtpSent(false);
+                                        setOtp("");
+                                        setOtpError("");
+                                        setOtpValidationError("");
+                                      }}
+                                    >
+                                      Cambiar correo electrónico
+                                    </Button>
                                   </div>
                                 )}
                               </motion.form>

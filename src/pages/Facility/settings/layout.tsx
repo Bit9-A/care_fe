@@ -41,6 +41,7 @@ import { SpecimenDefinitionsList } from "./specimen-definitions/SpecimenDefiniti
 import TokenCategoryForm from "./tokenCategory/TokenCategoryForm";
 import TokenCategoryList from "./tokenCategory/TokenCategoryList";
 import TokenCategoryView from "./tokenCategory/TokenCategoryView";
+import { TvCitasSettings } from "./tvCitas/TvCitasSettings";
 
 interface SettingsLayoutProps {
   facilityId: string;
@@ -234,6 +235,7 @@ const getRoutes = (facilityId: string) => ({
   "/token_category/:id/edit": ({ id }: { id: string }) => (
     <TokenCategoryForm facilityId={facilityId} tokenCategoryId={id} />
   ),
+  "/tv_citas": () => <TvCitasSettings facilityId={facilityId} />,
 
   "/patient_identifier_config": () => (
     <PatientIdentifierConfigList facilityId={facilityId} />

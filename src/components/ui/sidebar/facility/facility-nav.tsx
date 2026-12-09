@@ -9,6 +9,7 @@ import {
   Receipt,
   Settings2,
   Stethoscope,
+  Tv,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -51,7 +52,7 @@ function generateFacilityLinks(
 ) {
   if (!selectedFacility) return [];
 
-  const encounterClasses = careConfig.encounterClasses;
+  const _encounterClasses = careConfig.encounterClasses;
 
   const baseUrl = `/facility/${selectedFacility.id}`;
 
@@ -135,6 +136,13 @@ function generateFacilityLinks(
           url: `${baseUrl}${l.url}`,
         })),
       ],
+    },
+    {
+      name: "App TV",
+      url: `${baseUrl}/tv_citas`,
+      section: t("nav_section_admin"),
+      icon: <Tv className="size-4" />,
+      visibility: true,
     },
     {
       name: t("settings"),
