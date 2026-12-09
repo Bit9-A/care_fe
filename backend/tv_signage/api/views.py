@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from care.emr.models.location import FacilityLocation
 from care.emr.models.organization import FacilityOrganizationUser
 from care.emr.models.scheduling.schedule import SchedulableResource
+from care.emr.models.scheduling.token import TokenQueue, TokenSubQueue
 from care.facility.models.facility import Facility
 from tv_signage.auth import DeviceAuthentication, DevicePrincipal
 from tv_signage.models import DisplaySpecialty, TvAuditLog, TvScreen
@@ -595,13 +596,28 @@ class AdminFacilityOptionsView(APIView):
         locs = FacilityLocation.objects.filter(
             facility=facility, deleted=False
         ).order_by("name")
-        resources = (
+        resources = list(
             SchedulableResource.objects.select_related(
                 "healthcare_service", "location", "user"
             )
             .filter(facility=facility, deleted=False)
             .order_by("id")
         )
+        local_today = timezone.localdate()
+        today_queues = TokenQueue.objects.filter(
+            facility=facility, date=local_today, deleted=False
+        ).values("resource_id", "name")
+        queue_names_by_res: dict[int, list[str]] = {}
+        for tq in today_queues:
+            queue_names_by_res.setdefault(tq["resource_id"], []).append(tq["name"])
+
+        sub_queues = TokenSubQueue.objects.filter(
+            facility=facility, deleted=False
+        ).values("resource_id", "name")
+        for sq in sub_queues:
+            names = queue_names_by_res.setdefault(sq["resource_id"], [])
+            if sq["name"] not in names:
+                names.append(sq["name"])
 
         return Response(
             {
@@ -625,6 +641,7 @@ class AdminFacilityOptionsView(APIView):
                             if res.healthcare_service_id and res.healthcare_service
                             else None
                         ),
+                        "queue_names": queue_names_by_res.get(res.id, []),
                     }
                     for res in resources
                 ],
