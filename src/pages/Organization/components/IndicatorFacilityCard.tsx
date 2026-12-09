@@ -1,4 +1,4 @@
-import { ArrowUpRight, Building2 } from "lucide-react";
+import { ArrowUpRight, BarChart3, Building2 } from "lucide-react";
 import { Link } from "raviger";
 import { useTranslation } from "react-i18next";
 
@@ -16,6 +16,7 @@ import {
 import {
   EncountersDayValue,
   HoursCoverageValue,
+  METRIC_KEYS,
   OccupancyCurrentValue,
   StockoutRiskValue,
 } from "@/types/indicators/indicators";
@@ -126,6 +127,7 @@ interface IndicatorFacilityCardProps {
   sparklineMetric: SparklineMetricKey;
   isHighlighted?: boolean;
   cardRef?: (el: HTMLDivElement | null) => void;
+  onViewAllIndicators?: () => void;
 }
 
 export function IndicatorFacilityCard({
@@ -133,6 +135,7 @@ export function IndicatorFacilityCard({
   sparklineMetric,
   isHighlighted = false,
   cardRef,
+  onViewAllIndicators,
 }: IndicatorFacilityCardProps) {
   const { t } = useTranslation();
   const worstMeta = TRAFFIC_LIGHT_META[card.worstStatus];
@@ -239,21 +242,35 @@ export function IndicatorFacilityCard({
         </div>
       </CardContent>
 
-      <CardFooter className="flex items-center justify-between border-t border-gray-100 pt-3">
+      <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
         <span className="text-[11px] text-gray-500">
           {card.latestDate
             ? t("indicator_updated_on", { date: card.latestDate })
             : t("indicator_no_snapshot_yet")}
         </span>
-        <Button variant="link" size="sm" asChild className="h-auto p-0">
-          <Link
-            href={`/facility/${card.facility}/settings/general`}
-            className="inline-flex items-center gap-1 text-xs font-medium"
-          >
-            {t("view_facility")}
-            <ArrowUpRight className="size-3.5" />
-          </Link>
-        </Button>
+        <div className="flex items-center gap-3">
+          {onViewAllIndicators && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onViewAllIndicators}
+              className="text-primary-700 hover:bg-primary-50 hover:text-primary-800 h-7 gap-1 px-2 text-xs font-medium"
+            >
+              <BarChart3 className="size-3.5" />
+              {t("indicator_view_all_count", { count: METRIC_KEYS.length })}
+            </Button>
+          )}
+          <Button variant="link" size="sm" asChild className="h-auto p-0">
+            <Link
+              href={`/facility/${card.facility}/settings/general`}
+              className="inline-flex items-center gap-1 text-xs font-medium"
+            >
+              {t("view_facility")}
+              <ArrowUpRight className="size-3.5" />
+            </Link>
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   );

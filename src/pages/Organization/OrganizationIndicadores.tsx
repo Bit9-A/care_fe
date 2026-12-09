@@ -44,6 +44,7 @@ import {
 
 import EntityBadge from "./components/EntityBadge";
 import { IndicatorFacilityCard } from "./components/IndicatorFacilityCard";
+import { IndicatorFacilityDetailSheet } from "./components/IndicatorFacilityDetailSheet";
 import {
   SPARKLINE_METRIC_KEYS,
   SparklineMetricKey,
@@ -188,6 +189,12 @@ function OrganizationIndicadoresContent({ id }: { id: string }) {
   } | null>(null);
   const [hasInteractedWithFilters, setHasInteractedWithFilters] =
     useState(false);
+  const [detailFacility, setDetailFacility] = useState<{
+    id: string;
+    name: string;
+    geoOrgName: string | null;
+  } | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
 
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const scrolledForIdRef = useRef<string | null>(null);
@@ -601,6 +608,14 @@ function OrganizationIndicadoresContent({ id }: { id: string }) {
                     cardRefs.current.delete(card.facility);
                   }
                 }}
+                onViewAllIndicators={() => {
+                  setDetailFacility({
+                    id: card.facility,
+                    name: card.facility_name,
+                    geoOrgName: card.geo_organization_name,
+                  });
+                  setIsDetailOpen(true);
+                }}
               />
             ))}
           </div>
@@ -641,6 +656,14 @@ function OrganizationIndicadoresContent({ id }: { id: string }) {
           )}
         </div>
       )}
+
+      <IndicatorFacilityDetailSheet
+        open={isDetailOpen && detailFacility !== null}
+        onOpenChange={setIsDetailOpen}
+        facilityId={detailFacility?.id ?? null}
+        facilityName={detailFacility?.name ?? ""}
+        geoOrganizationName={detailFacility?.geoOrgName ?? null}
+      />
     </div>
   );
 }

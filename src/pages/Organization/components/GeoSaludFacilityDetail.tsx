@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "raviger";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -40,6 +40,7 @@ import { FeatureBadge } from "@/pages/Facility/Utils";
 import {
   HoursCoverageValue,
   IndicatorSummaryItem,
+  METRIC_KEYS,
   MetricKey,
   OccupancyCurrentValue,
   StockoutRiskValue,
@@ -50,6 +51,7 @@ import {
 } from "@/types/indicators/thresholds";
 
 import { GeoSaludFacilityItem } from "./geoSaludUtils";
+import { IndicatorFacilityDetailSheet } from "./IndicatorFacilityDetailSheet";
 import { OrganizationResponsibleSummary } from "./OrganizationResponsibleSummary";
 
 const MAX_VISIBLE_SPECIALTIES = 6;
@@ -81,16 +83,16 @@ interface GeoSaludFacilityDetailProps {
 
 interface DetailBodyProps {
   item: GeoSaludFacilityItem;
-  organizationId?: string;
-  navOrganizationId?: string;
+  indicatorsHref: string | null;
+  onOpenAllIndicators: () => void;
   onClose: () => void;
   onFocusOnMap: (item: GeoSaludFacilityItem) => void;
 }
 
 function GeoSaludFacilityDetailBody({
   item,
-  organizationId,
-  navOrganizationId,
+  indicatorsHref,
+  onOpenAllIndicators,
   onClose,
   onFocusOnMap,
 }: DetailBodyProps) {
@@ -203,13 +205,6 @@ function GeoSaludFacilityDetailBody({
     });
   })();
 
-  const targetOrgId = facility.geo_organization?.id ?? organizationId;
-  const indicatorsHref = targetOrgId
-    ? targetOrgId === organizationId && navOrganizationId
-      ? `/organization/${navOrganizationId}/children/${targetOrgId}/indicadores?facility=${facility.id}`
-      : `/organization/${targetOrgId}/indicadores?facility=${facility.id}`
-    : null;
-
   const features = facility.features ?? [];
   const specialties = facility.specialties ?? [];
   const visibleSpecialties = specialties.slice(0, MAX_VISIBLE_SPECIALTIES);
@@ -296,15 +291,24 @@ function GeoSaludFacilityDetailBody({
                 </span>
               )}
             </div>
-            {indicatorsHref && (
-              <Link
-                href={indicatorsHref}
-                className="text-primary-700 inline-flex items-center gap-0.5 text-[11px] font-semibold hover:underline"
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenAllIndicators}
+                className="text-primary-700 hover:text-primary-800 inline-flex items-center gap-0.5 text-[11px] font-semibold hover:underline"
               >
-                {t("indicator_view_full_metrics")}
-                <ArrowUpRight className="size-3" />
-              </Link>
-            )}
+                {t("indicator_view_all_count", { count: METRIC_KEYS.length })}
+              </button>
+              {indicatorsHref && (
+                <Link
+                  href={indicatorsHref}
+                  className="text-primary-700 inline-flex items-center gap-0.5 text-[11px] font-semibold hover:underline"
+                >
+                  {t("indicator_view_full_metrics")}
+                  <ArrowUpRight className="size-3" />
+                </Link>
+              )}
+            </div>
           </div>
 
           {isLoadingIndicators ? (
@@ -579,6 +583,99 @@ function GeoSaludFacilityDetailBody({
   );
 }
 
+interface GeoSaludFacilityDetailInnerProps {
+  item: GeoSaludFacilityItem;
+  organizationId?: string;
+  navOrganizationId?: string;
+  onClose: () => void;
+  onFocusOnMap: (item: GeoSaludFacilityItem) => void;
+}
+
+function GeoSaludFacilityDetailInner({
+  item,
+  organizationId,
+  navOrganizationId,
+  onClose,
+  onFocusOnMap,
+}: GeoSaludFacilityDetailInnerProps) {
+  const { t } = useTranslation();
+  const isDesktop = useBreakpoints({ default: false, lg: true });
+  const [isAllIndicatorsOpen, setIsAllIndicatorsOpen] = useState(false);
+
+  const facility = item.facility;
+  const targetOrgId = facility.geo_organization?.id ?? organizationId;
+  const indicatorsHref = targetOrgId
+    ? targetOrgId === organizationId && navOrganizationId
+      ? `/organization/${navOrganizationId}/children/${targetOrgId}/indicadores?facility=${facility.id}`
+      : `/organization/${targetOrgId}/indicadores?facility=${facility.id}`
+    : null;
+
+  const detailSheet = (
+    <IndicatorFacilityDetailSheet
+      open={isAllIndicatorsOpen}
+      onOpenChange={setIsAllIndicatorsOpen}
+      facilityId={facility.id}
+      facilityName={facility.name}
+      geoOrganizationName={facility.geo_organization?.name ?? null}
+      dashboardHref={indicatorsHref}
+    />
+  );
+
+  if (isDesktop) {
+    return (
+      <>
+        <div
+          role="region"
+          aria-label={t("geosalud_facility_details")}
+          className="pointer-events-auto absolute top-3 left-3 z-30 flex max-h-[calc(100%-24px)] w-[min(355px,calc(100%-72px))] flex-col overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-xl backdrop-blur-md xl:w-[min(375px,calc(100%-72px))]"
+        >
+          <GeoSaludFacilityDetailBody
+            item={item}
+            indicatorsHref={indicatorsHref}
+            onOpenAllIndicators={() => setIsAllIndicatorsOpen(true)}
+            onClose={onClose}
+            onFocusOnMap={onFocusOnMap}
+          />
+        </div>
+        {detailSheet}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Sheet
+        open={!isAllIndicatorsOpen}
+        onOpenChange={(open) => {
+          if (!open && !isAllIndicatorsOpen) {
+            onClose();
+          }
+        }}
+      >
+        <SheetContent
+          side="bottom"
+          className="flex max-h-[85vh] flex-col gap-0 overflow-hidden rounded-t-2xl p-0 [&>button:first-of-type]:hidden"
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>{facility.name}</SheetTitle>
+            <SheetDescription>
+              {t("geosalud_facility_details")}
+            </SheetDescription>
+          </SheetHeader>
+          <GeoSaludFacilityDetailBody
+            item={item}
+            indicatorsHref={indicatorsHref}
+            onOpenAllIndicators={() => setIsAllIndicatorsOpen(true)}
+            onClose={onClose}
+            onFocusOnMap={onFocusOnMap}
+          />
+        </SheetContent>
+      </Sheet>
+      {detailSheet}
+    </>
+  );
+}
+
 export function GeoSaludFacilityDetail({
   item,
   organizationId,
@@ -586,49 +683,18 @@ export function GeoSaludFacilityDetail({
   onClose,
   onFocusOnMap,
 }: GeoSaludFacilityDetailProps) {
-  const { t } = useTranslation();
-  const isDesktop = useBreakpoints({ default: false, lg: true });
-
   if (!item) {
     return null;
   }
 
-  if (isDesktop) {
-    return (
-      <div
-        role="region"
-        aria-label={t("geosalud_facility_details")}
-        className="pointer-events-auto absolute top-3 left-3 z-30 flex max-h-[calc(100%-24px)] w-[min(355px,calc(100%-72px))] flex-col overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-xl backdrop-blur-md xl:w-[min(375px,calc(100%-72px))]"
-      >
-        <GeoSaludFacilityDetailBody
-          item={item}
-          organizationId={organizationId}
-          navOrganizationId={navOrganizationId}
-          onClose={onClose}
-          onFocusOnMap={onFocusOnMap}
-        />
-      </div>
-    );
-  }
-
   return (
-    <Sheet open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        side="bottom"
-        className="flex max-h-[85vh] flex-col gap-0 overflow-hidden rounded-t-2xl p-0 [&>button:first-of-type]:hidden"
-      >
-        <SheetHeader className="sr-only">
-          <SheetTitle>{item.facility.name}</SheetTitle>
-          <SheetDescription>{t("geosalud_facility_details")}</SheetDescription>
-        </SheetHeader>
-        <GeoSaludFacilityDetailBody
-          item={item}
-          organizationId={organizationId}
-          navOrganizationId={navOrganizationId}
-          onClose={onClose}
-          onFocusOnMap={onFocusOnMap}
-        />
-      </SheetContent>
-    </Sheet>
+    <GeoSaludFacilityDetailInner
+      key={item.facility.id}
+      item={item}
+      organizationId={organizationId}
+      navOrganizationId={navOrganizationId}
+      onClose={onClose}
+      onFocusOnMap={onFocusOnMap}
+    />
   );
 }

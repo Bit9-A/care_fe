@@ -7,6 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { useIndicatorTimeseries } from "@/hooks/useIndicators";
 import {
+  formatCompactDecimal,
+  TrendMetricKey,
+} from "@/types/indicators/detailHelpers";
+import {
   extractMetricNumericValue,
   TrafficLightStatus,
 } from "@/types/indicators/thresholds";
@@ -27,22 +31,37 @@ const STATUS_STROKE_COLORS: Record<TrafficLightStatus, string> = {
   gray: "#64748b",
 };
 
-function isPercentMetric(key: SparklineMetricKey): boolean {
-  return key === "occupancy_current" || key === "token_noshow_rate";
+function isPercentMetric(key: TrendMetricKey): boolean {
+  return (
+    key === "occupancy_current" ||
+    key === "occupancy_daily" ||
+    key === "token_noshow_rate"
+  );
 }
 
-function formatSparklineValue(key: SparklineMetricKey, value: number): string {
+function formatSparklineValue(
+  key: TrendMetricKey,
+  value: number,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
   if (isPercentMetric(key)) {
     return `${Math.round(value * 100)}%`;
+  }
+  if (key === "los_median") {
+    return t("indicator_days_value", { days: formatCompactDecimal(value) });
+  }
+  if (key === "hours_coverage") {
+    return t("indicator_hours_per_week_value", { hours: Math.round(value) });
   }
   return String(Math.round(value));
 }
 
 interface IndicatorSparklineProps {
   facilityId: string;
-  metricKey: SparklineMetricKey;
+  metricKey: TrendMetricKey;
   status?: TrafficLightStatus;
   hasSnapshots?: boolean;
+  eager?: boolean;
 }
 
 export function IndicatorSparkline({
@@ -50,6 +69,7 @@ export function IndicatorSparkline({
   metricKey,
   status = "gray",
   hasSnapshots = true,
+  eager = false,
 }: IndicatorSparklineProps) {
   const { t } = useTranslation();
   const { ref, inView } = useInView({
@@ -57,7 +77,8 @@ export function IndicatorSparkline({
     rootMargin: "200px",
   });
 
-  const shouldFetch = hasSnapshots && inView;
+  const isVisible = eager || inView;
+  const shouldFetch = hasSnapshots && isVisible;
 
   const { data, isLoading, isError } = useIndicatorTimeseries(
     {
@@ -99,7 +120,7 @@ export function IndicatorSparkline({
         <div className="flex h-14 w-full items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50/70 text-xs text-gray-500">
           {t("indicator_no_data")}
         </div>
-      ) : !inView || isLoading ? (
+      ) : !isVisible || isLoading ? (
         <Skeleton className="h-14 w-full rounded-lg" />
       ) : isError ? (
         <div className="flex h-14 w-full items-center justify-center rounded-lg border border-dashed border-red-200 bg-red-50/50 text-xs text-red-600">
@@ -130,7 +151,7 @@ export function IndicatorSparkline({
                   <div className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] shadow-sm">
                     <div className="text-gray-500">{point.date}</div>
                     <div className="font-semibold text-gray-900">
-                      {formatSparklineValue(metricKey, point.value)}
+                      {formatSparklineValue(metricKey, point.value, t)}
                     </div>
                   </div>
                 );
