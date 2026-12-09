@@ -7264,5 +7264,12 @@
   "indicator_kpi_error": "Error al cargar métrica",
   "indicator_pagination_info": "Página {{page}} de {{totalPages}}",
   "indicator_sparkline_error": "No se pudo cargar la tendencia",
-  "indicator_strip_error": "No se pudieron cargar los indicadores del establecimiento."
+  "indicator_strip_error": "No se pudieron cargar los indicadores del establecimiento.",
+  "login_caps_lock_active": "⚠️ Bloqueo de Mayúsculas activo",
+  "login_field_secure": "Seguro",
+  "login_phone_helper": "Ingrese su número sin el 0 inicial (ej. 412, 414, 416, 424).",
+  "login_phone_placeholder": "Ej. 412 123 4567",
+  "login_regional_footer": "MPPS · IVSS · Dirección de Salud Regional",
+  "login_staff_tab": "Personal de Salud",
+  "login_username_placeholder": "Ej. care-doctor"
 }
