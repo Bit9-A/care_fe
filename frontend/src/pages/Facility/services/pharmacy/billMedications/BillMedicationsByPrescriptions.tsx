@@ -1,7 +1,7 @@
-import careConfig from "@careConfig";
 import NoActiveAccountWarningDialog from "@/pages/Facility/billing/account/components/NoActiveAccountWarningDialog";
 import BillMedicationsShell from "@/pages/Facility/services/pharmacy/billMedications/BillMedicationsShell";
 import usePrescriptionsMode from "@/pages/Facility/services/pharmacy/billMedications/modes/usePrescriptionsMode";
+import careConfig from "@careConfig";
 
 interface Props {
   facilityId: string;

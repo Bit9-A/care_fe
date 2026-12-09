@@ -17,7 +17,13 @@ from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from care.emr.models.scheduling import Token, TokenBooking, TokenCategory, TokenQueue
+from care.emr.models.scheduling import (
+    Schedule,
+    Token,
+    TokenBooking,
+    TokenCategory,
+    TokenQueue,
+)
 from care.emr.resources.scheduling.token.spec import TokenStatusOptions
 from care.utils.lock import Lock
 from care.utils.models.validators import mobile_validator
@@ -243,6 +249,26 @@ class SetPasswordView(APIView):
         account.password_hash = make_password(password)
         account.save(update_fields=["password_hash", "modified_date"])
         return Response({"status": "password_set"})
+
+
+class AgendaFacilitiesView(APIView):
+    """Public list of facilities that currently have an open appointment agenda."""
+
+    authentication_classes = []
+    permission_classes = []
+
+    def get(self, request):
+        today = timezone.localdate()
+        facility_ids = (
+            Schedule.objects.filter(
+                is_public=True,
+                valid_to__date__gte=today,
+                availability__slot_type="appointment",
+            )
+            .values_list("resource__facility__external_id", flat=True)
+            .distinct()
+        )
+        return Response({"results": [str(fid) for fid in facility_ids if fid]})
 
 
 class PasswordLoginView(APIView):

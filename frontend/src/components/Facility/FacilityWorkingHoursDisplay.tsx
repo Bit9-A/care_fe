@@ -20,7 +20,12 @@ function formatHours(
   if (!entry.open_time || !entry.close_time) {
     return t("working_hours_not_reported");
   }
-  return `${entry.open_time}–${entry.close_time}`;
+  const firstRange = `${entry.open_time}–${entry.close_time}`;
+  // A split shift ("jornada partida") lists both ranges on the same line.
+  if (!entry.open_time_2 || !entry.close_time_2) {
+    return firstRange;
+  }
+  return `${firstRange} / ${entry.open_time_2}–${entry.close_time_2}`;
 }
 
 interface Props {

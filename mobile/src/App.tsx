@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
+import ParticleField from "./components/ParticleField";
+
 import {
   api,
   isDemo,
@@ -21,7 +23,7 @@ import {
   scheduleAppointmentReminders,
 } from "./native";
 
-type Screen = "login" | "home" | "book" | "detail";
+type Screen = "login" | "home" | "book" | "detail" | "history";
 
 const dayLabel = (date: Date) => {
   const now = new Date();
@@ -1182,11 +1184,13 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
 
   return (
     <main className="login-backdrop">
+      <ParticleField className="particle-field" />
       <div className="login-shell">
         {step === "welcome" && (
           <section key="welcome" className="login-card login-card--animate">
             <header className="login-header">
               <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+              <span className="login-chip">Sistema Público Nacional de Salud</span>
               <h1>Sus citas médicas</h1>
               <p>Toque una opción para comenzar:</p>
             </header>
@@ -1308,7 +1312,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
 
             <button
               type="button"
-              className="btn btn--ghost"
+              className="btn btn--soft"
               disabled={loading}
               onClick={() => {
                 setError("");
@@ -1476,7 +1480,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
             <div className="otp-actions">
               <button
                 type="button"
-                className="btn btn--ghost"
+                className="btn btn--soft"
                 disabled={loading || resendIn > 0}
                 onClick={() => void sendOtpRequest()}
               >
@@ -1486,7 +1490,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
               </button>
               <button
                 type="button"
-                className="btn btn--ghost"
+                className="btn btn--soft"
                 disabled={loading}
                 onClick={() => {
                   setError("");
@@ -1579,7 +1583,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
 
             <button
               type="button"
-              className="btn btn--ghost"
+              className="btn btn--soft"
               disabled={loading}
               onClick={() => finishAuthWithPatients(patients)}
             >
@@ -1615,7 +1619,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
 
             <button
               type="button"
-              className="btn btn--ghost"
+              className="btn btn--soft"
               onClick={() => setStep("register")}
             >
               + Registrar otro paciente
@@ -1857,7 +1861,7 @@ function KioskPinCard({ onNotify }: { onNotify: (notice: QueueNotice) => void })
     return (
       <button
         type="button"
-        className="btn btn--ghost"
+        className="btn btn--soft"
         onClick={() => setOpen(true)}
       >
         Configurar PIN para Tótem
@@ -1924,12 +1928,14 @@ function Home({
   patient,
   onBook,
   onOpen,
+  onHistory,
   onNotify,
   onLogout,
 }: {
   patient: Patient;
   onBook: () => void;
   onOpen: (appointment: Appointment) => void;
+  onHistory: () => void;
   onNotify: (notice: QueueNotice) => void;
   onLogout: () => void;
 }) {
@@ -2056,12 +2062,20 @@ function Home({
 
       <div className="home-grid">
         <aside className="home-aside">
-          <div className="welcome-strip">
-            <h1>Hola, {patient.name.split(" ")[0]}</h1>
-            <p>
-              Aquí puede ver sus citas, confirmar asistencia o agendar una nueva.
-            </p>
-          </div>
+          <section className="home-hero">
+            <div className="home-hero-copy">
+              <span className="home-hero-eyebrow">
+                Sistema Público Nacional de Salud
+              </span>
+              <h1>Hola, {patient.name.split(" ")[0]}</h1>
+              <p>
+                Aquí puede ver sus citas, confirmar asistencia o agendar una nueva.
+              </p>
+            </div>
+            <button type="button" className="home-hero-cta" onClick={onBook}>
+              <span aria-hidden="true">+</span> Agendar cita
+            </button>
+          </section>
 
           {token && (
             <section className="token-card">
@@ -2111,10 +2125,6 @@ function Home({
             </section>
           )}
 
-          <button className="btn btn--primary btn--floating" onClick={onBook}>
-            + Agendar cita
-          </button>
-
           {!IS_KIOSK && !isDemo && <KioskPinCard onNotify={onNotify} />}
 
           {isDemo && (
@@ -2142,15 +2152,41 @@ function Home({
             </div>
           )}
 
-          <h2 className="section-title">Próximas citas</h2>
+          <div className="section-head">
+            <h2 className="section-title">Próximas citas</h2>
+            <button type="button" className="link-btn" onClick={onHistory}>
+              Historial
+            </button>
+          </div>
 
           {loading ? (
-            <div className="loading-box" role="status" aria-live="polite">
-              <Spinner />
-              <span>Cargando sus citas...</span>
+            <div
+              className="skeleton-list"
+              role="status"
+              aria-live="polite"
+              aria-label="Cargando sus citas"
+            >
+              <div className="skeleton-card" />
+              <div className="skeleton-card" />
+              <div className="skeleton-card" />
             </div>
           ) : upcoming.length === 0 ? (
             <div className="empty empty--guided">
+              <span className="empty-icon" aria-hidden="true">
+                <svg
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="5" width="18" height="16" rx="3" />
+                  <path d="M8 3v4M16 3v4M3 11h18" />
+                </svg>
+              </span>
               <strong>Aún no tiene citas programadas</strong>
               <p>Agende su consulta en 3 pasos simples: elija centro, médico y horario.</p>
               <button
@@ -2210,7 +2246,240 @@ function Home({
   );
 }
 
+function History({
+  patientId,
+  onBack,
+  onOpen,
+}: {
+  patientId: string;
+  onBack: () => void;
+  onOpen: (appointment: Appointment) => void;
+}) {
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState<"all" | "done" | "cancelled">("all");
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    api
+      .appointments(patientId)
+      .then((list) => {
+        if (active) setAppointments(list);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "No se pudo cargar el historial.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reload]);
+
+  const history = useMemo(() => {
+    const now = Date.now();
+    return appointments
+      .filter(
+        (item) =>
+          item.status === "cancelled" ||
+          item.status === "fulfilled" ||
+          new Date(item.startsAt).getTime() < now,
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
+      );
+  }, [appointments]);
+
+  const finished = history.filter((item) => item.status !== "cancelled");
+  const cancelled = history.filter((item) => item.status === "cancelled");
+  const visible =
+    filter === "cancelled"
+      ? cancelled
+      : filter === "done"
+        ? finished
+        : history;
+
+  const statusOf = (item: Appointment) => {
+    if (item.status === "cancelled") {
+      return { label: "Cancelada", className: "badge--muted" };
+    }
+    if (item.status === "fulfilled") {
+      return { label: "Atendida", className: "badge--accent" };
+    }
+    if (new Date(item.startsAt).getTime() < Date.now()) {
+      return { label: "Finalizada", className: "badge--warn" };
+    }
+    return { label: "Programada", className: "badge--accent" };
+  };
+
+  return (
+    <main className="screen">
+      <header className="topbar topbar--back">
+        <button className="icon-btn" onClick={onBack} aria-label="Volver">
+          <IconChevronLeft />
+        </button>
+        <div className="topbar-title">
+          <h1>Historial de citas</h1>
+          <span>
+            {history.length} registro{history.length === 1 ? "" : "s"}
+          </span>
+        </div>
+      </header>
+
+      <section className="history-stats" aria-label="Resumen del historial">
+        <div className="stat">
+          <strong>{history.length}</strong>
+          <span>Total</span>
+        </div>
+        <div className="stat">
+          <strong>{finished.length}</strong>
+          <span>Finalizadas</span>
+        </div>
+        <div className="stat">
+          <strong>{cancelled.length}</strong>
+          <span>Canceladas</span>
+        </div>
+      </section>
+
+      <div className="filter-chips" role="group" aria-label="Filtrar historial">
+        <button
+          type="button"
+          className={`chip ${filter === "all" ? "chip--on" : ""}`}
+          onClick={() => setFilter("all")}
+        >
+          Todas
+        </button>
+        <button
+          type="button"
+          className={`chip ${filter === "done" ? "chip--on" : ""}`}
+          onClick={() => setFilter("done")}
+        >
+          Finalizadas
+        </button>
+        <button
+          type="button"
+          className={`chip ${filter === "cancelled" ? "chip--on" : ""}`}
+          onClick={() => setFilter("cancelled")}
+        >
+          Canceladas
+        </button>
+      </div>
+
+      {error && (
+        <div className="card error-card" role="alert">
+          <p className="error">{error}</p>
+          <button
+            type="button"
+            className="btn btn--soft"
+            onClick={() => setReload((value) => value + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div
+          className="skeleton-list"
+          role="status"
+          aria-live="polite"
+          aria-label="Cargando historial"
+        >
+          <div className="skeleton-card" />
+          <div className="skeleton-card" />
+          <div className="skeleton-card" />
+        </div>
+      ) : !error && visible.length === 0 ? (
+        <div className="empty empty--guided">
+          <strong>
+            {filter === "cancelled"
+              ? "No tiene citas canceladas"
+              : filter === "done"
+                ? "Aún no tiene citas finalizadas"
+                : "Todavía no hay historial"}
+          </strong>
+          <p>Sus citas anteriores y canceladas aparecerán aquí.</p>
+        </div>
+      ) : (
+        <div className="list">
+          {visible.map((item) => {
+            const status = statusOf(item);
+            const starts = new Date(item.startsAt);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="card appt history-row"
+                onClick={() => onOpen(item)}
+              >
+                <div className="appt-date">
+                  <strong>{starts.getDate()}</strong>
+                  <span>
+                    {starts
+                      .toLocaleDateString("es-VE", { month: "short" })
+                      .replace(".", "")}
+                  </span>
+                  <em>{starts.getFullYear()}</em>
+                </div>
+                <div className="appt-body">
+                  <span className="appt-specialty">
+                    {item.practitionerSpecialty ?? "Consulta"}
+                  </span>
+                  <strong>{item.practitionerName ?? "Profesional asignado"}</strong>
+                  <small>
+                    {time(item.startsAt)} ·{" "}
+                    {item.facilityName ?? "Centro de salud"}
+                  </small>
+                </div>
+                <span className={`badge ${status.className}`}>
+                  {status.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </main>
+  );
+}
+
 type BookStep = "facility" | "practitioner" | "schedule";
+
+const normalizeText = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+const municipalityOf = (address: string) =>
+  address.match(/Municipio\s+([^,]+)/i)?.[1]?.trim() ?? "";
+
+const initialsOf = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+
+const dedupeFacilities = (list: Facility[]) => {
+  const seen = new Set<string>();
+  return list.filter((item) => {
+    const key = `${normalizeText(item.name)}|${normalizeText(item.address)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 function Book({
   patient,
@@ -2226,10 +2495,8 @@ function Book({
   const days = useMemo(() => {
     const result: Date[] = [];
     const cursor = new Date();
-    while (result.length < 10) {
-      if (cursor.getDay() !== 0 && cursor.getDay() !== 6) {
-        result.push(new Date(cursor));
-      }
+    while (result.length < 14) {
+      result.push(new Date(cursor));
       cursor.setDate(cursor.getDate() + 1);
     }
     return result;
@@ -2248,19 +2515,62 @@ function Book({
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [facilityQuery, setFacilityQuery] = useState("");
+  const [municipality, setMunicipality] = useState("");
+  const [visibleFacilities, setVisibleFacilities] = useState(24);
+  const [agendaIds, setAgendaIds] = useState<Set<string>>(() => new Set());
+  const [onlyAgenda, setOnlyAgenda] = useState(false);
+
+  const municipalities = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of facilities) {
+      const name = municipalityOf(item.address);
+      if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([name, count]) => ({ name, count }));
+  }, [facilities]);
+
+  const filteredFacilities = useMemo(() => {
+    const needle = normalizeText(facilityQuery.trim());
+    return facilities.filter((item) => {
+      if (onlyAgenda && !agendaIds.has(item.id)) return false;
+      if (municipality && municipalityOf(item.address) !== municipality) {
+        return false;
+      }
+      if (!needle) return true;
+      return normalizeText(`${item.name} ${item.address}`).includes(needle);
+    });
+  }, [facilities, facilityQuery, municipality, onlyAgenda, agendaIds]);
+
+  useEffect(() => {
+    setVisibleFacilities(24);
+  }, [facilityQuery, municipality, facilities]);
 
   useEffect(() => {
     let active = true;
     setLoadingFacilities(true);
     setError("");
-    Promise.all([api.facilities(), getCurrentLocation()])
-      .then(([list, coords]) => {
+    Promise.all([api.facilities(), api.agendaFacilityIds(), getCurrentLocation()])
+      .then(([list, agenda, coords]) => {
         if (!active) return;
+        const agendaSet = new Set(agenda);
+        setAgendaIds(agendaSet);
+        const unique = dedupeFacilities(list);
+        const byAgenda = (a: Facility, b: Facility) =>
+          Number(agendaSet.has(b.id)) - Number(agendaSet.has(a.id));
         if (!coords) {
-          setFacilities(list);
+          setFacilities(
+            [...unique].sort(
+              (a, b) =>
+                byAgenda(a, b) || a.name.localeCompare(b.name, "es"),
+            ),
+          );
           return;
         }
-        const withDistance = list.map((f) =>
+        const withDistance = unique.map((f) =>
           f.latitude != null && f.longitude != null
             ? {
                 ...f,
@@ -2273,8 +2583,9 @@ function Book({
         );
         withDistance.sort(
           (a, b) =>
+            byAgenda(a, b) ||
             (a.distanceKm ?? Number.POSITIVE_INFINITY) -
-            (b.distanceKm ?? Number.POSITIVE_INFINITY),
+              (b.distanceKm ?? Number.POSITIVE_INFINITY),
         );
         setFacilities(withDistance);
       })
@@ -2366,6 +2677,15 @@ function Book({
   const currentStepNumber =
     step === "facility" ? 1 : step === "practitioner" ? 2 : 3;
 
+  const dayIsToday = day.toDateString() === new Date().toDateString();
+  const upcomingSlots = (dayIsToday
+    ? slots.filter((item) => new Date(item.startsAt).getTime() > Date.now())
+    : [...slots]
+  ).sort(
+    (a, b) =>
+      new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
+  );
+
   const confirm = async () => {
     if (!slot || !facility || !practitioner || submitting) return;
     setError("");
@@ -2424,7 +2744,7 @@ function Book({
         </li>
         <li className={`stepper-item ${currentStepNumber >= 2 ? "stepper-item--on" : ""}`}>
           <span>2</span>
-          <strong>Especialista</strong>
+          <strong>Médico</strong>
         </li>
         <li className={`stepper-item ${currentStepNumber >= 3 ? "stepper-item--on" : ""}`}>
           <span>3</span>
@@ -2444,46 +2764,181 @@ function Book({
             <h2>Seleccione el centro de salud</h2>
             <p>Establecimientos públicos habilitados para citas en línea.</p>
           </div>
+
+          {!loadingFacilities && facilities.length > 0 && (
+            <div className="facility-filters">
+              <div className="search-field">
+                <svg
+                  className="search-icon"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input
+                  type="search"
+                  value={facilityQuery}
+                  onChange={(event) => setFacilityQuery(event.target.value)}
+                  placeholder="Buscar por centro o municipio"
+                  aria-label="Buscar centro de salud"
+                />
+                {facilityQuery && (
+                  <button
+                    type="button"
+                    className="search-clear"
+                    onClick={() => setFacilityQuery("")}
+                    aria-label="Limpiar búsqueda"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              <div
+                className="filter-chips"
+                role="group"
+                aria-label="Filtrar por agenda"
+              >
+                <button
+                  type="button"
+                  className={`chip ${onlyAgenda ? "chip--on" : ""}`}
+                  onClick={() => setOnlyAgenda((value) => !value)}
+                >
+                  Con agenda (
+                  {facilities.filter((item) => agendaIds.has(item.id)).length})
+                </button>
+              </div>
+
+              {municipalities.length > 0 && (
+                <div
+                  className="filter-chips"
+                  role="group"
+                  aria-label="Filtrar por municipio"
+                >
+                  <button
+                    type="button"
+                    className={`chip ${municipality === "" ? "chip--on" : ""}`}
+                    onClick={() => setMunicipality("")}
+                  >
+                    Todos
+                  </button>
+                  {municipalities.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      className={`chip ${
+                        municipality === item.name ? "chip--on" : ""
+                      }`}
+                      onClick={() => setMunicipality(item.name)}
+                    >
+                      {item.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <p className="results-count" aria-live="polite">
+                {filteredFacilities.length === 0
+                  ? "Sin resultados"
+                  : `${filteredFacilities.length} centro${
+                      filteredFacilities.length === 1 ? "" : "s"
+                    }`}
+                {filteredFacilities.length > 0 &&
+                filteredFacilities.length !== facilities.length
+                  ? ` de ${facilities.length}`
+                  : ""}
+              </p>
+            </div>
+          )}
+
           {loadingFacilities ? (
-            <div className="loading-box" role="status" aria-live="polite">
-              <Spinner />
-              <span>Cargando establecimientos...</span>
+            <div
+              className="skeleton-list"
+              role="status"
+              aria-live="polite"
+              aria-label="Cargando establecimientos"
+            >
+              <div className="skeleton-card" />
+              <div className="skeleton-card" />
+              <div className="skeleton-card" />
             </div>
           ) : facilities.length === 0 ? (
             <p className="empty">
               No hay establecimientos públicos disponibles en este momento.
             </p>
-          ) : (
-            <div className="choice-list">
-              {facilities.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="card choice-card"
-                  onClick={() => {
-                    setFacility(item);
-                    setPractitioner(null);
-                    setSlot(null);
-                    setStep("practitioner");
-                  }}
-                >
-                  <div className="choice-body">
-                    <div className="facility-top">
-                      <strong>{item.name}</strong>
-                      {typeof item.distanceKm === "number" && (
-                        <span className="badge badge--accent">
-                          {item.distanceKm.toFixed(1).replace(".", ",")} km
-                        </span>
-                      )}
-                    </div>
-                    <span>{item.address}</span>
-                  </div>
-                  <span className="chevron" aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              ))}
+          ) : filteredFacilities.length === 0 ? (
+            <div className="empty empty--guided">
+              <strong>No encontramos centros con ese criterio</strong>
+              <p>Pruebe con otro nombre o quite los filtros.</p>
+              <button
+                type="button"
+                className="btn btn--soft"
+                onClick={() => {
+                  setFacilityQuery("");
+                  setMunicipality("");
+                  setOnlyAgenda(false);
+                }}
+              >
+                Limpiar filtros
+              </button>
             </div>
+          ) : (
+            <>
+              <div className="choice-list">
+                {filteredFacilities.slice(0, visibleFacilities).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="card choice-card"
+                    onClick={() => {
+                      setFacility(item);
+                      setPractitioner(null);
+                      setSlot(null);
+                      setStep("practitioner");
+                    }}
+                  >
+                    <div className="choice-body">
+                      <div className="facility-top">
+                        <strong>{item.name}</strong>
+                        <span className="facility-badges">
+                          {agendaIds.has(item.id) && (
+                            <span className="badge badge--accent">
+                              Con agenda
+                            </span>
+                          )}
+                          {typeof item.distanceKm === "number" && (
+                            <span className="badge badge--muted">
+                              {item.distanceKm.toFixed(1).replace(".", ",")} km
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <span>{item.address}</span>
+                    </div>
+                    <span className="chevron" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {filteredFacilities.length > visibleFacilities && (
+                <button
+                  type="button"
+                  className="btn btn--soft"
+                  onClick={() => setVisibleFacilities((n) => n + 24)}
+                >
+                  Ver más centros ({filteredFacilities.length - visibleFacilities})
+                </button>
+              )}
+            </>
           )}
         </section>
       )}
@@ -2497,37 +2952,66 @@ function Book({
             </p>
           </div>
           {loadingPractitioners ? (
-            <div className="loading-box" role="status" aria-live="polite">
-              <Spinner />
-              <span>Cargando profesionales...</span>
+            <div
+              className="skeleton-list"
+              role="status"
+              aria-live="polite"
+              aria-label="Cargando profesionales"
+            >
+              <div className="skeleton-card" />
+              <div className="skeleton-card" />
             </div>
           ) : practitioners.length === 0 ? (
-            <p className="empty">
-              Este establecimiento aún no tiene profesionales con agenda pública.
-            </p>
-          ) : (
-            <div className="choice-list">
-              {practitioners.map((doc) => (
-                <button
-                  key={doc.id}
-                  type="button"
-                  className="card choice-card"
-                  onClick={() => {
-                    setPractitioner(doc);
-                    setSlot(null);
-                    setStep("schedule");
-                  }}
-                >
-                  <div className="choice-body">
-                    <strong>{doc.name}</strong>
-                    <span>{doc.specialty}</span>
-                  </div>
-                  <span className="chevron" aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              ))}
+            <div className="empty empty--guided">
+              <strong>Este centro aún no tiene agenda pública</strong>
+              <p>
+                No hay profesionales con horarios habilitados aquí. Puede elegir
+                otro centro de salud.
+              </p>
+              <button
+                type="button"
+                className="btn btn--soft"
+                onClick={() => {
+                  setPractitioner(null);
+                  setStep("facility");
+                }}
+              >
+                Elegir otro centro
+              </button>
             </div>
+          ) : (
+            <>
+              <p className="results-count">
+                {practitioners.length} especialista
+                {practitioners.length === 1 ? "" : "s"} disponible
+                {practitioners.length === 1 ? "" : "s"}
+              </p>
+              <div className="choice-list">
+                {practitioners.map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    className="card choice-card doctor-card"
+                    onClick={() => {
+                      setPractitioner(doc);
+                      setSlot(null);
+                      setStep("schedule");
+                    }}
+                  >
+                    <span className="doctor-avatar" aria-hidden="true">
+                      {initialsOf(doc.name)}
+                    </span>
+                    <div className="choice-body">
+                      <strong>{doc.name}</strong>
+                      <span>{doc.specialty}</span>
+                    </div>
+                    <span className="chevron" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </section>
       )}
@@ -2563,32 +3047,71 @@ function Book({
           <div className="field">
             <span>Hora de inicio disponible</span>
             {loadingSlots ? (
-              <div className="loading-box" role="status" aria-live="polite">
-                <Spinner />
-                <span>Buscando horarios disponibles...</span>
+              <div
+                className="slots-skeleton"
+                role="status"
+                aria-live="polite"
+                aria-label="Buscando horarios disponibles"
+              >
+                {Array.from({ length: 8 }).map((_, index) => (
+                  <div key={index} className="skeleton-chip" />
+                ))}
               </div>
-            ) : slots.length === 0 ? (
-              <p className="empty">No hay cupos ese día.</p>
+            ) : upcomingSlots.length === 0 ? (
+              <div className="empty empty--guided">
+                <strong>
+                  {dayIsToday
+                    ? "No quedan horarios para hoy"
+                    : "No hay cupos ese día"}
+                </strong>
+                <p>
+                  {dayIsToday
+                    ? "Pruebe con mañana u otro día del calendario."
+                    : "Pruebe con otro día del calendario."}
+                </p>
+              </div>
             ) : (
-              <div className="slots">
-                {slots.map((item) => {
-                  const full = item.taken >= item.capacity;
+              <div className="slot-periods">
+                {[
+                  { key: "morning", label: "Mañana", from: 0, to: 12 },
+                  { key: "afternoon", label: "Tarde", from: 12, to: 24 },
+                ].map((period) => {
+                  const items = upcomingSlots.filter((item) => {
+                    const hour = new Date(item.startsAt).getHours();
+                    return hour >= period.from && hour < period.to;
+                  });
+                  if (items.length === 0) return null;
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={full || submitting}
-                      onClick={() => {
-                        setSlot(item);
-                        if (error) setError("");
-                      }}
-                      className={`slot ${slot?.id === item.id ? "slot--on" : ""}`}
-                    >
-                      <strong>{time(item.startsAt)}</strong>
-                      <small>
-                        {full ? "Lleno" : `${item.capacity - item.taken} cupos`}
-                      </small>
-                    </button>
+                    <div key={period.key} className="slot-period">
+                      <span className="slot-period-title">{period.label}</span>
+                      <div className="slots">
+                        {items.map((item) => {
+                          const full = item.taken >= item.capacity;
+                          const disabled = full || submitting;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => {
+                                setSlot(item);
+                                if (error) setError("");
+                              }}
+                              className={`slot ${
+                                slot?.id === item.id ? "slot--on" : ""
+                              }`}
+                            >
+                              <strong>{time(item.startsAt)}</strong>
+                              <small>
+                                {full
+                                  ? "Lleno"
+                                  : `${item.capacity - item.taken} cupos`}
+                              </small>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
@@ -2601,6 +3124,9 @@ function Book({
               <strong>{practitioner.name}</strong>
               <small>
                 {practitioner.specialty} · {facility.name}
+              </small>
+              <small className="assigned-when">
+                {dayLabel(day)} · {time(slot.startsAt)}
               </small>
             </div>
           )}
@@ -2633,12 +3159,14 @@ function Detail({
   onBack,
   onCancelled,
   onNotify,
+  onBook,
 }: {
   appointment: Appointment;
   patient: Patient;
   onBack: () => void;
   onCancelled: () => void;
   onNotify: (notice: QueueNotice) => void;
+  onBook?: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -2702,13 +3230,29 @@ function Detail({
     [appointment, patient.name, specialty],
   );
 
+  const starts = new Date(appointment.startsAt);
+  const isPast = starts.getTime() < Date.now();
+  const isBooked = appointment.status === "booked";
+  const canCancel = isBooked && !isPast;
+  const showQr = isBooked && !isPast;
+  const status = !isBooked
+    ? appointment.status === "cancelled"
+      ? { label: "Cancelada", className: "badge--muted" }
+      : { label: "Atendida", className: "badge--accent" }
+    : isPast
+      ? { label: "Finalizada", className: "badge--warn" }
+      : { label: "Programada", className: "badge--accent" };
+
   return (
     <main className="screen">
       <header className="topbar topbar--back">
         <button className="icon-btn" onClick={onBack} aria-label="Volver">
           <IconChevronLeft />
         </button>
-        <h1>Mi cita</h1>
+        <div className="topbar-title">
+          <h1>Mi cita</h1>
+          <span>{status.label}</span>
+        </div>
       </header>
 
       {error && (
@@ -2717,135 +3261,171 @@ function Detail({
         </p>
       )}
 
-      <div className="detail-grid">
-        {appointment.status === "booked" && (
-          <section className="card qr-card" aria-label="Código QR de la cita">
-            <span className="qr-label">Pase de cita · Código QR</span>
-            <div className="qr-frame">
-              <QRCodeSVG
-                value={qrPayload}
-                size={200}
-                level="M"
-                bgColor="#ffffff"
-                fgColor="#03254c"
-              />
-            </div>
-            <p className="qr-hint">
-              Muestre este código al llegar al centro de salud.
+      <section className="card ticket">
+        <div className="ticket-top">
+          <div className="ticket-date">
+            <span>{longDate(appointment.startsAt)}</span>
+            <strong>{time(appointment.startsAt)}</strong>
+          </div>
+          <span className={`badge ${status.className}`}>{status.label}</span>
+        </div>
+
+        <div className="ticket-perforation" aria-hidden="true" />
+
+        <div className="ticket-body">
+          <div className="ticket-row">
+            <span>Profesional</span>
+            <strong>{doctorName}</strong>
+          </div>
+          <div className="ticket-row">
+            <span>Especialidad</span>
+            <strong>{specialty}</strong>
+          </div>
+          <div className="ticket-row">
+            <span>Establecimiento</span>
+            <strong>{facilityName}</strong>
+          </div>
+          <div className="ticket-row">
+            <span>Dirección</span>
+            <strong>{facilityAddress}</strong>
+          </div>
+        </div>
+      </section>
+
+      {showQr && (
+        <section className="card qr-card" aria-label="Código QR de la cita">
+          <span className="qr-label">Pase de cita · Código QR</span>
+          <div className="qr-frame">
+            <QRCodeSVG
+              value={qrPayload}
+              size={210}
+              level="M"
+              bgColor="#ffffff"
+              fgColor="#03254c"
+            />
+          </div>
+          <p className="qr-hint">
+            Muestre este código al llegar al centro de salud.
+          </p>
+          <span className="qr-code-id">
+            Código: {appointment.id.slice(0, 8).toUpperCase()}
+            {appointment.tokenNumber ? ` · Turno ${appointment.tokenNumber}` : ""}
+          </span>
+        </section>
+      )}
+
+      {isBooked && !isPast && (
+        <section
+          className={`card attendance-card ${confirmed ? "attendance-card--ok" : ""}`}
+        >
+          <div className="attendance-copy">
+            <strong>
+              {confirmed ? "Asistencia confirmada" : "Confirme su asistencia"}
+            </strong>
+            <p>
+              {confirmed
+                ? "Gracias. Su lugar está asegurado y le avisaremos cuando falte poco."
+                : "Confirme su asistencia antes de acudir al establecimiento."}
             </p>
-            <span className="qr-code-id">
-              Código: {appointment.id.slice(0, 8).toUpperCase()}
-              {appointment.tokenNumber ? ` · Turno ${appointment.tokenNumber}` : ""}
-            </span>
-          </section>
-        )}
-
-        <div className="detail-column">
-          <section className="card detail-card">
-            <p className="detail-date">{longDate(appointment.startsAt)}</p>
-            <strong className="detail-time">{time(appointment.startsAt)}</strong>
-            <div className="detail-rows">
-              <div>
-                <span>Profesional</span>
-                <strong>{doctorName}</strong>
-              </div>
-              <div>
-                <span>Especialidad</span>
-                <strong>{specialty}</strong>
-              </div>
-              <div>
-                <span>Establecimiento</span>
-                <strong>{facilityName}</strong>
-              </div>
-              <div>
-                <span>Dirección</span>
-                <strong>{facilityAddress}</strong>
-              </div>
-            </div>
-          </section>
-
-          {appointment.status === "booked" && (
-            <section
-              className={`card attendance-card ${confirmed ? "attendance-card--ok" : ""}`}
+          </div>
+          {!confirmed && (
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={confirmingAttendance}
+              onClick={() => void handleConfirmAttendance()}
             >
-              <div className="attendance-copy">
-                <strong>
-                  {confirmed ? "Asistencia confirmada" : "Confirmar asistencia"}
-                </strong>
-                <p>
-                  {confirmed
-                    ? "Gracias. Su lugar está asegurado y le avisaremos cuando falte poco."
-                    : "Confirme su asistencia antes de acudir al establecimiento."}
-                </p>
-              </div>
-              {!confirmed && (
+              {confirmingAttendance ? (
+                <>
+                  <Spinner />
+                  <span>Confirmando...</span>
+                </>
+              ) : (
+                <span>Confirmar asistencia</span>
+              )}
+            </button>
+          )}
+        </section>
+      )}
+
+      {!isBooked && (
+        <section className="card status-note">
+          <div>
+            <strong>
+              {appointment.status === "cancelled"
+                ? "Esta cita fue cancelada"
+                : "Esta cita ya se realizó"}
+            </strong>
+            <p>
+              {appointment.status === "cancelled"
+                ? "El cupo fue liberado. Puede agendar una nueva cita cuando lo necesite."
+                : "Puede agendar una nueva cita cuando lo necesite."}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {isBooked && isPast && (
+        <section className="card status-note">
+          <div>
+            <strong>Esta cita ya pasó</strong>
+            <p>Si no asistió, puede agendar una nueva cita.</p>
+          </div>
+        </section>
+      )}
+
+      <div className="detail-actions">
+        {canCancel &&
+          (confirming ? (
+            <div className="card confirm">
+              <p>¿Seguro que desea cancelar esta cita?</p>
+              <div className="confirm-actions">
                 <button
-                  type="button"
-                  className="btn btn--primary"
-                  disabled={confirmingAttendance}
-                  onClick={() => void handleConfirmAttendance()}
+                  className="btn"
+                  disabled={cancelling}
+                  onClick={() => setConfirming(false)}
                 >
-                  {confirmingAttendance ? (
+                  No, mantener
+                </button>
+                <button
+                  className="btn btn--danger"
+                  disabled={cancelling}
+                  onClick={() => void handleCancel()}
+                >
+                  {cancelling ? (
                     <>
                       <Spinner />
-                      <span>Confirmando...</span>
+                      <span>Cancelando...</span>
                     </>
                   ) : (
-                    <span>Confirmar asistencia</span>
+                    <span>Sí, cancelar</span>
                   )}
                 </button>
-              )}
-            </section>
-          )}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => setConfirming(true)}
+            >
+              Cancelar cita
+            </button>
+          ))}
 
+        {!isBooked && onBook && (
           <button
             type="button"
-            className="btn"
-            onClick={onBack}
+            className="btn btn--primary"
+            onClick={onBook}
           >
-            Volver a mis citas
+            Agendar otra cita
           </button>
+        )}
 
-          {appointment.status === "booked" && (
-            <>
-              {confirming ? (
-                <div className="card confirm">
-                  <p>¿Seguro que desea cancelar esta cita?</p>
-                  <div className="confirm-actions">
-                    <button
-                      className="btn"
-                      disabled={cancelling}
-                      onClick={() => setConfirming(false)}
-                    >
-                      No, mantener
-                    </button>
-                    <button
-                      className="btn btn--danger"
-                      disabled={cancelling}
-                      onClick={() => void handleCancel()}
-                    >
-                      {cancelling ? (
-                        <>
-                          <Spinner />
-                          <span>Cancelando...</span>
-                        </>
-                      ) : (
-                        <span>Sí, cancelar</span>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  className="btn btn--ghost btn--floating"
-                  onClick={() => setConfirming(true)}
-                >
-                  Cancelar cita
-                </button>
-              )}
-            </>
-          )}
-        </div>
+        <button type="button" className="btn btn--soft" onClick={onBack}>
+          Volver a mis citas
+        </button>
       </div>
     </main>
   );
@@ -3301,11 +3881,22 @@ export default function App() {
           onBack={() => setScreen("home")}
           onCancelled={() => setScreen("home")}
           onNotify={showToast}
+          onBook={() => setScreen("book")}
+        />
+      ) : screen === "history" ? (
+        <History
+          patientId={patient.id}
+          onBack={() => setScreen("home")}
+          onOpen={(appointment) => {
+            setSelected(appointment);
+            setScreen("detail");
+          }}
         />
       ) : (
         <Home
           patient={patient}
           onBook={() => setScreen("book")}
+          onHistory={() => setScreen("history")}
           onNotify={showToast}
           onLogout={() => {
             api.logout();

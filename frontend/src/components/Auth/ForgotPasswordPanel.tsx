@@ -82,7 +82,7 @@ export function ForgotPasswordPanel({
             <button
               type="button"
               onClick={onBackToLogin}
-              className="group/back inline-flex items-center gap-1.5 text-xs font-semibold text-[#0076be] hover:text-[#00a3ff] transition-colors"
+              className="group/back inline-flex items-center gap-1.5 text-xs font-semibold text-[#246a92] hover:text-[#3a9bd0] transition-colors"
             >
               <ArrowLeft className="size-3.5 transition-transform duration-200 group-hover/back:-translate-x-1" />
               <span>{t("back_to_login")}</span>
@@ -103,7 +103,7 @@ export function ForgotPasswordPanel({
                   htmlFor="forgot_username"
                   className={cn(
                     "text-xs font-semibold transition-colors duration-200",
-                    isFocused ? "text-[#0076be]" : "text-slate-700",
+                    isFocused ? "text-[#246a92]" : "text-slate-700",
                   )}
                 >
                   {t("username")}
@@ -112,9 +112,9 @@ export function ForgotPasswordPanel({
                   <motion.span
                     initial={{ opacity: 0, scale: 0.85 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
                   >
-                    <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
+                    <span className="size-1.5 rounded-full bg-[#3a9bd0] animate-pulse" />
                     Activo
                   </motion.span>
                 )}
@@ -124,12 +124,12 @@ export function ForgotPasswordPanel({
                 animate={{
                   scale: isFocused ? 1.008 : 1,
                   boxShadow: isFocused
-                    ? "0 0 0 3px rgba(0, 163, 255, 0.14), 0 4px 12px -2px rgba(0, 163, 255, 0.15)"
+                    ? "0 0 0 3px rgba(58, 155, 208, 0.14), 0 4px 12px -2px rgba(58, 155, 208, 0.15)"
                     : "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
                   borderColor: usernameError
                     ? "#ef4444"
                     : isFocused
-                      ? "#00a3ff"
+                      ? "#3a9bd0"
                       : "#e2e8f0",
                   backgroundColor: isFocused ? "#ffffff" : "#f8fafc",
                 }}
@@ -139,7 +139,7 @@ export function ForgotPasswordPanel({
                 <motion.div
                   animate={{
                     scale: isFocused ? 1.12 : 1,
-                    color: isFocused ? "#00a3ff" : "#94a3b8",
+                    color: isFocused ? "#3a9bd0" : "#94a3b8",
                   }}
                   transition={{ duration: 0.2 }}
                   className="pl-3 pr-2 flex items-center pointer-events-none shrink-0"
@@ -170,7 +170,7 @@ export function ForgotPasswordPanel({
             >
               <Button
                 type="submit"
-                className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#00a3ff]/25 hover:shadow-md hover:shadow-[#00a3ff]/35 transition-all bg-[#00a3ff] hover:bg-[#008fe6] text-white"
+                className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#3a9bd0]/25 hover:shadow-md hover:shadow-[#3a9bd0]/35 transition-all bg-[#3a9bd0] hover:bg-[#2a80b0] text-white"
                 disabled={isSubmitting}
               >
                 {isSubmitting ? (
@@ -191,7 +191,7 @@ export function ForgotPasswordPanel({
               <button
                 type="button"
                 onClick={handleGoToPhone}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0076be] hover:text-[#00a3ff] transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#246a92] hover:text-[#3a9bd0] transition-colors"
               >
                 <Phone className="size-3.5" />
                 <span>{t("reset_using_phone_number")}</span>

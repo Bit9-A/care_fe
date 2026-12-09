@@ -2,7 +2,14 @@ import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
 import { expectToast } from "tests/helper/ui";
 
-test.use({ storageState: "tests/.auth/user.json" });
+test.use({
+  storageState: "tests/.auth/user.json",
+  // The production bundle takes ~14s to boot on slow local hardware
+  // (dashboard shell + accessible_role_organizations). The global 10s
+  // actionTimeout expires before the dashboard tabs exist, so give locator
+  // actions room to wait for the shell.
+  actionTimeout: 30000,
+});
 
 test.describe("Facility Creation", () => {
   const FACILITY_TYPES = [
@@ -437,21 +444,37 @@ test.describe("Facility Creation", () => {
       .getByRole("combobox")
       .filter({ hasText: "Select Facility Type" })
       .click();
-    await dialog.getByPlaceholder("Search facility type").fill(facilityType);
-    await dialog
-      .getByRole("option", { name: facilityType, exact: true })
-      .click();
+    // Picker options render in a portal outside the dialog, and this
+    // deployment's catalogue is Venezuelan ("Otro" is a stable,
+    // unclassified entry).
+    await page.getByRole("option", { name: "Otro", exact: true }).click();
     await dialog
       .getByRole("textbox", { name: "Facility Name *" })
       .fill(facilityName);
     await dialog
       .getByRole("textbox", { name: "Phone Number *" })
-      .fill(phoneNumber);
+      .fill("4121234567");
     await dialog.getByRole("textbox", { name: /^Email/ }).fill(email);
-    await dialog.getByRole("spinbutton", { name: "PIN Code *" }).fill(pinCode);
+    await dialog.getByRole("spinbutton", { name: "PIN Code *" }).fill("1234");
 
-    await dialog.getByRole("combobox").filter({ hasText: "Select..." }).click();
-    await dialog.getByRole("option").first().click();
+    // Cascading government organization picker: select the first option of the
+    // deepest pending level until a leaf organization is reached.
+    const orgComboboxes = dialog.getByRole("combobox");
+    for (let level = 0; level < 8; level++) {
+      const total = await orgComboboxes.count();
+      let pendingIndex = -1;
+      for (let i = 0; i < total; i++) {
+        if ((await orgComboboxes.nth(i).innerText()).trim() === "Select...") {
+          pendingIndex = i;
+        }
+      }
+      if (pendingIndex === -1) break;
+      await orgComboboxes.nth(pendingIndex).click();
+      await page.getByRole("option").first().click();
+      await expect(orgComboboxes.nth(pendingIndex)).not.toHaveText(
+        /^Select\.\.\.$/,
+      );
+    }
     await dialog.getByRole("textbox", { name: "Address *" }).fill(address);
 
     // Monday: custom range
@@ -516,6 +539,137 @@ test.describe("Facility Creation", () => {
         .getByRole("radiogroup", { name: /Sunday/ })
         .getByRole("radio", { name: "Closed" }),
     ).toBeChecked();
+  });
+
+  test("Create a facility with a split shift and verify both ranges persist", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Add Facility" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add New Facility" });
+    await expect(dialog).toBeVisible();
+
+    await dialog
+      .getByRole("combobox")
+      .filter({ hasText: "Select Facility Type" })
+      .click();
+    // The picker is an Autocomplete: its search input and options render in a
+    // portal outside the dialog, so they must be queried from `page`. This
+    // deployment ships a Venezuelan facility type catalogue ("Otro" is a
+    // stable, unclassified entry), not the upstream English list.
+    await page.getByRole("option", { name: "Otro", exact: true }).click();
+    await dialog
+      .getByRole("textbox", { name: "Facility Name *" })
+      .fill(facilityName);
+    await dialog
+      .getByRole("textbox", { name: "Phone Number *" })
+      // The input is prefixed with this deployment's country code (+58), and
+      // the form validates the full international number.
+      .fill("4121234567");
+    await dialog.getByRole("textbox", { name: /^Email/ }).fill(email);
+    // Pincode is validated as exactly 4 digits.
+    await dialog.getByRole("spinbutton", { name: "PIN Code *" }).fill("1234");
+
+    // The government organization picker is a cascade of portaled
+    // Autocompletes: selecting a level renders the next one until a leaf
+    // organization is reached, so pick the first option of the deepest pending
+    // level and wait for that level to show its selection before continuing.
+    const orgComboboxes = dialog.getByRole("combobox");
+    for (let level = 0; level < 8; level++) {
+      const total = await orgComboboxes.count();
+      let pendingIndex = -1;
+      for (let i = 0; i < total; i++) {
+        if ((await orgComboboxes.nth(i).innerText()).trim() === "Select...") {
+          pendingIndex = i;
+        }
+      }
+      if (pendingIndex === -1) break;
+      await orgComboboxes.nth(pendingIndex).click();
+      await page.getByRole("option").first().click();
+      await expect(orgComboboxes.nth(pendingIndex)).not.toHaveText(
+        /^Select\.\.\.$/,
+      );
+    }
+    await dialog.getByRole("textbox", { name: "Address *" }).fill(address);
+
+    // Monday: split shift, 08:00-12:00 and 13:00-16:00
+    await dialog
+      .getByRole("radiogroup", { name: /Monday/ })
+      .getByRole("radio", { name: "Custom hours" })
+      .click();
+    // `exact` matters: "Opening time Monday" is a substring of
+    // "Second opening time Monday", which only renders once the toggle is on.
+    await dialog
+      .getByLabel("Opening time Monday", { exact: true })
+      .fill("08:00");
+    await dialog
+      .getByLabel("Closing time Monday", { exact: true })
+      .fill("12:00");
+
+    const splitShiftToggle = dialog.getByRole("checkbox", {
+      name: "Split shift Monday",
+    });
+    await expect(splitShiftToggle).not.toBeChecked();
+    await splitShiftToggle.check();
+
+    const secondOpening = dialog.getByLabel("Second opening time Monday", {
+      exact: true,
+    });
+    const secondClosing = dialog.getByLabel("Second closing time Monday", {
+      exact: true,
+    });
+    await expect(secondOpening).toBeVisible();
+    await secondOpening.fill("13:00");
+    await secondClosing.fill("16:00");
+
+    await dialog.getByRole("button", { name: "Create Facility" }).click();
+    await expect(page.getByText("Facility created successfully")).toBeVisible();
+
+    await page
+      .getByRole("textbox", { name: "Search by facility name" })
+      .fill(facilityName);
+    await page.getByRole("link", { name: "View Facility" }).click();
+
+    const expectSplitShiftOnDetails = async () => {
+      await expect(page.getByText("08:00–12:00 / 13:00–16:00")).toBeVisible();
+      await expect(page.getByText("Not reported")).not.toBeVisible();
+    };
+
+    await expectSplitShiftOnDetails();
+
+    // Both ranges survive a reload
+    await page.reload();
+    await expectSplitShiftOnDetails();
+
+    // And load back into the edit form, where the afternoon used to be hidden
+    await page.getByRole("button", { name: "Edit Facility Details" }).click();
+    const editDialog = page.getByRole("dialog", { name: "Edit Facility" });
+    await expect(editDialog).toBeVisible();
+
+    const editToggle = editDialog.getByRole("checkbox", {
+      name: "Split shift Monday",
+    });
+    await expect(editToggle).toBeChecked();
+    await expect(
+      editDialog.getByLabel("Opening time Monday", { exact: true }),
+    ).toHaveValue("08:00");
+    await expect(
+      editDialog.getByLabel("Closing time Monday", { exact: true }),
+    ).toHaveValue("12:00");
+    await expect(
+      editDialog.getByLabel("Second opening time Monday", { exact: true }),
+    ).toHaveValue("13:00");
+    await expect(
+      editDialog.getByLabel("Second closing time Monday", { exact: true }),
+    ).toHaveValue("16:00");
+
+    // Disabling the toggle hides the inputs without touching the first range
+    await editToggle.uncheck();
+    await expect(
+      editDialog.getByLabel("Second opening time Monday", { exact: true }),
+    ).toBeHidden();
+    await expect(
+      editDialog.getByLabel("Opening time Monday", { exact: true }),
+    ).toHaveValue("08:00");
   });
 
   test("Verify phone number link redirects to calling app from facility details page", async ({

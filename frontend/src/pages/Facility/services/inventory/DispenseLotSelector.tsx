@@ -34,8 +34,8 @@ import {
 } from "@/Utils/inventory";
 import query from "@/Utils/request/query";
 import { PaginatedResponse } from "@/Utils/request/types";
-import { useQuery } from "@tanstack/react-query";
 import careConfig from "@careConfig";
+import { useQuery } from "@tanstack/react-query";
 
 interface Props {
   facilityId: string;

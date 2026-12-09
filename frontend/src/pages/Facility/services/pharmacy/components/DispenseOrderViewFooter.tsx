@@ -1,3 +1,4 @@
+import careConfig from "@careConfig";
 import {
   ArrowLeftRight,
   BadgeCheck,
@@ -7,7 +8,6 @@ import {
   RotateCcw,
   WrenchIcon,
 } from "lucide-react";
-import careConfig from "@careConfig";
 import { Link, navigate } from "raviger";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";

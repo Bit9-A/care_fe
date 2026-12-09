@@ -135,6 +135,7 @@ LOCAL_APPS = [
     "care.users",
     "care.audit_log",
     "care.emr",
+    "patient_auth",
 ]
 
 PLUGIN_APPS = manager.get_apps()

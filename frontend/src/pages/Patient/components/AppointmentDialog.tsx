@@ -117,7 +117,7 @@ function AppointmentDialog({
       ? "bg-red-50 text-red-700 border-red-200"
       : appointment.status === "fulfilled"
         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-        : "bg-[#e8f6ff] text-[#0068a8] border-[#bae6fd]";
+        : "bg-[#e8f6ff] text-[#0068a8] border-[#c2e3f4]";
 
   return (
     <>
@@ -174,7 +174,7 @@ function AppointmentDialog({
             </div>
 
             {/* Fecha y hora destacada */}
-            <div className="flex items-center gap-3 rounded-xl border border-[#bae6fd] bg-[#e8f6ff] px-4 py-3">
+            <div className="flex items-center gap-3 rounded-xl border border-[#c2e3f4] bg-[#e8f6ff] px-4 py-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#0079c2] text-white">
                 <CalendarDays className="size-5" />
               </div>

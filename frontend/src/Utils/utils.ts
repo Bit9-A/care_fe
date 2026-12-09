@@ -142,6 +142,10 @@ export const getMapUrl = (latitude: string, longitude: string) => {
         .replace("{long}", longitude);
 };
 
+/** Default viewport for Venezuela-focused maps and location pickers. */
+export const VENEZUELA_CENTER: [number, number] = [7.15, -66.58];
+export const VENEZUELA_DEFAULT_ZOOM = 6;
+
 export const isValidLatitude = (latitude: number) => {
   return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90;
 };

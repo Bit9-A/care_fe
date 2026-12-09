@@ -110,3 +110,6 @@ if settings.DEBUG or not settings.IS_PRODUCTION:
 
 for plug in settings.PLUGIN_APPS:
     urlpatterns += [path(f"api/{plug}/", include(f"{plug}.urls"))]
+
+# SPNS patient authentication (email/password + OTP + kiosk)
+urlpatterns += [path("api/patient_auth/", include("patient_auth.urls"))]

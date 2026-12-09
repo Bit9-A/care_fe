@@ -78,10 +78,10 @@ export async function downloadAppointmentPdf(
   doc.setFillColor(244, 247, 251);
   doc.rect(0, 0, w, h, "F");
 
-  // Header band (#03254c) + #00a3ff accent line
+  // Header band (#03254c) + #3a9bd0 accent line
   doc.setFillColor(3, 37, 76);
   doc.rect(0, 0, w, 25, "F");
-  doc.setFillColor(0, 163, 255);
+  doc.setFillColor(58, 155, 208);
   doc.rect(0, 25, w, 1.5, "F");
 
   // SPNS Logo in white badge

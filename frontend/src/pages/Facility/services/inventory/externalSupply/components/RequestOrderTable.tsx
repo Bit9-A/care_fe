@@ -63,64 +63,85 @@ export default function RequestOrderTable({
   }
 
   return (
-    <Table>
+    <Table className="text-sm">
       <TableHeader>
         <TableRow>
-          <TableHead>{t("name")}</TableHead>
-          <TableHead>{internal ? t("origin") : t("supplier")}</TableHead>
-          <TableHead>{t("deliver_to")}</TableHead>
-          <TableHead>{t("status")}</TableHead>
-          <TableHead>{t("priority")}</TableHead>
-          <TableHead className="w-48">{t("tags", { count: 2 })}</TableHead>
-          <TableHead className="w-44">{t("created_by")}</TableHead>
-          <TableHead className="w-28">{t("actions")}</TableHead>
+          <TableHead className="py-2 px-3">
+            {t("name")} / {internal ? t("origin") : t("supplier")}
+          </TableHead>
+          <TableHead className="py-2 px-3 whitespace-nowrap">
+            {t("status")}
+          </TableHead>
+          <TableHead className="py-2 px-3 whitespace-nowrap">
+            {t("created_by")}
+          </TableHead>
+          <TableHead className="py-2 px-3 text-right whitespace-nowrap">
+            {t("actions")}
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {requests.map((request: RequestOrderRetrieve) => (
           <TableRow key={request.id}>
-            <TableCell className="font-semibold">{request.name}</TableCell>
-            <TableCell>
-              {request.supplier?.name || request.origin?.name}
+            <TableCell className="py-2.5 px-3">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span
+                  className="font-medium text-gray-900 truncate max-w-[340px]"
+                  title={request.name}
+                >
+                  {request.name}
+                </span>
+                <span
+                  className="text-xs text-gray-500 truncate max-w-[340px]"
+                  title={`${request.supplier?.name || request.origin?.name || "-"} → ${request.destination.name}`}
+                >
+                  {request.supplier?.name || request.origin?.name || "-"} →{" "}
+                  {request.destination.name}
+                </span>
+              </div>
             </TableCell>
-            <TableCell>{request.destination.name}</TableCell>
-            <TableCell>
-              <Badge variant={REQUEST_ORDER_STATUS_COLORS[request.status]}>
-                {t(request.status)}
-              </Badge>
+            <TableCell className="py-2.5 px-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={REQUEST_ORDER_STATUS_COLORS[request.status]}
+                  className="text-xs whitespace-nowrap"
+                >
+                  {t(request.status)}
+                </Badge>
+                <Badge
+                  variant={REQUEST_ORDER_PRIORITY_COLORS[request.priority]}
+                  className="text-xs whitespace-nowrap"
+                >
+                  {t(request.priority)}
+                </Badge>
+                <TagAssignmentSheet
+                  entityType="request_order"
+                  entityId={request.id}
+                  facilityId={facilityId}
+                  currentTags={request.tags ?? []}
+                  onUpdate={() => {
+                    queryClient.invalidateQueries({
+                      queryKey: ["requestOrders", locationId, internal],
+                    });
+                  }}
+                />
+              </div>
             </TableCell>
-            <TableCell>
-              <Badge variant={REQUEST_ORDER_PRIORITY_COLORS[request.priority]}>
-                {t(request.priority)}
-              </Badge>
-            </TableCell>
-            <TableCell>
-              <TagAssignmentSheet
-                entityType="request_order"
-                entityId={request.id}
-                facilityId={facilityId}
-                currentTags={request.tags ?? []}
-                onUpdate={() => {
-                  queryClient.invalidateQueries({
-                    queryKey: ["requestOrders", locationId, internal],
-                  });
-                }}
-              />
-            </TableCell>
-            <TableCell>
-              <div className="flex flex-col">
-                <span className="font-medium">
+            <TableCell className="py-2.5 px-3 whitespace-nowrap">
+              <div className="flex flex-col text-xs">
+                <span className="font-medium text-gray-800">
                   {formatName(request.created_by)}
                 </span>
-                <span className="text-xs text-gray-500">
+                <span className="text-[11px] text-gray-500">
                   {formatDateTime(request.created_date)}
                 </span>
               </div>
             </TableCell>
-            <TableCell>
+            <TableCell className="py-2.5 px-3 text-right whitespace-nowrap">
               <Button
                 variant="outline"
-                className="shadow-sm font-semibold text-gray-950"
+                size="sm"
+                className="h-7 px-2.5 text-xs shadow-sm font-medium text-gray-950"
                 onClick={() =>
                   navigate(
                     getInventoryBasePath(
@@ -134,7 +155,7 @@ export default function RequestOrderTable({
                   )
                 }
               >
-                <Eye />
+                <Eye className="size-3.5 mr-1" />
                 {t("see_details")}
               </Button>
             </TableCell>

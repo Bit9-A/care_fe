@@ -85,6 +85,11 @@ export interface ProductKnowledgeBase {
   definitional?: ProductDefinition;
   base_unit: Code;
   min_stock?: number | null;
+  concentration?: string | null;
+  presentation?: string | null;
+  spec_value?: string | null;
+  control_type?: string | null;
+  is_controlled?: boolean;
   category: ResourceCategoryRead;
   slug_config: SlugConfig;
   is_instance_level: boolean;

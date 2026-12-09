@@ -358,9 +358,7 @@ export function AddSupplyDeliveryForm({
   const isAtItemLimit =
     supplyDeliveriesCount + newItemsCount >= careConfig.maxDatapointsPerUpsert;
   const disableAddItem =
-    isProcessing ||
-    isFetchingSupplyDeliveries ||
-    isAtItemLimit;
+    isProcessing || isFetchingSupplyDeliveries || isAtItemLimit;
 
   useEffect(() => {
     onEditingDeliveryIdsChange?.(

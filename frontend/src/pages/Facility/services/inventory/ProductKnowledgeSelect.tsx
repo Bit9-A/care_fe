@@ -12,12 +12,32 @@ import {
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 
+const TYPE_TAG_ES: Record<string, string> = {
+  medication: "Medicamento",
+  consumable: "Insumo",
+  nutritional_product: "Nutricional",
+};
+
 const productKnowledgeMapper = (
   item: ProductKnowledgeBase,
-): BaseCategoryPickerDefinition => ({
-  ...item,
-  title: item.name,
-});
+): BaseCategoryPickerDefinition => {
+  const formDisplay =
+    item?.presentation ||
+    item?.spec_value ||
+    item?.definitional?.dosage_form?.display;
+  const specParts = [item?.concentration, formDisplay].filter(Boolean);
+  const codeTag = item?.alternate_identifier || item?.code?.code;
+  const typeTag = item?.product_type ? TYPE_TAG_ES[item.product_type] : undefined;
+  const ctrlTag =
+    item?.is_controlled || item?.control_type ? " [Controlado MPPS]" : "";
+  const detail = specParts.length > 0 ? ` — ${specParts.join(" · ")}` : "";
+  const metaParts = [typeTag, codeTag].filter(Boolean);
+  const metaSuffix = metaParts.length > 0 ? ` [${metaParts.join(" · ")}]` : "";
+  return {
+    ...item,
+    title: `${item?.name || ""}${detail}${metaSuffix}${ctrlTag}`,
+  };
+};
 
 interface ProductKnowledgeSelectProps {
   value?: ProductKnowledgeBase;
@@ -51,7 +71,7 @@ export function ProductKnowledgeSelect({
     <ResourceDefinitionCategoryPicker<ProductKnowledgeBase>
       searchParamName="name"
       facilityId={facilityId}
-      value={value}
+      value={value?.id || value?.slug ? value : undefined}
       onValueChange={(
         selectedValue:
           ProductKnowledgeBase | ProductKnowledgeBase[] | undefined,
@@ -73,6 +93,7 @@ export function ProductKnowledgeSelect({
         queryParams: {
           facility: facilityId,
           status: ProductKnowledgeStatus.active,
+          include_instance: true,
         },
       }}
       mapper={productKnowledgeMapper}

@@ -77,6 +77,12 @@ export const billMedicationLineItemSchema = z
 
     /** Whether the medication is fully dispensed */
     allGiven: z.boolean(),
+
+    /** Controlled / psychotropic dispense metadata */
+    retained_prescription_number: z.string().optional(),
+    recipient_name: z.string().optional(),
+    recipient_cedula: z.string().optional(),
+    prescriber: z.string().optional(),
   })
   .refine(
     (data) => {

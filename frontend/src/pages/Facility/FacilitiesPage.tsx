@@ -13,17 +13,23 @@ import useFilters from "@/hooks/useFilters";
 
 import { RESULTS_PER_PAGE_LIMIT } from "@/common/constants";
 
-import query from "@/Utils/request/query";
 import OrganizationFilter from "@/pages/Organization/components/OrganizationFilter";
 import publicFacilityApi from "@/types/facility/publicFacilityApi";
+import query from "@/Utils/request/query";
 
 import { FacilityCard } from "./components/FacilityCard";
+import {
+  FACILITY_FILTER_PARAMS,
+  facilityFilterBadges,
+} from "./components/facilityFilterBadges";
+import { FacilityFiltersBar } from "./components/FacilityFiltersBar";
 
 export function FacilitiesPage() {
   const { mainLogo } = careConfig;
-  const { qParams, updateQuery, advancedFilter, Pagination } = useFilters({
-    limit: RESULTS_PER_PAGE_LIMIT,
-  });
+  const { qParams, updateQuery, FilterBadges, removeFilters, Pagination } =
+    useFilters({
+      limit: RESULTS_PER_PAGE_LIMIT,
+    });
 
   const { t } = useTranslation();
 
@@ -43,10 +49,16 @@ export function FacilitiesPage() {
         ...(organizationId && {
           organization: organizationId,
         }),
+        ...(qParams.classification && {
+          classification: qParams.classification,
+        }),
+        ...(qParams.features && { features: qParams.features }),
+        ...(qParams.specialties && { specialties: qParams.specialties }),
+        ...(qParams.open_now === "true" && { open_now: "true" }),
+        ...(qParams.open_days && { open_days: qParams.open_days }),
         page: qParams.page || 1,
         limit: RESULTS_PER_PAGE_LIMIT,
         offset: ((qParams.page || 1) - 1) * RESULTS_PER_PAGE_LIMIT,
-        ...advancedFilter.filter,
       },
     }),
     enabled: !!organizationId,
@@ -84,6 +96,24 @@ export function FacilitiesPage() {
           ]}
           className="w-[calc(100vw-2rem)] sm:max-w-min sm:min-w-64"
           onSearch={(key, value) => updateQuery({ name: value })}
+        />
+      </div>
+
+      <div className="flex flex-col gap-3 mt-4">
+        <FacilityFiltersBar
+          optionsSource="public"
+          organizationId={qParams.organization}
+          facilityType={qParams.facility_type}
+          classification={qParams.classification}
+          features={qParams.features}
+          specialties={qParams.specialties}
+          openNow={qParams.open_now}
+          openDays={qParams.open_days}
+          onChange={updateQuery}
+        />
+        <FilterBadges
+          badges={(utils) => facilityFilterBadges(utils, qParams, t)}
+          onClearAll={() => removeFilters(FACILITY_FILTER_PARAMS)}
         />
       </div>
 
