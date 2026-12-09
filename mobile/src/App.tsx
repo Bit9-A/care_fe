@@ -13,6 +13,7 @@ import {
   type Patient,
   type Practitioner,
   type Slot,
+  type SpecialtyGroup,
 } from "./api";
 import { useQueuePosition, type QueueNotice } from "./hooks/useQueuePosition";
 import { IS_KIOSK, KIOSK_IDLE_MS, KIOSK_PRINT_URL } from "./config";
@@ -132,9 +133,9 @@ function IconClose() {
 function Logo() {
   return (
     <div className="brand">
-      <img src="/logo.png" alt="SPNS Táchira" className="brand-logo" />
+      <img src="/logo.png" alt="SIGMED Táchira" className="brand-logo" />
       <div>
-        <strong>SPNS</strong>
+        <strong>SIGMED</strong>
         <span>Táchira</span>
       </div>
     </div>
@@ -185,7 +186,7 @@ function DemoLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
       <div className="login-shell">
         <form className="login-card" onSubmit={submit} noValidate>
           <header className="login-header">
-            <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+            <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
             <h1>Sus citas, en su dispositivo</h1>
             <p>
               Consulte, agende y confirme su asistencia en pocos pasos. Sin
@@ -496,7 +497,7 @@ function KioskLogin({
         {step === "welcome" && (
           <section key="kiosk-welcome" className="login-card login-card--animate">
             <header className="login-header">
-              <img src="/logo.png" alt="SPNS Táchira" className="login-logo" />
+              <img src="/logo.png" alt="SIGMED Táchira" className="login-logo" />
               <h1>¡Bienvenido!</h1>
             </header>
 
@@ -1189,7 +1190,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
         {step === "welcome" && (
           <section key="welcome" className="login-card login-card--animate">
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+              <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
               <span className="login-chip">Sistema Público Nacional de Salud</span>
               <h1>Sus citas médicas</h1>
               <p>Toque una opción para comenzar:</p>
@@ -1259,7 +1260,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
             </div>
 
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+              <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
               <h1>Ingresar</h1>
               <p>Escriba su correo electrónico y su contraseña.</p>
             </header>
@@ -1595,7 +1596,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
         {step === "pick" && (
           <div className="login-card">
             <header className="login-header">
-              <img src="/logo.png" alt="Logo SPNS Táchira" className="login-logo" />
+              <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
               <h1>Seleccione el paciente</h1>
               <p>Hay varios perfiles asociados a este número telefónico.</p>
             </header>
@@ -2452,7 +2453,7 @@ function History({
   );
 }
 
-type BookStep = "facility" | "practitioner" | "schedule";
+type BookStep = "facility" | "specialty" | "schedule";
 
 const normalizeText = (value: string) =>
   value
@@ -2506,9 +2507,9 @@ function Book({
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [loadingFacilities, setLoadingFacilities] = useState(true);
   const [facility, setFacility] = useState<Facility | null>(null);
-  const [practitioners, setPractitioners] = useState<Practitioner[]>([]);
-  const [loadingPractitioners, setLoadingPractitioners] = useState(false);
-  const [practitioner, setPractitioner] = useState<Practitioner | null>(null);
+  const [specialties, setSpecialties] = useState<SpecialtyGroup[]>([]);
+  const [loadingSpecialties, setLoadingSpecialties] = useState(false);
+  const [specialty, setSpecialty] = useState<SpecialtyGroup | null>(null);
   const [day, setDay] = useState<Date>(days[0]);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [slot, setSlot] = useState<Slot | null>(null);
@@ -2608,24 +2609,25 @@ function Book({
   useEffect(() => {
     if (!facility) return;
     let active = true;
-    setLoadingPractitioners(true);
+    setLoadingSpecialties(true);
     setError("");
     api
-      .practitioners(facility.id)
+      .facilitySpecialties(facility.id)
       .then((list) => {
         if (!active) return;
-        setPractitioners(list);
+        setSpecialties(list);
       })
       .catch((err) => {
         if (!active) return;
+        setSpecialties([]);
         setError(
           err instanceof Error
             ? err.message
-            : "No se pudieron cargar los profesionales.",
+            : "No se pudieron cargar las especialidades.",
         );
       })
       .finally(() => {
-        if (active) setLoadingPractitioners(false);
+        if (active) setLoadingSpecialties(false);
       });
     return () => {
       active = false;
@@ -2633,15 +2635,16 @@ function Book({
   }, [facility]);
 
   useEffect(() => {
-    if (step !== "schedule" || !facility || !practitioner) return;
+    if (step !== "schedule" || !facility || !specialty) return;
     let active = true;
     setLoadingSlots(true);
     setError("");
-    api
-      .slots(facility.id, practitioner.id, day)
-      .then((list) => {
+    Promise.all(
+      specialty.practitioners.map((doc) => api.slots(facility.id, doc.id, day)),
+    )
+      .then((lists) => {
         if (!active) return;
-        setSlots(list);
+        setSlots(lists.flat());
       })
       .catch((err) => {
         if (!active) return;
@@ -2658,24 +2661,29 @@ function Book({
     return () => {
       active = false;
     };
-  }, [step, day, facility, practitioner]);
+  }, [step, day, facility, specialty]);
 
   const handleBack = () => {
     if (submitting) return;
     setError("");
     if (step === "facility") {
       onBack();
-    } else if (step === "practitioner") {
-      setPractitioner(null);
+    } else if (step === "specialty") {
+      setSpecialty(null);
       setStep("facility");
     } else if (step === "schedule") {
       setSlot(null);
-      setStep("practitioner");
+      setStep("specialty");
     }
   };
 
   const currentStepNumber =
-    step === "facility" ? 1 : step === "practitioner" ? 2 : 3;
+    step === "facility" ? 1 : step === "specialty" ? 2 : 3;
+
+  const slotDoctor = slot?.practitionerId
+    ? specialty?.practitioners.find((doc) => doc.id === slot.practitionerId)
+        ?.name
+    : undefined;
 
   const dayIsToday = day.toDateString() === new Date().toDateString();
   const upcomingSlots = (dayIsToday
@@ -2687,7 +2695,7 @@ function Book({
   );
 
   const confirm = async () => {
-    if (!slot || !facility || !practitioner || submitting) return;
+    if (!slot || !facility || submitting) return;
     setError("");
     if (slot.taken >= slot.capacity) {
       setError("Ese cupo se llenó. Elija otro horario.");
@@ -2702,7 +2710,7 @@ function Book({
       }
       const created = await api.book({
         patientId: patient.id,
-        practitionerId: practitioner.id,
+        practitionerId: slot.practitionerId ?? "",
         facilityId: facility.id,
         slot,
       });
@@ -2744,7 +2752,7 @@ function Book({
         </li>
         <li className={`stepper-item ${currentStepNumber >= 2 ? "stepper-item--on" : ""}`}>
           <span>2</span>
-          <strong>Médico</strong>
+          <strong>Especialidad</strong>
         </li>
         <li className={`stepper-item ${currentStepNumber >= 3 ? "stepper-item--on" : ""}`}>
           <span>3</span>
@@ -2899,9 +2907,9 @@ function Book({
                     className="card choice-card"
                     onClick={() => {
                       setFacility(item);
-                      setPractitioner(null);
+                      setSpecialty(null);
                       setSlot(null);
-                      setStep("practitioner");
+                      setStep("specialty");
                     }}
                   >
                     <div className="choice-body">
@@ -2943,36 +2951,37 @@ function Book({
         </section>
       )}
 
-      {step === "practitioner" && facility && (
+      {step === "specialty" && facility && (
         <section className="step-section">
           <div className="step-heading">
-            <h2>Elija profesional o especialidad</h2>
+            <h2>Elija la especialidad</h2>
             <p>
-              Especialistas con agenda abierta en <strong>{facility.name}</strong>.
+              Especialidades con agenda abierta en{" "}
+              <strong>{facility.name}</strong>.
             </p>
           </div>
-          {loadingPractitioners ? (
+          {loadingSpecialties ? (
             <div
               className="skeleton-list"
               role="status"
               aria-live="polite"
-              aria-label="Cargando profesionales"
+              aria-label="Cargando especialidades"
             >
               <div className="skeleton-card" />
               <div className="skeleton-card" />
             </div>
-          ) : practitioners.length === 0 ? (
+          ) : specialties.length === 0 ? (
             <div className="empty empty--guided">
               <strong>Este centro aún no tiene agenda pública</strong>
               <p>
-                No hay profesionales con horarios habilitados aquí. Puede elegir
-                otro centro de salud.
+                No hay especialidades con horarios habilitados aquí. Puede
+                elegir otro centro de salud.
               </p>
               <button
                 type="button"
                 className="btn btn--soft"
                 onClick={() => {
-                  setPractitioner(null);
+                  setSpecialty(null);
                   setStep("facility");
                 }}
               >
@@ -2982,28 +2991,31 @@ function Book({
           ) : (
             <>
               <p className="results-count">
-                {practitioners.length} especialista
-                {practitioners.length === 1 ? "" : "s"} disponible
-                {practitioners.length === 1 ? "" : "s"}
+                {specialties.length} especialidad
+                {specialties.length === 1 ? "" : "es"} disponible
+                {specialties.length === 1 ? "" : "s"}
               </p>
               <div className="choice-list">
-                {practitioners.map((doc) => (
+                {specialties.map((group) => (
                   <button
-                    key={doc.id}
+                    key={group.name}
                     type="button"
                     className="card choice-card doctor-card"
                     onClick={() => {
-                      setPractitioner(doc);
+                      setSpecialty(group);
                       setSlot(null);
                       setStep("schedule");
                     }}
                   >
                     <span className="doctor-avatar" aria-hidden="true">
-                      {initialsOf(doc.name)}
+                      {initialsOf(group.name)}
                     </span>
                     <div className="choice-body">
-                      <strong>{doc.name}</strong>
-                      <span>{doc.specialty}</span>
+                      <strong>{group.name}</strong>
+                      <span>
+                        {group.practitioners.length} especialista
+                        {group.practitioners.length === 1 ? "" : "s"}
+                      </span>
                     </div>
                     <span className="chevron" aria-hidden="true">
                       ›
@@ -3016,13 +3028,11 @@ function Book({
         </section>
       )}
 
-      {step === "schedule" && facility && practitioner && (
+      {step === "schedule" && facility && specialty && (
         <section className="step-section">
           <div className="step-summary">
-            <span className="badge badge--accent">{practitioner.specialty}</span>
-            <span>
-              {practitioner.name} · {facility.name}
-            </span>
+            <span className="badge badge--accent">{specialty.name}</span>
+            <span>{facility.name}</span>
           </div>
 
           <div className="field">
@@ -3121,9 +3131,9 @@ function Book({
           {slot && !loadingSlots && (
             <div className="card assigned-card">
               <span className="assigned-label">Resumen de la cita</span>
-              <strong>{practitioner.name}</strong>
+              <strong>{slotDoctor ?? specialty.name}</strong>
               <small>
-                {practitioner.specialty} · {facility.name}
+                {specialty.name} · {facility.name}
               </small>
               <small className="assigned-when">
                 {dayLabel(day)} · {time(slot.startsAt)}
@@ -3808,7 +3818,7 @@ export default function App() {
           <div className="login-card">
             <div className="loading-box" role="status" aria-live="polite">
               <Spinner />
-              <span>Conectando con SPNS...</span>
+              <span>Conectando con SIGMED...</span>
             </div>
           </div>
         </div>

@@ -18,6 +18,11 @@ export interface Practitioner {
   room?: string;
 }
 
+export interface SpecialtyGroup {
+  name: string;
+  practitioners: { id: string; name: string }[];
+}
+
 export interface Facility {
   id: string;
   name: string;
@@ -115,6 +120,7 @@ export interface ApiClient {
   agendaFacilityIds: () => Promise<string[]>;
   facilitiesForService: (specialty: string) => Promise<Facility[]>;
   practitioners: (facilityId?: string) => Promise<Practitioner[]>;
+  facilitySpecialties: (facilityId: string) => Promise<SpecialtyGroup[]>;
   slots: (
     facilityId: string,
     practitionerId: string,
@@ -690,6 +696,27 @@ const httpApi: ApiClient = {
     return (res.results ?? []).map((u) => mapPractitioner(u, facilityId));
   },
 
+  async facilitySpecialties(facilityId: string) {
+    const res: {
+      results?: {
+        name?: string;
+        practitioners?: { id?: string; name?: string }[];
+      }[];
+    } = await httpRequest(
+      `/api/patient_auth/facility/${facilityId}/specialties/`,
+      {},
+      false,
+      API_ROOT,
+    );
+    return (res.results ?? []).map((group) => ({
+      name: String(group.name ?? "Consulta médica"),
+      practitioners: (group.practitioners ?? []).map((doc) => ({
+        id: String(doc.id ?? ""),
+        name: String(doc.name ?? "Profesional"),
+      })),
+    }));
+  },
+
   async slots(facilityId: string, practitionerId: string, day: Date) {
     const res = await httpRequest<{ results?: Record<string, unknown>[] }>(
       "/otp/slots/get_slots_for_day/",
@@ -852,6 +879,22 @@ const demoApi: ApiClient = {
   },
   async agendaFacilityIds() {
     return demo.facilities().map((item) => item.id);
+  },
+  async facilitySpecialties(facilityId: string) {
+    const docs = demo
+      .practitioners()
+      .filter((doc) => !facilityId || doc.facilityId === facilityId);
+    const grouped = new Map<string, { id: string; name: string }[]>();
+    for (const doc of docs) {
+      const key = doc.specialty || "Consulta médica";
+      grouped.set(key, [
+        ...(grouped.get(key) ?? []),
+        { id: doc.id, name: doc.name },
+      ]);
+    }
+    return [...grouped.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "es"))
+      .map(([name, practitioners]) => ({ name, practitioners }));
   },
   async facilitiesForService(specialty: string) {
     return demo.facilitiesForService(specialty);

@@ -576,7 +576,7 @@ const Login = (props: LoginProps) => {
             <CardHeader className="space-y-1 px-6 pt-5 pb-3 items-center text-center">
               <motion.img
                 src="/images/LogoRAG.png"
-                alt="Logo SPNS Táchira"
+                alt="Logo SIGMED"
                 initial={{ opacity: 0, scale: 0.88 }}
                 animate={{ opacity: 1, scale: 1 }}
                 whileHover={{ scale: 1.07, rotate: 1.5 }}

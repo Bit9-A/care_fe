@@ -1873,8 +1873,8 @@ select:focus-visible {
 .stepper-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 8px;
+  gap: 4px;
+  padding: 10px 6px;
   border-radius: 14px;
   background: #fff;
   border: 1px solid var(--line);
@@ -1897,10 +1897,10 @@ select:focus-visible {
 }
 
 .stepper-item strong {
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 1.1;
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .stepper-item--on {
@@ -2599,7 +2599,7 @@ select:focus-visible {
 }
 
 .step-section {
-  padding-bottom: 84px;
+  padding-bottom: 120px;
 }
 
 /* History ------------------------------------------------------------------ */
