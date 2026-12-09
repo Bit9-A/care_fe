@@ -2774,3 +2774,19 @@ select:focus-visible {
     animation: none !important;
   }
 }
+
+/* Tótem ---------------------------------------------------------------- */
+/* En una pantalla de tótem (vertical u horizontal grande) la tarjeta de
+   acceso mantiene el tamaño de móvil y queda perdida. Se escala el bloque
+   completo, que es Chromium en todos los targets (navegador y Capacitor). */
+@media (min-width: 700px), (min-height: 1100px) {
+  .login-shell {
+    zoom: 1.5;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 1400px) {
+  .login-shell {
+    zoom: 2;
+  }
+}
