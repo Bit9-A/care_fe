@@ -12,6 +12,7 @@ import { FacilitiesPage } from "@/pages/Facility/FacilitiesPage";
 import { FacilityDetailsPage } from "@/pages/Facility/FacilityDetailsPage";
 import { LandingPage } from "@/pages/Landing/LandingPage";
 import { LicensesPage } from "@/pages/Licenses/Licenses";
+import { MobileAppDownloadPage } from "@/pages/Landing/MobileAppDownloadPage";
 import PatientLogin from "@/pages/PublicAppointments/auth/PatientLogin";
 
 export const routes = {
@@ -35,6 +36,8 @@ export const routes = {
   ),
   "/session-expired": () => <SessionExpired />,
   "/licenses": () => <LicensesPage />,
+  "/descargar-app": () => <MobileAppDownloadPage />,
+  "/app": () => <MobileAppDownloadPage />,
   "/invalid-reset": () => <InvalidReset />,
 };
 

@@ -29,6 +29,7 @@ import { ShortcutCommandDialog } from "@/components/Facility/ShortcutCommandDial
 import { PermissionProvider } from "@/context/PermissionContext";
 import { useShortcuts } from "@/context/ShortcutContext";
 import { LicensesPage } from "@/pages/Licenses/Licenses";
+import { MobileAppDownloadPage } from "@/pages/Landing/MobileAppDownloadPage";
 import UserDashboard from "@/pages/UserDashboard";
 
 // List of paths and patterns where the sidebar should be hidden
@@ -37,6 +38,8 @@ const PATHS_WITHOUT_SIDEBAR = [
   "/",
   "/login",
   "/session-expired",
+  "/descargar-app",
+  "/app",
   // Pattern matches (using regex)
   /^\/facility\/[^/]+\/service_requests\/[^/]+$/,
   /^\/facility\/[^/]+\/locations\/[^/]+\/service_requests\/[^/]+$/,
@@ -86,6 +89,8 @@ const Routes: AppRoutes = {
   "/not-found": () => <ErrorPage />,
   "/icons": () => <IconIndex />,
   "/licenses": () => <LicensesPage />,
+  "/descargar-app": () => <MobileAppDownloadPage />,
+  "/app": () => <MobileAppDownloadPage />,
 
   // Only include the icon route in development environment
   ...(import.meta.env.PROD ? { "/icons": () => <IconIndex /> } : {}),
