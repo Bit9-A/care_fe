@@ -54,17 +54,11 @@ def _capture_previous_token_status(sender, instance: Token, **kwargs):
 def _on_token_saved(sender, instance: Token, created: bool, **kwargs):
     prev_status = getattr(instance, "_tv_previous_status", None)
     if created or prev_status != instance.status:
-        if instance.booking_id is None:
-            token_id = instance.pk
-            new_status = instance.status
-            transaction.on_commit(
-                lambda: handle_walkin_token_change(token_id, new_status)
-            )
-        else:
-            facility_id = instance.facility_id
-            transaction.on_commit(
-                lambda: _invalidate_facility_snapshot_cache(facility_id)
-            )
+        token_id = instance.pk
+        new_status = instance.status
+        transaction.on_commit(
+            lambda: handle_walkin_token_change(token_id, new_status)
+        )
 
 
 @receiver(post_save, sender=TokenSubQueue)
@@ -75,6 +69,18 @@ def _on_subqueue_saved(sender, instance: TokenSubQueue, **kwargs):
 
 @receiver(m2m_changed, sender=TvScreen.specialties.through)
 def _on_screen_specialties_changed(sender, instance: TvScreen, action: str, **kwargs):
+    if action in {"post_add", "post_remove", "post_clear"}:
+        cache.delete(f"tv_snapshot:{instance.id}")
+
+
+@receiver(m2m_changed, sender=TvScreen.locations.through)
+def _on_screen_locations_changed(sender, instance: TvScreen, action: str, **kwargs):
+    if action in {"post_add", "post_remove", "post_clear"}:
+        cache.delete(f"tv_snapshot:{instance.id}")
+
+
+@receiver(m2m_changed, sender=TvScreen.resources.through)
+def _on_screen_resources_changed(sender, instance: TvScreen, action: str, **kwargs):
     if action in {"post_add", "post_remove", "post_clear"}:
         cache.delete(f"tv_snapshot:{instance.id}")
 

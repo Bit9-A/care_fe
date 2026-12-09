@@ -318,16 +318,17 @@ def handle_booking_status_change(booking_id, new_status: str) -> None:
 
 
 def handle_walkin_token_change(token_id, new_status: str) -> None:
-    """Sincroniza tickets walk-in (Token sin TokenBooking) con la pantalla TV."""
+    """Sincroniza cambios de estado de Token (con o sin cita) con la pantalla TV."""
     token = (
         Token.objects.select_related(
             "queue__resource__facility",
             "queue__resource__healthcare_service",
+            "queue__resource__location",
             "category",
             "patient",
             "sub_queue",
         )
-        .filter(pk=token_id, booking__isnull=True)
+        .filter(pk=token_id)
         .first()
     )
     if token is None:
@@ -342,20 +343,28 @@ def handle_walkin_token_change(token_id, new_status: str) -> None:
         TokenStatusOptions.CANCELLED.value,
         TokenStatusOptions.ENTERED_IN_ERROR.value,
     }:
+        end_filter = Q(token=token)
+        if token.booking_id:
+            end_filter |= Q(booking_id=token.booking_id)
         TvCallEvent.objects.filter(
             facility_id=facility_id,
-            token=token,
             status__in=[TvCallEvent.STATUS_LLAMADO, TvCallEvent.STATUS_EN_CONSULTA],
-        ).update(status=TvCallEvent.STATUS_FINALIZADO, completed_at=now)
+        ).filter(end_filter).update(status=TvCallEvent.STATUS_FINALIZADO, completed_at=now)
         _invalidate_facility_snapshot_cache(facility_id)
         return
 
     if new_status == TokenStatusOptions.IN_PROGRESS.value:
-        existing = TvCallEvent.objects.filter(
-            facility_id=facility_id,
-            token=token,
-            status__in=[TvCallEvent.STATUS_LLAMADO, TvCallEvent.STATUS_EN_CONSULTA],
-        ).exists()
+        active_filter = Q(token=token)
+        if token.booking_id:
+            active_filter |= Q(booking_id=token.booking_id)
+        existing = (
+            TvCallEvent.objects.filter(
+                facility_id=facility_id,
+                status__in=[TvCallEvent.STATUS_LLAMADO, TvCallEvent.STATUS_EN_CONSULTA],
+            )
+            .filter(active_filter)
+            .exists()
+        )
         if not existing:
             if resource:
                 TvCallEvent.objects.filter(
@@ -372,6 +381,7 @@ def handle_walkin_token_change(token_id, new_status: str) -> None:
                 room_label = token.sub_queue.name
             TvCallEvent.objects.create(
                 facility_id=facility_id,
+                booking_id=token.booking_id,
                 token=token,
                 resource=resource,
                 specialty_name=specialty_name,
@@ -608,15 +618,13 @@ def _resolve_now_calling(
         )
         id_display = (
             current_event.id_masked
-            if desc.is_sensitive
-            else get_patient_cedula(patient, facility_id=facility_id, masked=False)
+            if current_event.id_masked and current_event.id_masked != "---"
+            else get_patient_masked_cedula(patient, facility_id=facility_id)
         )
-        if id_display == "---" and current_event.id_masked != "---":
-            id_display = current_event.id_masked
 
         now_calling = {
             "token": current_event.token_display,
-            "id_masked": current_event.id_masked,
+            "id_masked": id_display,
             "id_display": id_display,
             "status": current_event.status,
         }
@@ -658,15 +666,10 @@ def _resolve_now_calling(
         else desc.room_label
     )
     id_masked = get_patient_masked_cedula(in_prog_token.patient, facility_id=facility_id)
-    id_display = (
-        id_masked
-        if desc.is_sensitive
-        else get_patient_cedula(in_prog_token.patient, facility_id=facility_id, masked=False)
-    )
     now_calling = {
         "token": render_token_display(in_prog_token),
         "id_masked": id_masked,
-        "id_display": id_display,
+        "id_display": id_masked,
         "status": TvCallEvent.STATUS_EN_CONSULTA,
     }
     return now_calling, room, None
@@ -745,11 +748,7 @@ def _get_waiting_for_descriptor(
         }
     )
     masked_map = get_patients_cedulas_map(patient_ids, facility_id=facility_id, masked=True)
-    full_map = (
-        masked_map
-        if desc.is_sensitive
-        else get_patients_cedulas_map(patient_ids, facility_id=facility_id, masked=False)
-    )
+    full_map = masked_map
 
     next_items = [
         {
@@ -919,7 +918,7 @@ def build_screen_snapshot(screen: TvScreen) -> tuple[dict, str]:
                 "specialty_id": priority_specialty_id,
                 "token": latest_priority.token_display,
                 "id_masked": latest_priority.id_masked,
-                "id_display": priority_id_display or latest_priority.id_masked,
+                "id_display": latest_priority.id_masked,
                 "status": latest_priority.status,
                 "specialty": latest_priority.specialty_name,
                 "room": latest_priority.room_label,
