@@ -7,6 +7,7 @@ import BrowserWarning from "@/components/ErrorPages/BrowserWarning";
 import InvalidReset from "@/components/ErrorPages/InvalidReset";
 import SessionExpired from "@/components/ErrorPages/SessionExpired";
 
+import { MobileAppDownloadPage } from "@/pages/Landing/MobileAppDownloadPage";
 import { LicensesPage } from "@/pages/Licenses/Licenses";
 import PatientLogin from "@/pages/PublicAppointments/auth/PatientLogin";
 
@@ -31,6 +32,8 @@ export const routes = {
   ),
   "/session-expired": () => <SessionExpired />,
   "/licenses": () => <LicensesPage />,
+  "/descargar-app": () => <MobileAppDownloadPage />,
+  "/app": () => <MobileAppDownloadPage />,
   "/invalid-reset": () => <InvalidReset />,
 };
 

@@ -28,6 +28,7 @@ import AdminRoutes from "@/Routers/routes/adminRoutes";
 import { ShortcutCommandDialog } from "@/components/Facility/ShortcutCommandDialog";
 import { PermissionProvider } from "@/context/PermissionContext";
 import { useShortcuts } from "@/context/ShortcutContext";
+import { MobileAppDownloadPage } from "@/pages/Landing/MobileAppDownloadPage";
 import { LicensesPage } from "@/pages/Licenses/Licenses";
 import UserDashboard from "@/pages/UserDashboard";
 
@@ -37,6 +38,8 @@ const PATHS_WITHOUT_SIDEBAR = [
   "/",
   "/login",
   "/session-expired",
+  "/descargar-app",
+  "/app",
   // Pattern matches (using regex)
   /^\/facility\/[^/]+\/service_requests\/[^/]+$/,
   /^\/facility\/[^/]+\/locations\/[^/]+\/service_requests\/[^/]+$/,
@@ -86,6 +89,8 @@ const Routes: AppRoutes = {
   "/not-found": () => <ErrorPage />,
   "/icons": () => <IconIndex />,
   "/licenses": () => <LicensesPage />,
+  "/descargar-app": () => <MobileAppDownloadPage />,
+  "/app": () => <MobileAppDownloadPage />,
 
   // Only include the icon route in development environment
   ...(import.meta.env.PROD ? { "/icons": () => <IconIndex /> } : {}),

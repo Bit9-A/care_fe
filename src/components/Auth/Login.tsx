@@ -1,7 +1,7 @@
 import careConfig from "@careConfig";
 import { useMutation } from "@tanstack/react-query";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { useQueryParams } from "raviger";
+import { Link, useQueryParams } from "raviger";
 import { useEffect, useState } from "react";
 import ReCaptcha from "react-google-recaptcha";
 import { useTranslation } from "react-i18next";
@@ -929,7 +929,16 @@ const Login = (props: LoginProps) => {
             </CardContent>
           </Card>
 
-          <LanguageSelectorLogin />
+          <div className="flex flex-col items-center gap-2 pt-1">
+            <Link
+              href="/descargar-app"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#00a3ff]/30 bg-white/90 px-4 py-2 text-xs font-semibold text-[#03254c] shadow-xs hover:bg-[#00a3ff]/10 hover:border-[#00a3ff]/60 transition-colors"
+            >
+              <span>{t("download_sigmed_app_movil")}</span>
+              <ArrowRight className="size-3.5 text-[#00a3ff]" />
+            </Link>
+            <LanguageSelectorLogin />
+          </div>
           <p className="text-center text-[11px] font-medium text-white/80 md:hidden pt-1 pb-2">
             {t("login_regional_footer")}
           </p>
