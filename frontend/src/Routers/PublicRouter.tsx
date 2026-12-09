@@ -1,4 +1,3 @@
-import careConfig from "@careConfig";
 import { Redirect, useRoutes } from "raviger";
 
 import { Authenticate } from "@/components/Auth/Authenticate";
@@ -8,11 +7,8 @@ import BrowserWarning from "@/components/ErrorPages/BrowserWarning";
 import InvalidReset from "@/components/ErrorPages/InvalidReset";
 import SessionExpired from "@/components/ErrorPages/SessionExpired";
 
-import { FacilitiesPage } from "@/pages/Facility/FacilitiesPage";
-import { FacilityDetailsPage } from "@/pages/Facility/FacilityDetailsPage";
-import { LandingPage } from "@/pages/Landing/LandingPage";
-import { LicensesPage } from "@/pages/Licenses/Licenses";
 import { MobileAppDownloadPage } from "@/pages/Landing/MobileAppDownloadPage";
+import { LicensesPage } from "@/pages/Licenses/Licenses";
 import PatientLogin from "@/pages/PublicAppointments/auth/PatientLogin";
 
 export const routes = {

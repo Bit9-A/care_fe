@@ -7,34 +7,34 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link } from "raviger";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 
 const APK_PUBLIC_PATH = "/downloads/sigmed-app-movil.apk";
 const APK_FILENAME = "SIGMED-App-Movil.apk";
 
-const INSTALL_STEPS = [
+const INSTALL_STEP_KEYS = [
   {
     number: "1",
-    title: "Descarga el archivo APK",
-    description:
-      "Presiona el botón «Descargar APK» o escanea el código QR desde tu teléfono Android.",
+    titleKey: "sigmed_app_movil_step_1_title",
+    descriptionKey: "sigmed_app_movil_step_1_desc",
   },
   {
     number: "2",
-    title: "Autoriza la instalación",
-    description:
-      "Si el sistema lo solicita, habilita «Permitir desde esta fuente» en los ajustes de seguridad.",
+    titleKey: "sigmed_app_movil_step_2_title",
+    descriptionKey: "sigmed_app_movil_step_2_desc",
   },
   {
     number: "3",
-    title: "Inicia sesión en SIGMED",
-    description:
-      "Abre SIGMED APP MÓVIL e ingresa con tus credenciales habituales del sistema.",
+    titleKey: "sigmed_app_movil_step_3_title",
+    descriptionKey: "sigmed_app_movil_step_3_desc",
   },
 ];
 
 export function MobileAppDownloadPage() {
+  const { t } = useTranslation();
+
   const apkFullUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}${APK_PUBLIC_PATH}`
@@ -53,14 +53,14 @@ export function MobileAppDownloadPage() {
             />
             <div className="hidden sm:block h-6 w-px bg-slate-200" />
             <span className="hidden sm:inline-flex items-center rounded-full bg-[#00a3ff]/10 px-3 py-1 text-xs font-semibold text-[#008fe6]">
-              SIGMED APP MÓVIL
+              {t("sigmed_app_movil_title")}
             </span>
           </div>
 
           <Button asChild variant="outline" size="sm" className="shrink-0">
             <Link href="/login">
               <ArrowLeft className="size-4" />
-              <span>Volver al inicio</span>
+              <span>{t("sigmed_app_movil_back_home")}</span>
             </Link>
           </Button>
         </div>
@@ -83,36 +83,34 @@ export function MobileAppDownloadPage() {
                 <div className="min-w-0">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-[#03254c] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white">
                     <Smartphone className="size-3.5 text-[#00a3ff]" />
-                    <span>ANDROID · APK OFICIAL</span>
+                    <span>{t("sigmed_app_movil_badge")}</span>
                   </div>
                   <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                    SIGMED APP MÓVIL
+                    {t("sigmed_app_movil_title")}
                   </h1>
                   <p className="text-sm text-slate-500">
-                    Sistema Público Nacional de Salud · Estado Táchira
+                    {t("sigmed_app_movil_subtitle")}
                   </p>
                 </div>
               </div>
 
               <p className="text-sm sm:text-base leading-relaxed text-slate-600">
-                Descarga la aplicación móvil oficial para acceder de forma rápida
-                y segura a tus consultas, citas médicas y servicios de salud
-                desde cualquier teléfono Android.
+                {t("sigmed_app_movil_description")}
               </p>
 
               {/* Spec badges */}
               <div className="flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
                   <CheckCircle2 className="size-3.5 text-[#00a3ff]" />
-                  Versión 0.1.0
+                  {t("sigmed_app_movil_version")}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
                   <Smartphone className="size-3.5 text-[#00a3ff]" />
-                  Android 8.0 o superior
+                  {t("sigmed_app_movil_android_req")}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
                   <ShieldCheck className="size-3.5 text-emerald-600" />
-                  Instalación directa · 7.9 MB
+                  {t("sigmed_app_movil_size_req")}
                 </span>
               </div>
             </div>
@@ -125,12 +123,11 @@ export function MobileAppDownloadPage() {
               >
                 <a href={APK_PUBLIC_PATH} download={APK_FILENAME}>
                   <Download className="size-5" />
-                  <span>Descargar SIGMED APP MÓVIL (.apk)</span>
+                  <span>{t("sigmed_app_movil_download_cta")}</span>
                 </a>
               </Button>
               <p className="text-xs text-slate-500">
-                Archivo oficial firmado para la red del Sistema Público Nacional
-                de Salud.
+                {t("sigmed_app_movil_signed_note")}
               </p>
             </div>
           </section>
@@ -140,7 +137,7 @@ export function MobileAppDownloadPage() {
             <div className="space-y-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold tracking-tight text-white">
-                  ¿Cómo instalar la aplicación?
+                  {t("sigmed_app_movil_how_to_install")}
                 </h2>
                 <img
                   src="/images/logo-spns-mark.png"
@@ -150,17 +147,17 @@ export function MobileAppDownloadPage() {
               </div>
 
               <ol className="space-y-4">
-                {INSTALL_STEPS.map((step) => (
+                {INSTALL_STEP_KEYS.map((step) => (
                   <li key={step.number} className="flex items-start gap-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#00a3ff] text-xs font-bold text-white shadow-xs">
                       {step.number}
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-white">
-                        {step.title}
+                        {t(step.titleKey)}
                       </p>
                       <p className="mt-0.5 text-xs leading-relaxed text-slate-200">
-                        {step.description}
+                        {t(step.descriptionKey)}
                       </p>
                     </div>
                   </li>
@@ -180,11 +177,10 @@ export function MobileAppDownloadPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-white">
-                  Escanea desde tu teléfono
+                  {t("sigmed_app_movil_qr_title")}
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-200">
-                  Si estás en una computadora, apunta la cámara de tu Android
-                  al código QR para descargar el APK directamente.
+                  {t("sigmed_app_movil_qr_desc")}
                 </p>
               </div>
             </div>
@@ -195,10 +191,8 @@ export function MobileAppDownloadPage() {
       {/* Footer */}
       <footer className="border-t border-slate-200/80 bg-white py-4 px-4 sm:px-6">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <span>
-            SPNS Táchira · Sistema Público Nacional de Salud
-          </span>
-          <span>SIGMED APP MÓVIL · Versión Android</span>
+          <span>{t("sigmed_app_movil_footer_left")}</span>
+          <span>{t("sigmed_app_movil_footer_right")}</span>
         </div>
       </footer>
     </div>

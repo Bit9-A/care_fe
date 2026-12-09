@@ -28,8 +28,8 @@ import AdminRoutes from "@/Routers/routes/adminRoutes";
 import { ShortcutCommandDialog } from "@/components/Facility/ShortcutCommandDialog";
 import { PermissionProvider } from "@/context/PermissionContext";
 import { useShortcuts } from "@/context/ShortcutContext";
-import { LicensesPage } from "@/pages/Licenses/Licenses";
 import { MobileAppDownloadPage } from "@/pages/Landing/MobileAppDownloadPage";
+import { LicensesPage } from "@/pages/Licenses/Licenses";
 import UserDashboard from "@/pages/UserDashboard";
 
 // List of paths and patterns where the sidebar should be hidden
