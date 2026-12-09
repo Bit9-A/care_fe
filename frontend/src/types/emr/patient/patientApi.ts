@@ -17,10 +17,7 @@ export interface CedulaLookupRequest {
 
 export interface CedulaLookupResponse {
   lookup_status:
-    | "found_local"
-    | "found_external"
-    | "not_found"
-    | "external_unavailable";
+    "found_local" | "found_external" | "not_found" | "external_unavailable";
   source: string;
   cached: boolean;
   exists_locally: boolean;

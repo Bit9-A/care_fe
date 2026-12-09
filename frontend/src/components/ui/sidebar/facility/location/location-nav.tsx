@@ -88,6 +88,11 @@ export function LocationNav() {
                   name: "Despachar a otra área",
                   url: `${baseUrl}/inventory/internal/dispatch/`,
                 },
+                {
+                  header: "Control Sanitario MPPS",
+                  name: "Libro de Psicotrópicos",
+                  url: `${baseUrl}/inventory/controlled_ledger`,
+                },
               ]
             : [
                 {
@@ -111,6 +116,10 @@ export function LocationNav() {
                 {
                   name: t("purchase_deliveries"),
                   url: `${baseUrl}/inventory/external/deliveries/incoming`,
+                },
+                {
+                  name: "Libro de Psicotrópicos (MPPS)",
+                  url: `${baseUrl}/inventory/controlled_ledger`,
                 },
               ],
         },

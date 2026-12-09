@@ -260,7 +260,7 @@ function PatientPortalIndex() {
                     ? "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"
                     : days <= 1
                       ? "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
-                      : "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bae6fd] bg-[#e8f6ff] p-4"
+                      : "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#c2e3f4] bg-[#e8f6ff] p-4"
                 }
               >
                 <div className="flex items-start gap-3">

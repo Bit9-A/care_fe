@@ -1,4 +1,3 @@
-import careConfig from "@careConfig";
 import Loading from "@/components/Common/Loading";
 import Page from "@/components/Common/Page";
 import { PatientHeader } from "@/components/Patient/PatientHeader";
@@ -12,6 +11,7 @@ import BillMedicationsForm from "@/pages/Facility/services/pharmacy/billMedicati
 import { BillMedicationsLoadingCard } from "@/pages/Facility/services/pharmacy/billMedications/BillMedicationsLoadingCard";
 import { BillMedicationsMode } from "@/pages/Facility/services/pharmacy/billMedications/modes/types";
 import UnbilledPrescriptionsCard from "@/pages/Facility/services/pharmacy/billMedications/UnbilledPrescriptionsCard";
+import careConfig from "@careConfig";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -42,7 +42,9 @@ export default function BillMedicationsShell({ facilityId, mode }: Props) {
   const { unbilledPrescriptionsFor } = mode.pageOptions;
 
   const isFreePublic = careConfig.inventory.freePublicHealth;
-  const pageTitle = isFreePublic ? t("dispense_medications") : t("bill_medications");
+  const pageTitle = isFreePublic
+    ? t("dispense_medications")
+    : t("bill_medications");
 
   return (
     <Page title={pageTitle} hideTitleOnPage={true}>

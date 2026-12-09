@@ -27,6 +27,11 @@ export type FacilityWorkingHours = {
   is_24_hours: boolean;
   open_time: string | null;
   close_time: string | null;
+  // Optional second range of a split shift ("jornada partida"), e.g.
+  // 08:00-12:00 and 13:00-16:00. Both are either set or both null, and closed
+  // or 24 hour days never carry them.
+  open_time_2?: string | null;
+  close_time_2?: string | null;
 };
 
 export interface FacilityBase extends FacilityBareMinimum {
@@ -45,6 +50,7 @@ export interface FacilityBase extends FacilityBareMinimum {
 
 export interface FacilityPublicRead extends FacilityBase {
   features: number[];
+  classification: string | null;
   // Exposed on the public retrieve route only; the public list payload has no hours.
   working_hours?: FacilityWorkingHours[];
   read_cover_image_url?: string;
@@ -83,6 +89,21 @@ export type FacilityListRead = Omit<
   | "child_org_permissions"
   | "print_templates"
 >;
+
+/**
+ * Payload of `/api/v1/facility/filter_options/` and
+ * `/api/v1/getallfacilities/filter_options/`.
+ *
+ * Describes which values exist in the current scope, so the filter panel can
+ * stop offering options that would return nothing. `specialties[].id` is the
+ * specialty `external_id`, not its database id.
+ */
+export interface FacilityFilterOptions {
+  facility_types: number[];
+  classifications: number[];
+  features: number[];
+  specialties: { id: string; name: string }[];
+}
 
 export interface FacilityCreate extends Omit<FacilityBase, "id"> {
   email?: string;

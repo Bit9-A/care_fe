@@ -78,7 +78,7 @@ export const AuthHero = () => {
         className="pointer-events-none absolute inset-0 opacity-0 group-hover/hero:opacity-100 transition-opacity duration-500"
         style={{
           background:
-            "radial-gradient(360px circle at var(--hero-x, 50%) var(--hero-y, 50%), rgba(0, 163, 255, 0.14), transparent 70%)",
+            "radial-gradient(360px circle at var(--hero-x, 50%) var(--hero-y, 50%), rgba(58, 155, 208, 0.14), transparent 70%)",
         }}
       />
 
@@ -109,7 +109,7 @@ export const AuthHero = () => {
             whileHover={{ scale: 1.08, rotate: 4 }}
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 300, damping: 18 }}
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00a3ff]/25 text-white backdrop-blur-md border border-[#00a3ff]/50 shadow-lg shadow-[#00a3ff]/25 cursor-pointer"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3a9bd0]/25 text-white backdrop-blur-md border border-[#3a9bd0]/50 shadow-lg shadow-[#3a9bd0]/25 cursor-pointer"
           >
             <svg
               className="h-6 w-6 text-white"
@@ -127,7 +127,7 @@ export const AuthHero = () => {
             </svg>
           </motion.div>
           <div>
-            <span className="font-display text-xs font-bold tracking-[0.18em] uppercase text-[#7dd3fc]">
+            <span className="font-display text-xs font-bold tracking-[0.18em] uppercase text-[#96cfec]">
               Sistema Público Nacional de Salud
             </span>
             <p className="font-display text-base font-semibold text-white">
@@ -158,12 +158,12 @@ export const AuthHero = () => {
                 }}
                 whileHover={{ y: -4, scale: 1.03 }}
                 whileTap={{ scale: 0.98 }}
-                className="rounded-2xl bg-white/10 p-3 backdrop-blur-md border border-white/20 hover:bg-[#00a3ff]/25 hover:border-[#7dd3fc]/70 hover:shadow-[0_10px_28px_-6px_rgba(0,163,255,0.45)] transition-colors cursor-default select-none"
+                className="rounded-2xl bg-white/10 p-3 backdrop-blur-md border border-white/20 hover:bg-[#3a9bd0]/25 hover:border-[#96cfec]/70 hover:shadow-[0_10px_28px_-6px_rgba(58, 155, 208,0.45)] transition-colors cursor-default select-none"
               >
                 <span className="font-display block text-2xl font-extrabold text-white">
                   {stat.value}
                 </span>
-                <span className="text-xs font-medium text-[#7dd3fc]">
+                <span className="text-xs font-medium text-[#96cfec]">
                   {stat.label}
                 </span>
               </motion.div>

@@ -105,7 +105,8 @@ export default function FacilityUsers(props: { facilityId: string }) {
           ]}
           onSearch={(key, value) =>
             updateQuery({
-              search_text: key === "search_text" ? value || undefined : undefined,
+              search_text:
+                key === "search_text" ? value || undefined : undefined,
               username: key === "username" ? value || undefined : undefined,
             })
           }

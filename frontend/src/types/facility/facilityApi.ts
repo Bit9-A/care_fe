@@ -6,7 +6,12 @@ import {
 } from "@/types/base/monetaryComponent/monetaryComponent";
 import { UserReadMinimal } from "@/types/user/user";
 
-import { FacilityCreate, FacilityListRead, FacilityRead } from "./facility";
+import {
+  FacilityCreate,
+  FacilityFilterOptions,
+  FacilityListRead,
+  FacilityRead,
+} from "./facility";
 
 export default {
   list: {
@@ -36,6 +41,11 @@ export default {
     path: "/api/v1/facility/{facilityId}/",
     method: HttpMethod.GET,
     TRes: Type<FacilityRead>(),
+  },
+  filterOptions: {
+    path: "/api/v1/facility/filter_options/",
+    method: HttpMethod.GET,
+    TRes: Type<FacilityFilterOptions>(),
   },
   uploadCoverImage: {
     path: "/api/v1/facility/{facilityId}/cover_image/",

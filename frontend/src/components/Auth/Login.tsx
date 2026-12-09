@@ -101,7 +101,8 @@ const Login = (props: LoginProps) => {
   const [forgotPassword, setForgotPassword] = useState(forgot);
   const [tabDirection, setTabDirection] = useState(1);
   const [authDirection, setAuthDirection] = useState(1);
-  const activeTab: LoginMode = mode === "patient" ? "patient" : "staff";
+  const activeTab: LoginMode =
+    !disablePatientLogin && mode !== "staff" ? "patient" : "staff";
 
   const openForgotPassword = () => {
     setAuthDirection(1);
@@ -358,7 +359,7 @@ const Login = (props: LoginProps) => {
             htmlFor="username"
             className={cn(
               "text-xs font-semibold transition-colors duration-200",
-              focusedField === "username" ? "text-[#0076be]" : "text-slate-700",
+              focusedField === "username" ? "text-[#246a92]" : "text-slate-700",
             )}
           >
             {t("username")}
@@ -367,9 +368,9 @@ const Login = (props: LoginProps) => {
             <motion.span
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
             >
-              <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
+              <span className="size-1.5 rounded-full bg-[#3a9bd0] animate-pulse" />
               Activo
             </motion.span>
           )}
@@ -380,12 +381,12 @@ const Login = (props: LoginProps) => {
             scale: focusedField === "username" ? 1.008 : 1,
             boxShadow:
               focusedField === "username"
-                ? "0 0 0 3px rgba(0, 163, 255, 0.14), 0 4px 12px -2px rgba(0, 163, 255, 0.15)"
+                ? "0 0 0 3px rgba(58, 155, 208, 0.14), 0 4px 12px -2px rgba(58, 155, 208, 0.15)"
                 : "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
             borderColor: errors.username
               ? "#ef4444"
               : focusedField === "username"
-                ? "#00a3ff"
+                ? "#3a9bd0"
                 : "#e2e8f0",
             backgroundColor:
               focusedField === "username" ? "#ffffff" : "#f8fafc",
@@ -396,7 +397,7 @@ const Login = (props: LoginProps) => {
           <motion.div
             animate={{
               scale: focusedField === "username" ? 1.12 : 1,
-              color: focusedField === "username" ? "#00a3ff" : "#94a3b8",
+              color: focusedField === "username" ? "#3a9bd0" : "#94a3b8",
             }}
             transition={{ duration: 0.2 }}
             className="pl-3 pr-2 flex items-center pointer-events-none shrink-0"
@@ -430,7 +431,7 @@ const Login = (props: LoginProps) => {
             htmlFor="password"
             className={cn(
               "text-xs font-semibold transition-colors duration-200",
-              focusedField === "password" ? "text-[#0076be]" : "text-slate-700",
+              focusedField === "password" ? "text-[#246a92]" : "text-slate-700",
             )}
           >
             {t("password")}
@@ -439,9 +440,9 @@ const Login = (props: LoginProps) => {
             <motion.span
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
             >
-              <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
+              <span className="size-1.5 rounded-full bg-[#3a9bd0] animate-pulse" />
               Seguro
             </motion.span>
           )}
@@ -452,12 +453,12 @@ const Login = (props: LoginProps) => {
             scale: focusedField === "password" ? 1.008 : 1,
             boxShadow:
               focusedField === "password"
-                ? "0 0 0 3px rgba(0, 163, 255, 0.14), 0 4px 12px -2px rgba(0, 163, 255, 0.15)"
+                ? "0 0 0 3px rgba(58, 155, 208, 0.14), 0 4px 12px -2px rgba(58, 155, 208, 0.15)"
                 : "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
             borderColor: errors.password
               ? "#ef4444"
               : focusedField === "password"
-                ? "#00a3ff"
+                ? "#3a9bd0"
                 : "#e2e8f0",
             backgroundColor:
               focusedField === "password" ? "#ffffff" : "#f8fafc",
@@ -468,7 +469,7 @@ const Login = (props: LoginProps) => {
           <motion.div
             animate={{
               scale: focusedField === "password" ? 1.12 : 1,
-              color: focusedField === "password" ? "#00a3ff" : "#94a3b8",
+              color: focusedField === "password" ? "#3a9bd0" : "#94a3b8",
             }}
             transition={{ duration: 0.2 }}
             className="pl-3 pr-2 flex items-center pointer-events-none shrink-0"
@@ -495,7 +496,7 @@ const Login = (props: LoginProps) => {
             type="button"
             tabIndex={-1}
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-2 p-1 rounded-md text-slate-400 hover:text-[#00a3ff] hover:bg-[#00a3ff]/10 transition-colors"
+            className="absolute right-2 p-1 rounded-md text-slate-400 hover:text-[#3a9bd0] hover:bg-[#3a9bd0]/10 transition-colors"
           >
             {showPassword ? (
               <EyeOff className="size-4" />
@@ -530,7 +531,7 @@ const Login = (props: LoginProps) => {
           variant="link"
           type="button"
           onClick={openForgotPassword}
-          className="h-auto p-0 text-xs font-medium text-[#0076be] hover:text-[#00a3ff]"
+          className="h-auto p-0 text-xs font-medium text-[#246a92] hover:text-[#3a9bd0]"
         >
           {t("forget_password")}
         </Button>
@@ -543,7 +544,7 @@ const Login = (props: LoginProps) => {
       >
         <Button
           type="submit"
-          className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#00a3ff]/25 hover:shadow-md hover:shadow-[#00a3ff]/35 transition-all bg-[#00a3ff] hover:bg-[#008fe6] text-white"
+          className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#3a9bd0]/25 hover:shadow-md hover:shadow-[#3a9bd0]/35 transition-all bg-[#3a9bd0] hover:bg-[#2a80b0] text-white"
           disabled={isLoading}
         >
           {isLoading ? (
@@ -571,7 +572,7 @@ const Login = (props: LoginProps) => {
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           className="w-full max-w-[400px] space-y-3 my-auto"
         >
-          <Card className="group/card w-full rounded-2xl border border-white/60 md:border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(3,37,76,0.45)] md:shadow-[0_14px_45px_-8px_rgba(0,163,255,0.16),0_4px_16px_-2px_rgba(15,23,42,0.05)] hover:shadow-[0_24px_60px_-10px_rgba(0,163,255,0.26)] hover:border-[#00a3ff]/40 bg-white/95 md:bg-white backdrop-blur-xl overflow-hidden transition-all duration-300">
+          <Card className="group/card w-full rounded-2xl border border-white/60 md:border-slate-200/90 shadow-[0_24px_60px_-12px_rgba(3,37,76,0.45)] md:shadow-[0_14px_45px_-8px_rgba(58, 155, 208,0.16),0_4px_16px_-2px_rgba(15,23,42,0.05)] hover:shadow-[0_24px_60px_-10px_rgba(58, 155, 208,0.26)] hover:border-[#3a9bd0]/40 bg-white/95 md:bg-white backdrop-blur-xl overflow-hidden transition-all duration-300">
             <CardHeader className="space-y-1 px-6 pt-5 pb-3 items-center text-center">
               <motion.img
                 src="/images/LogoRAG.png"
@@ -654,7 +655,7 @@ const Login = (props: LoginProps) => {
                         value={activeTab}
                         onValueChange={(value) => {
                           const nextMode = value as LoginMode;
-                          setTabDirection(nextMode === "patient" ? 1 : -1);
+                          setTabDirection(nextMode === "staff" ? 1 : -1);
                           setQueryParams({ mode: nextMode });
                           if (nextMode === "staff") {
                             resetPatientLogin();
@@ -664,31 +665,9 @@ const Login = (props: LoginProps) => {
                         }}
                       >
                         <TabsList className="grid grid-cols-2 w-full h-10 p-1 bg-slate-100 rounded-xl mb-4 border border-slate-200/80">
-                          <TabsTrigger
-                            className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#0076be] data-[state=active]:shadow-none transition-colors select-none"
-                            value="staff"
-                          >
-                            {activeTab === "staff" && (
-                              <motion.span
-                                layoutId="login-mode-pill"
-                                transition={{
-                                  type: "spring",
-                                  stiffness: 380,
-                                  damping: 32,
-                                }}
-                                className="absolute inset-0 rounded-lg bg-white shadow-xs"
-                              />
-                            )}
-                            <span className="relative z-10 inline-flex items-center justify-center gap-1.5 min-w-0">
-                              <UserCheck className="size-3.5 shrink-0 text-[#00a3ff]" />
-                              <span className="truncate">
-                                Personal de Salud
-                              </span>
-                            </span>
-                          </TabsTrigger>
                           {!disablePatientLogin && (
                             <TabsTrigger
-                              className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#0076be] data-[state=active]:shadow-none transition-colors select-none"
+                              className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#246a92] data-[state=active]:shadow-none transition-colors select-none"
                               value="patient"
                             >
                               {activeTab === "patient" && (
@@ -703,11 +682,33 @@ const Login = (props: LoginProps) => {
                                 />
                               )}
                               <span className="relative z-10 inline-flex items-center justify-center gap-1.5 min-w-0">
-                                <User className="size-3.5 shrink-0 text-[#00a3ff]" />
+                                <User className="size-3.5 shrink-0 text-[#3a9bd0]" />
                                 <span className="truncate">Paciente</span>
                               </span>
                             </TabsTrigger>
                           )}
+                          <TabsTrigger
+                            className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#246a92] data-[state=active]:shadow-none transition-colors select-none"
+                            value="staff"
+                          >
+                            {activeTab === "staff" && (
+                              <motion.span
+                                layoutId="login-mode-pill"
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 380,
+                                  damping: 32,
+                                }}
+                                className="absolute inset-0 rounded-lg bg-white shadow-xs"
+                              />
+                            )}
+                            <span className="relative z-10 inline-flex items-center justify-center gap-1.5 min-w-0">
+                              <UserCheck className="size-3.5 shrink-0 text-[#3a9bd0]" />
+                              <span className="truncate">
+                                Personal de Salud
+                              </span>
+                            </span>
+                          </TabsTrigger>
                         </TabsList>
 
                         <div
@@ -740,7 +741,7 @@ const Login = (props: LoginProps) => {
                                       className={cn(
                                         "text-xs font-semibold transition-colors duration-200",
                                         focusedField === "phone"
-                                          ? "text-[#0076be]"
+                                          ? "text-[#246a92]"
                                           : "text-slate-700",
                                       )}
                                     >
@@ -750,9 +751,9 @@ const Login = (props: LoginProps) => {
                                       <motion.span
                                         initial={{ opacity: 0, scale: 0.85 }}
                                         animate={{ opacity: 1, scale: 1 }}
-                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
+                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3a9bd0]"
                                       >
-                                        <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
+                                        <span className="size-1.5 rounded-full bg-[#3a9bd0] animate-pulse" />
                                         Activo
                                       </motion.span>
                                     )}
@@ -763,12 +764,12 @@ const Login = (props: LoginProps) => {
                                         focusedField === "phone" ? 1.008 : 1,
                                       boxShadow:
                                         focusedField === "phone"
-                                          ? "0 0 0 3px rgba(0, 163, 255, 0.14), 0 4px 12px -2px rgba(0, 163, 255, 0.15)"
+                                          ? "0 0 0 3px rgba(58, 155, 208, 0.14), 0 4px 12px -2px rgba(58, 155, 208, 0.15)"
                                           : "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
                                       borderColor: otpError
                                         ? "#ef4444"
                                         : focusedField === "phone"
-                                          ? "#00a3ff"
+                                          ? "#3a9bd0"
                                           : "#e2e8f0",
                                       backgroundColor:
                                         focusedField === "phone"
@@ -856,7 +857,7 @@ const Login = (props: LoginProps) => {
                                 >
                                   <Button
                                     type="submit"
-                                    className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#00a3ff]/25 hover:shadow-md hover:shadow-[#00a3ff]/35 transition-all bg-[#00a3ff] hover:bg-[#008fe6] text-white"
+                                    className="group/btn w-full h-10 rounded-xl text-sm font-semibold shadow-sm shadow-[#3a9bd0]/25 hover:shadow-md hover:shadow-[#3a9bd0]/35 transition-all bg-[#3a9bd0] hover:bg-[#2a80b0] text-white"
                                     disabled={
                                       isLoading ||
                                       !isValidPhoneNumber(phone) ||

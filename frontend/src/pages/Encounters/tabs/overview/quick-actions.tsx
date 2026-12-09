@@ -149,7 +149,7 @@ const QuickActionContent = ({
     <>
       <div className="relative flex items-center justify-center">
         {actionId && <ShortcutBadge actionId={actionId} position="top-right" />}
-        <div className="flex items-center rounded-xl bg-slate-50 p-2.5 transition-colors group-hover:bg-[#00a3ff]/10 md:p-3">
+        <div className="flex items-center rounded-xl bg-slate-50 p-2.5 transition-colors group-hover:bg-[#3a9bd0]/10 md:p-3">
           {icon}
         </div>
       </div>

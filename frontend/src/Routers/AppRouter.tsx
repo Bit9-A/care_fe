@@ -1,4 +1,5 @@
 import careConfig from "@careConfig";
+import { ArrowLeft } from "lucide-react";
 import { Redirect, usePath, useRedirect, useRoutes } from "raviger";
 import { useTranslation } from "react-i18next";
 
@@ -7,6 +8,7 @@ import IconIndex from "@/CAREUI/icons/Index";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar, SidebarFor } from "@/components/ui/sidebar/app-sidebar";
 
+import BackButton from "@/components/Common/BackButton";
 import ErrorBoundary from "@/components/Common/ErrorBoundary";
 import BrowserWarning from "@/components/ErrorPages/BrowserWarning";
 import ErrorPage from "@/components/ErrorPages/DefaultErrorPage";
@@ -147,7 +149,7 @@ export default function AppRouter() {
         )}
         <main
           id="pages"
-          className="flex flex-col flex-1 max-w-full min-h-[calc(100svh-(--spacing(4)))] md:m-2 md:peer-data-[state=collapsed]:ml-0 border border-gray-200 rounded-lg shadow-sm bg-gray-50 focus:outline-hidden"
+          className="flex flex-col flex-1 max-w-full min-h-[calc(100svh-(--spacing(4)))] md:m-2 md:peer-data-[state=collapsed]:ml-0 border border-gray-200 rounded-lg shadow-sm app-canvas focus:outline-hidden"
         >
           <ShortcutCommandDialog
             open={commandDialogOpen}
@@ -166,7 +168,18 @@ export default function AppRouter() {
               />
             </a>
           </div>
-          <div className="p-3 mt-4" data-cui-page>
+          <div className="p-3 mt-2 mb-2 app-frame" data-cui-page>
+            {currentPath &&
+              currentPath !== "/" &&
+              currentPath !== "/login" &&
+              currentPath !== "/session-expired" && (
+                <div className="mb-3 md:px-6">
+                  <BackButton className="items-center gap-2 rounded-full border-[#0076be] bg-[#0076be] px-4 leading-none text-white shadow-sm hover:border-[#0069a8] hover:bg-[#0069a8] hover:text-white">
+                    <ArrowLeft className="size-4 self-center" />
+                    <span className="leading-none">{t("go_back")}</span>
+                  </BackButton>
+                </div>
+              )}
             <ErrorBoundary fallback={<ErrorPage forError="PAGE_LOAD_ERROR" />}>
               {pages}
             </ErrorBoundary>

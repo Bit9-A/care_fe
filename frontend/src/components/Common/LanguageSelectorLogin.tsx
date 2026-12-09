@@ -36,10 +36,10 @@ const LanguageSelectorLogin = () => {
               type="button"
               onClick={() => handleLanguage(e)}
               className={cn(
-                "font-semibold transition-colors text-[#0076be] hover:text-[#00a3ff]",
+                "font-semibold transition-colors text-[#246a92] hover:text-[#3a9bd0]",
                 (i18n.language === e ||
                   (i18n.language === "en-US" && e === "en")) &&
-                  "text-[#00a3ff] underline underline-offset-4",
+                  "text-[#3a9bd0] underline underline-offset-4",
               )}
             >
               {LANGUAGES[e]}

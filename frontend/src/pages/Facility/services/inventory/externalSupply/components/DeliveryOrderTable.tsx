@@ -60,62 +60,84 @@ export default function DeliveryOrderTable({
   }
 
   return (
-    <Table>
+    <Table className="text-sm">
       <TableHeader>
         <TableRow>
-          <TableHead>{t("name")}</TableHead>
-          <TableHead>{internal ? t("origin") : t("supplier")}</TableHead>
-          <TableHead>{t("deliver_to")}</TableHead>
-          <TableHead>{t("status")}</TableHead>
-          <TableHead className="w-45">{t("tags", { count: 2 })}</TableHead>
-          <TableHead className="w-48">{t("created_by")}</TableHead>
-          <TableHead className="w-36">{t("actions")}</TableHead>
+          <TableHead className="py-2 px-3">
+            {t("name")} / {internal ? t("origin") : t("supplier")}
+          </TableHead>
+          <TableHead className="py-2 px-3 whitespace-nowrap">
+            {t("status")}
+          </TableHead>
+          <TableHead className="py-2 px-3 whitespace-nowrap">
+            {t("created_by")}
+          </TableHead>
+          <TableHead className="py-2 px-3 text-right whitespace-nowrap">
+            {t("actions")}
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {deliveries.map((delivery: DeliveryOrderRetrieve) => (
           <TableRow key={delivery.id}>
-            <TableCell>{delivery.name}</TableCell>
-            <TableCell>
-              {delivery.supplier?.name || delivery.origin?.name}
+            <TableCell className="py-2.5 px-3">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span
+                  className="font-medium text-gray-900 truncate max-w-[340px]"
+                  title={delivery.name}
+                >
+                  {delivery.name}
+                </span>
+                <span
+                  className="text-xs text-gray-500 truncate max-w-[340px]"
+                  title={`${delivery.supplier?.name || delivery.origin?.name || "-"} → ${delivery.destination.name}`}
+                >
+                  {delivery.supplier?.name || delivery.origin?.name || "-"} →{" "}
+                  {delivery.destination.name}
+                </span>
+              </div>
             </TableCell>
-            <TableCell>{delivery.destination.name}</TableCell>
-            <TableCell>
-              <Badge variant={DELIVERY_ORDER_STATUS_COLORS[delivery.status]}>
-                {t(delivery.status)}
-              </Badge>
+            <TableCell className="py-2.5 px-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={DELIVERY_ORDER_STATUS_COLORS[delivery.status]}
+                  className="text-xs whitespace-nowrap"
+                >
+                  {t(delivery.status)}
+                </Badge>
+                <TagAssignmentSheet
+                  entityType="delivery_order"
+                  entityId={delivery.id}
+                  facilityId={facilityId}
+                  currentTags={delivery.tags ?? []}
+                  onUpdate={() => {
+                    queryClient.invalidateQueries({
+                      queryKey: [
+                        "deliveryOrders",
+                        locationId,
+                        internal,
+                        ...(isRequester ? [isRequester] : []),
+                      ],
+                    });
+                  }}
+                />
+              </div>
             </TableCell>
-            <TableCell className="sm:w-60 md:w-80">
-              <TagAssignmentSheet
-                entityType="delivery_order"
-                entityId={delivery.id}
-                facilityId={facilityId}
-                currentTags={delivery.tags ?? []}
-                onUpdate={() => {
-                  queryClient.invalidateQueries({
-                    queryKey: [
-                      "deliveryOrders",
-                      locationId,
-                      internal,
-                      ...(isRequester ? [isRequester] : []),
-                    ],
-                  });
-                }}
-              />
-            </TableCell>
-            <TableCell className="w-48">
-              <div className="flex flex-col">
-                <span className="font-medium">
+            <TableCell className="py-2.5 px-3 whitespace-nowrap">
+              <div className="flex flex-col text-xs">
+                <span className="font-medium text-gray-800">
                   {formatName(delivery.created_by)}
                 </span>
-                <span className="text-xs text-gray-500">
+                <span className="text-[11px] text-gray-500">
                   {formatDateTime(delivery.created_date)}
                 </span>
               </div>
             </TableCell>
-            <TableCell className="w-36">
+            <TableCell className="py-2.5 px-3 text-right whitespace-nowrap">
               <Button
                 variant="outline"
+                size="sm"
+                className="h-7 px-2.5 text-xs"
                 onClick={() =>
                   navigate(
                     getInventoryBasePath(
@@ -129,7 +151,7 @@ export default function DeliveryOrderTable({
                   )
                 }
               >
-                <Eye />
+                <Eye className="size-3.5 mr-1" />
                 {t("view_details")}
               </Button>
             </TableCell>

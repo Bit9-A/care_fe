@@ -429,7 +429,7 @@ export function ScheduleAppointment(props: AppointmentsProps) {
               )}
 
               {selectedSlot && (
-                <div className="mt-5 rounded-xl border border-[#bae6fd] bg-[#e8f6ff] p-3.5 text-sm">
+                <div className="mt-5 rounded-xl border border-[#c2e3f4] bg-[#e8f6ff] p-3.5 text-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[#0068a8]">
                     Horario elegido
                   </p>

@@ -67,6 +67,12 @@ function isClassifiedFacilityTypeText(text: string): boolean {
   );
 }
 
+// "" carries meaning in this form: it marks a split shift that is enabled but
+// not filled yet, so "no time" must be checked against null explicitly.
+function hasTimeValue(value: string | null | undefined): boolean {
+  return value !== null && value !== undefined;
+}
+
 export default function FacilityForm({
   organizationId,
   facilityId,
@@ -104,6 +110,9 @@ export default function FacilityForm({
             is_24_hours: z.boolean(),
             open_time: z.string().nullable(),
             close_time: z.string().nullable(),
+            // Optional second range of a split shift: both times or neither.
+            open_time_2: z.string().nullable().optional(),
+            close_time_2: z.string().nullable().optional(),
           }),
         )
         .optional(),
@@ -132,9 +141,15 @@ export default function FacilityForm({
       }
 
       values.working_hours?.forEach((entry, index) => {
-        // Closed and 24 hour days must not carry times.
+        // Closed and 24 hour days must not carry times. Explicit null checks:
+        // "" means the user enabled a split shift, which is a value too.
         if (entry.is_closed || entry.is_24_hours) {
-          if (entry.open_time || entry.close_time) {
+          if (
+            hasTimeValue(entry.open_time) ||
+            hasTimeValue(entry.close_time) ||
+            hasTimeValue(entry.open_time_2) ||
+            hasTimeValue(entry.close_time_2)
+          ) {
             ctx.addIssue({
               code: "custom",
               message: t("invalid_value"),
@@ -159,6 +174,35 @@ export default function FacilityForm({
             message: t("working_hours_invalid_range"),
             path: ["working_hours", index],
           });
+        }
+
+        // The second range ("jornada partida") is optional, but any non-null
+        // value (including "") means the user asked for it, so both times must
+        // then be filled in.
+        if (
+          hasTimeValue(entry.open_time_2) ||
+          hasTimeValue(entry.close_time_2)
+        ) {
+          if (!entry.open_time_2 || !entry.close_time_2) {
+            ctx.addIssue({
+              code: "custom",
+              message: t("working_hours_times_required"),
+              path: ["working_hours", index],
+            });
+            return;
+          }
+
+          // It must be ordered and must not overlap the first range.
+          if (
+            entry.open_time_2 >= entry.close_time_2 ||
+            entry.open_time_2 < entry.close_time
+          ) {
+            ctx.addIssue({
+              code: "custom",
+              message: t("working_hours_invalid_range"),
+              path: ["working_hours", index],
+            });
+          }
         }
       });
 
@@ -338,9 +382,17 @@ export default function FacilityForm({
     // Only send hours when the user actually edited them: omitting the key
     // leaves the stored rows untouched (a [] would clear them).
     const hasDirtyWorkingHours = !!dirtyFields.working_hours;
+    // Defensive: an enabled split shift is kept as "" while the user edits it.
+    // Validation forbids submitting it unfilled, but "" must never reach the
+    // API, which expects "HH:mm" or null.
+    const sanitizedWorkingHours = working_hours?.map((entry) => ({
+      ...entry,
+      open_time_2: entry.open_time_2 || null,
+      close_time_2: entry.close_time_2 || null,
+    }));
     const payload = {
       ...rest,
-      ...(hasDirtyWorkingHours ? { working_hours } : {}),
+      ...(hasDirtyWorkingHours ? { working_hours: sanitizedWorkingHours } : {}),
       classification:
         isClassifiedFacilityType && data.classification
           ? data.classification

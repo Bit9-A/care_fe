@@ -199,7 +199,9 @@ function CloseEncounter({ encounterId }: { encounterId: string }) {
   const { mutate: batchRequest, isPending } = useBatchRequest({
     onSuccess: ({ results }) => {
       // Use the reference ID to find the result of each request.
-      if (results.some((result) => result.reference_id === "encounter-closed")) {
+      if (
+        results.some((result) => result.reference_id === "encounter-closed")
+      ) {
         toast.success("Encounter closed");
       }
     },

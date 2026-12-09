@@ -1,14 +1,14 @@
 const secondary = {
-  50: "#F9FAFB",
-  100: "#FBFAFC",
-  200: "#F7F5FA",
-  300: "#F1EDF7",
-  400: "#DFDAE8",
-  500: "#BFB8CC",
-  600: "#9187A1",
-  700: "#7D728F",
-  800: "#6A5F7A",
-  900: "#453C52",
+  50: "#F8F8FC",
+  100: "#F1F1F8",
+  200: "#E6E5F1",
+  300: "#D7D4E9",
+  400: "#C0BAD9",
+  500: "#A59EC5",
+  600: "#877EA9",
+  700: "#6F668C",
+  800: "#5C5575",
+  900: "#4B4660",
 };
 
 /** @type {import('tailwindcss').Config} */
@@ -22,18 +22,18 @@ module.exports = {
       },
       colors: {
         primary: {
-          50: "#f0f9ff",
-          100: "#e0f2fe",
-          200: "#bae6fd",
-          300: "#7dd3fc",
-          400: "#38bdf8",
-          500: "#00a3ff", // Azul de salud exacto
-          600: "#008fe6",
-          700: "#0076be",
-          800: "#025f97",
-          900: "#064e7a",
-          950: "#043250",
-          DEFAULT: "#00a3ff",
+          50: "#f1f8fd",
+          100: "#e0f0fa",
+          200: "#c2e3f4",
+          300: "#96cfec",
+          400: "#64b7e1",
+          500: "#3a9bd0", // Azul cielo pastel (suavizado)
+          600: "#2a80b0",
+          700: "#246a92",
+          800: "#225878",
+          900: "#1f4a63",
+          950: "#14303f",
+          DEFAULT: "#3a9bd0",
         },
         secondary: secondary,
         sidebar: {
@@ -82,11 +82,21 @@ module.exports = {
           from: { height: "var(--radix-collapsible-content-height)" },
           to: { height: "0" },
         },
+        float: {
+          "0%,100%": { transform: "translate3d(0,0,0)" },
+          "50%": { transform: "translate3d(6px,-12px,0)" },
+        },
+        "float-slow": {
+          "0%,100%": { transform: "translate3d(0,0,0)" },
+          "50%": { transform: "translate3d(-8px,14px,0)" },
+        },
       },
       animation: {
         "caret-blink": "caret-blink 1.25s ease-out infinite",
         "collapsible-down": "collapsible-down 0.2s ease-out",
         "collapsible-up": "collapsible-up 0.2s ease-out",
+        float: "float 8s ease-in-out infinite",
+        "float-slow": "float-slow 11s ease-in-out infinite",
       },
     },
   },

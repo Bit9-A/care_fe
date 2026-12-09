@@ -22,6 +22,10 @@ export interface BatchRequestObject<T = unknown> {
   referenceId: string;
 }
 
+export type BatchRequestInput =
+  | BatchRequestObject[]
+  | { requests: BatchRequestObject[]; idempotencyKey?: string };
+
 export interface BatchQueryObject {
   api: ApiRoute<unknown, unknown>;
   pathParams?: Record<string, string>;
@@ -186,7 +190,7 @@ export function useBatchRequest<TError = DefaultError, TContext = unknown>(
   options: UseMutationOptions<
     BatchRequestResponse,
     TError,
-    BatchRequestObject[],
+    BatchRequestInput,
     TContext
   > & { silent?: boolean },
   queryClient?: QueryClient,
@@ -195,9 +199,17 @@ export function useBatchRequest<TError = DefaultError, TContext = unknown>(
 
   return useMutation(
     {
-      mutationFn: async (requests: BatchRequestObject[]) => {
+      mutationFn: async (input: BatchRequestInput) => {
+        const requests = Array.isArray(input) ? input : input.requests;
+        const idempotencyKey = Array.isArray(input)
+          ? undefined
+          : input.idempotencyKey;
         try {
-          return await mutate(batchRequestApi)(buildBatchRequestBody(requests));
+          return await mutate(batchRequestApi, {
+            headers: idempotencyKey
+              ? { "Idempotency-Key": idempotencyKey }
+              : undefined,
+          })(buildBatchRequestBody(requests));
         } catch (error) {
           // Re-throw any error that is not a batch response so the global
           // error handler and the caller handle it as usual.

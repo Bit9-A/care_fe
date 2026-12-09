@@ -1,6 +1,6 @@
+import careConfig from "@careConfig";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import careConfig from "@careConfig";
 import { format } from "date-fns";
 import { navigate } from "raviger";
 import { useImperativeHandle, useState } from "react";
@@ -60,6 +60,7 @@ import productApi from "@/types/inventory/product/productApi";
 import {
   ProductKnowledgeBase,
   ProductKnowledgeStatus,
+  ProductKnowledgeType,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 import { round, zodDecimal } from "@/Utils/decimal";
@@ -76,7 +77,7 @@ const formSchema = z.object({
       lot_number: z.string().optional(),
     })
     .required(),
-  expiration_date: z.date(),
+  expiration_date: z.date().optional(),
   standard_pack_size: z.number().min(0).optional(),
   purchase_price: zodDecimal({ min: 0 }).optional().nullable(),
 });
@@ -241,6 +242,13 @@ export function ProductFormContent({
             product_knowledge: slug,
           },
   });
+  const selectedProductKnowledge = productKnowledgeData?.find(
+    (pk) => pk.slug === form.watch("product_knowledge"),
+  );
+  const isConsumable =
+    (selectedProductKnowledge?.product_type ??
+      existingData?.product_knowledge?.product_type) ===
+    ProductKnowledgeType.consumable;
   const { mutate: createProduct, isPending: isCreating } = useMutation({
     mutationFn: mutate(productApi.createProduct, {
       pathParams: { facilityId },
@@ -274,6 +282,12 @@ export function ProductFormContent({
   }));
   const isPending = isCreating || isUpdating;
   function onSubmit(data: z.infer<typeof formSchema>) {
+    if (!isConsumable && !data.expiration_date) {
+      form.setError("expiration_date", {
+        message: t("expiration_date_required_for_medications"),
+      });
+      return;
+    }
     // Format the data for API submission
     const formattedData = {
       ...data,
@@ -373,7 +387,7 @@ export function ProductFormContent({
               name="batch.lot_number"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel aria-required>{t("lot_number")}</FormLabel>
+                  <FormLabel>{t("lot_number")}</FormLabel>
                   <FormControl>
                     <Input
                       placeholder={t("enter_lot_number")}
@@ -393,7 +407,9 @@ export function ProductFormContent({
               name="expiration_date"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel aria-required>{t("expiration_date")}</FormLabel>
+                  <FormLabel aria-required={!isConsumable}>
+                    {t("expiration_date")}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       {...field}
@@ -402,7 +418,9 @@ export function ProductFormContent({
                         field.value ? format(field.value, "yyyy-MM-dd") : ""
                       }
                       onChange={(e) => {
-                        field.onChange(new Date(e.target.value));
+                        field.onChange(
+                          e.target.value ? new Date(e.target.value) : undefined,
+                        );
                       }}
                       className="w-full"
                     />
@@ -462,101 +480,105 @@ export function ProductFormContent({
         </div>
         {!careConfig.inventory.freePublicHealth && (
           <div className="rounded-lg border border-gray-200 bg-white p-6">
-          <div className="mb-4">
-            <h2 className="text-lg font-medium text-gray-900">
-              {t("billing_information")}
-            </h2>
-            <p className="text-sm text-gray-500">
-              {t("product_charge_item_definition_selection_description")}
-            </p>
-          </div>
-          <div className="space-y-4">
-            <FormField
-              control={form.control}
-              name="charge_item_definition"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("charge_item_definition")}</FormLabel>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <div className="flex-1 min-w-0">
-                      <FormControl>
-                        <ResourceDefinitionCategoryPicker<ChargeItemDefinitionBase>
-                          facilityId={facilityId}
-                          value={selectedChargeItemDefinition || undefined}
-                          onValueChange={(selectedDef) => {
-                            if (!selectedDef) {
-                              setSelectedChargeItemDefinition(null);
-                              field.onChange("");
-                              return;
-                            }
-                            const def = selectedDef as ChargeItemDefinitionRead;
-                            setSelectedChargeItemDefinition(def);
-                            field.onChange(def.slug);
-                          }}
-                          placeholder={t("select_charge_item_definition")}
-                          className="w-full"
-                          resourceType={
-                            ResourceCategoryResourceType.charge_item_definition
-                          }
-                          listDefinitions={{
-                            queryFn:
-                              chargeItemDefinitionApi.listChargeItemDefinition,
-                            pathParams: { facilityId },
-                            queryParams: {
-                              status: ChargeItemDefinitionStatus.active,
-                            },
-                          }}
-                          translationBaseKey="charge_item_definition"
-                        />
-                      </FormControl>
-                    </div>
-                    <Sheet open={createCidOpen} onOpenChange={setCreateCidOpen}>
-                      <SheetTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="w-full sm:w-auto"
-                        >
-                          {t("create_new")}
-                        </Button>
-                      </SheetTrigger>
-                      <SheetContent className="w-[90%] sm:max-w-2xl flex min-w-full flex-col bg-gray-100 sm:min-w-fit overflow-y-auto">
-                        <SheetHeader>
-                          <SheetTitle>
-                            {t("create_charge_item_definition")}
-                          </SheetTitle>
-                          <SheetDescription>
-                            {t("create_charge_item_definition_description")}
-                          </SheetDescription>
-                        </SheetHeader>
-                        <div className="mt-6">
-                          <ChargeItemDefinitionForm
+            <div className="mb-4">
+              <h2 className="text-lg font-medium text-gray-900">
+                {t("billing_information")}
+              </h2>
+              <p className="text-sm text-gray-500">
+                {t("product_charge_item_definition_selection_description")}
+              </p>
+            </div>
+            <div className="space-y-4">
+              <FormField
+                control={form.control}
+                name="charge_item_definition"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("charge_item_definition")}</FormLabel>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <div className="flex-1 min-w-0">
+                        <FormControl>
+                          <ResourceDefinitionCategoryPicker<ChargeItemDefinitionBase>
                             facilityId={facilityId}
-                            minimal={true}
-                            onSuccess={(
-                              chargeItemDefinition: ChargeItemDefinitionRead,
-                            ) => {
-                              queryClient.invalidateQueries({
-                                queryKey: ["chargeItemDefinitions"],
-                              });
-                              setCreateCidOpen(false);
-                              form.setValue(
-                                "charge_item_definition",
-                                chargeItemDefinition.slug,
-                              );
+                            value={selectedChargeItemDefinition || undefined}
+                            onValueChange={(selectedDef) => {
+                              if (!selectedDef) {
+                                setSelectedChargeItemDefinition(null);
+                                field.onChange("");
+                                return;
+                              }
+                              const def =
+                                selectedDef as ChargeItemDefinitionRead;
+                              setSelectedChargeItemDefinition(def);
+                              field.onChange(def.slug);
                             }}
-                            onCancel={() => setCreateCidOpen(false)}
+                            placeholder={t("select_charge_item_definition")}
+                            className="w-full"
+                            resourceType={
+                              ResourceCategoryResourceType.charge_item_definition
+                            }
+                            listDefinitions={{
+                              queryFn:
+                                chargeItemDefinitionApi.listChargeItemDefinition,
+                              pathParams: { facilityId },
+                              queryParams: {
+                                status: ChargeItemDefinitionStatus.active,
+                              },
+                            }}
+                            translationBaseKey="charge_item_definition"
                           />
-                        </div>
-                      </SheetContent>
-                    </Sheet>
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                        </FormControl>
+                      </div>
+                      <Sheet
+                        open={createCidOpen}
+                        onOpenChange={setCreateCidOpen}
+                      >
+                        <SheetTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                          >
+                            {t("create_new")}
+                          </Button>
+                        </SheetTrigger>
+                        <SheetContent className="w-[90%] sm:max-w-2xl flex min-w-full flex-col bg-gray-100 sm:min-w-fit overflow-y-auto">
+                          <SheetHeader>
+                            <SheetTitle>
+                              {t("create_charge_item_definition")}
+                            </SheetTitle>
+                            <SheetDescription>
+                              {t("create_charge_item_definition_description")}
+                            </SheetDescription>
+                          </SheetHeader>
+                          <div className="mt-6">
+                            <ChargeItemDefinitionForm
+                              facilityId={facilityId}
+                              minimal={true}
+                              onSuccess={(
+                                chargeItemDefinition: ChargeItemDefinitionRead,
+                              ) => {
+                                queryClient.invalidateQueries({
+                                  queryKey: ["chargeItemDefinitions"],
+                                });
+                                setCreateCidOpen(false);
+                                form.setValue(
+                                  "charge_item_definition",
+                                  chargeItemDefinition.slug,
+                                );
+                              }}
+                              onCancel={() => setCreateCidOpen(false)}
+                            />
+                          </div>
+                        </SheetContent>
+                      </Sheet>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
           </div>
-        </div>
         )}
         {!disableButtons && (
           <div className="flex justify-end gap-4">

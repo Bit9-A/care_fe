@@ -1,5 +1,6 @@
 import { AppRoutes } from "@/Routers/AppRouter";
 import OrganizationFacilities from "@/pages/Organization/OrganizationFacilities";
+import OrganizationGeoSalud from "@/pages/Organization/OrganizationGeoSalud";
 import OrganizationIndex from "@/pages/Organization/OrganizationIndex";
 import OrganizationPatients from "@/pages/Organization/OrganizationPatients";
 import OrganizationUsers from "@/pages/Organization/OrganizationUsers";
@@ -14,6 +15,7 @@ const OrganizationRoutes: AppRoutes = {
   "/organization/:id/facilities": ({ id }) => (
     <OrganizationFacilities id={id} />
   ),
+  "/organization/:id/geosalud": ({ id }) => <OrganizationGeoSalud id={id} />,
   "/organization/:id/service_accounts": ({ id }) => (
     <OrganizationUsers id={id} isServiceAccount={true} />
   ),
@@ -35,6 +37,10 @@ const OrganizationRoutes: AppRoutes = {
   }) => (
     <OrganizationFacilities id={id} navOrganizationId={navOrganizationId} />
   ),
+  "/organization/:navOrganizationId/children/:id/geosalud": ({
+    navOrganizationId,
+    id,
+  }) => <OrganizationGeoSalud id={id} navOrganizationId={navOrganizationId} />,
   "/organization/:navOrganizationId/children/:id/service_accounts": ({
     navOrganizationId,
     id,
