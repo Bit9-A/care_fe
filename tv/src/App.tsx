@@ -1,0 +1,674 @@
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  clearStoredCredentials,
+  createQrPairingSession,
+  enrollScreen,
+  fetchScreenSnapshot,
+  loadStoredCredentials,
+  logoutScreen,
+  pollQrPairingSession,
+  type QrPairingSession,
+  saveStoredCredentials,
+  sendHeartbeat,
+  UnauthorizedDeviceError,
+} from "./api";
+import { playCallChime } from "./chime";
+import { buildDemoSnapshot, DEMO_ACCESS_CODE, DEMO_CREDENTIALS } from "./demo";
+import type { TvCredentials, TvSnapshot } from "./types";
+
+const VIDEO_URL = (import.meta.env.VITE_VIDEO_URL as string | undefined) || "";
+
+function formatClock(date: Date): string {
+  return date.toLocaleTimeString("es-VE", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function formatEnrollInput(value: string): string {
+  const clean = value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (clean.length > 3) {
+    return `${clean.slice(0, 3)}-${clean.slice(3)}`;
+  }
+  return clean;
+}
+
+export function App() {
+  const [creds, setCreds] = useState<TvCredentials | null>(() => loadStoredCredentials());
+  const [codeInput, setCodeInput] = useState("");
+  const [enrollError, setEnrollError] = useState<string | null>(null);
+  const [enrolling, setEnrolling] = useState(false);
+  const [qrSession, setQrSession] = useState<QrPairingSession | null>(null);
+
+  const [snapshot, setSnapshot] = useState<TvSnapshot | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [clock, setClock] = useState(() => new Date());
+  const [isIdleVideo, setIsIdleVideo] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+
+  const etagRef = useRef<string | null>(null);
+  const lastCallIdRef = useRef<string | null>(null);
+  const lastEventTsRef = useRef<number>(Date.now());
+  const okPressCountRef = useRef<number>(0);
+  const okTimerRef = useRef<number | null>(null);
+
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const logoutBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pinInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Reloj en pantalla
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(new Date()), 15000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Secuencia oculta para cerrar sesión (Enter/OK x5 o Ctrl+Shift+A)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a") {
+        setShowAdminPanel((prev) => !prev);
+        return;
+      }
+      if (e.key === "Enter" && creds) {
+        okPressCountRef.current += 1;
+        if (okTimerRef.current) window.clearTimeout(okTimerRef.current);
+        okTimerRef.current = window.setTimeout(() => {
+          okPressCountRef.current = 0;
+        }, 2500);
+        if (okPressCountRef.current >= 5) {
+          okPressCountRef.current = 0;
+          setShowAdminPanel(true);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [creds]);
+
+  // Sesión QR automática cuando la TV está sin vincular
+  useEffect(() => {
+    if (creds) {
+      setQrSession(null);
+      return;
+    }
+    let active = true;
+    let pollTimer: number | null = null;
+
+    const startQr = async () => {
+      try {
+        const session = await createQrPairingSession();
+        if (!active) return;
+        setQrSession(session);
+
+        pollTimer = window.setInterval(async () => {
+          try {
+            const st = await pollQrPairingSession(session);
+            if (!active) return;
+            if (st.status === "CLAIMED") {
+              saveStoredCredentials(st.credentials);
+              setCreds(st.credentials);
+              setQrSession(null);
+            } else if (st.status === "EXPIRED") {
+              if (pollTimer) window.clearInterval(pollTimer);
+              void startQr();
+            }
+          } catch {
+            // Reintenta en el siguiente ciclo
+          }
+        }, 2000);
+      } catch {
+        // Si falla, el usuario aún puede usar el código manual
+      }
+    };
+
+    void startQr();
+    return () => {
+      active = false;
+      if (pollTimer) window.clearInterval(pollTimer);
+    };
+  }, [creds]);
+
+  // Navegación con control remoto TV dentro del modal
+  useEffect(() => {
+    if (!showAdminPanel) return;
+    if (creds?.screen.has_pin && pinInputRef.current) {
+      pinInputRef.current.focus();
+    } else {
+      closeBtnRef.current?.focus();
+    }
+
+    const onModalKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowAdminPanel(false);
+        setLogoutError(null);
+        return;
+      }
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        if (document.activeElement === pinInputRef.current) {
+          closeBtnRef.current?.focus();
+        } else if (document.activeElement === closeBtnRef.current) {
+          logoutBtnRef.current?.focus();
+        } else {
+          closeBtnRef.current?.focus();
+        }
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (document.activeElement === logoutBtnRef.current) {
+          closeBtnRef.current?.focus();
+        } else if (document.activeElement === closeBtnRef.current && creds?.screen.has_pin) {
+          pinInputRef.current?.focus();
+        } else {
+          logoutBtnRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onModalKey);
+    return () => window.removeEventListener("keydown", onModalKey);
+  }, [showAdminPanel, creds?.screen.has_pin]);
+
+  // Polling 2s con ETag + Heartbeat 30s
+  const panelsCount = snapshot?.layout.panels ?? 4;
+  const totalPages = Math.max(
+    1,
+    Math.ceil((snapshot?.specialties.length ?? 0) / panelsCount),
+  );
+  const rotationMs = (snapshot?.layout.rotation_s ?? 10) * 1000;
+  const idleVideoMs = (snapshot?.layout.idle_video_s ?? 25) * 1000;
+  const isPriority = snapshot?.state === "PRIORITY";
+  const hasSnapshot = Boolean(snapshot);
+
+  // Polling 2s con ETag + Heartbeat 30s (o ticks de Modo Demo si entró con ABC123)
+  useEffect(() => {
+    if (!creds) return;
+
+    if (isDemoMode) {
+      let tick = 0;
+      const applyDemo = () => {
+        const snap = buildDemoSnapshot(tick);
+        setSnapshot(snap);
+        const idx = snap.specialties.findIndex(
+          (s) => s.id === snap.priority?.specialty_id,
+        );
+        if (idx >= 0) {
+          setPageIndex(Math.floor(idx / (snap.layout.panels || 4)));
+        }
+        if (tick > 0) {
+          playCallChime();
+        }
+        tick += 1;
+      };
+      applyDemo();
+      const demoTimer = window.setInterval(applyDemo, 4000);
+      return () => window.clearInterval(demoTimer);
+    }
+
+    let active = true;
+
+    const poll = async () => {
+      try {
+        const res = await fetchScreenSnapshot(creds, etagRef.current);
+        if (!active) return;
+
+        if (res.status === 200) {
+          etagRef.current = res.etag;
+          setSnapshot(res.data);
+
+          if (res.data.state === "PRIORITY") {
+            setIsIdleVideo(false);
+          }
+
+          const callId = res.data.priority?.call_id ?? null;
+          if (callId && callId !== lastCallIdRef.current) {
+            lastCallIdRef.current = callId;
+            lastEventTsRef.current = Date.now();
+            setIsIdleVideo(false);
+            const prioSpecId = res.data.priority?.specialty_id;
+            if (prioSpecId) {
+              const idx = res.data.specialties.findIndex((s) => s.id === prioSpecId);
+              if (idx >= 0) {
+                const pCount = res.data.layout.panels || 4;
+                setPageIndex(Math.floor(idx / pCount));
+              }
+            }
+            playCallChime();
+          }
+        }
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof UnauthorizedDeviceError) {
+          clearStoredCredentials();
+          etagRef.current = null;
+          setSnapshot(null);
+          setCreds(null);
+        }
+      }
+    };
+
+    void poll();
+    const pollTimer = window.setInterval(() => void poll(), 2000);
+
+    const hb = async () => {
+      try {
+        await sendHeartbeat(creds);
+      } catch (err) {
+        if (err instanceof UnauthorizedDeviceError) {
+          clearStoredCredentials();
+          setCreds(null);
+        }
+      }
+    };
+    void hb();
+    const hbTimer = window.setInterval(() => void hb(), 30000);
+
+    return () => {
+      active = false;
+      window.clearInterval(pollTimer);
+      window.clearInterval(hbTimer);
+    };
+  }, [creds, isDemoMode]);
+
+  useEffect(() => {
+    if (pageIndex >= totalPages) {
+      setPageIndex(0);
+    }
+  }, [pageIndex, totalPages]);
+
+  // Rotación de páginas cada rotation_s (sin reiniciarse en cada poll 200)
+  useEffect(() => {
+    if (!hasSnapshot || isPriority || totalPages <= 1) return;
+    const rot = window.setInterval(() => {
+      setPageIndex((p) => (p + 1) % totalPages);
+    }, rotationMs);
+    return () => window.clearInterval(rot);
+  }, [hasSnapshot, isPriority, totalPages, rotationMs]);
+
+  useEffect(() => {
+    if (!hasSnapshot || isPriority) return;
+    const idleTimer = window.setInterval(() => {
+      if (Date.now() - lastEventTsRef.current >= idleVideoMs) {
+        setIsIdleVideo(true);
+      }
+    }, 2000);
+    return () => window.clearInterval(idleTimer);
+  }, [hasSnapshot, isPriority, idleVideoMs]);
+
+  const visibleSpecialties = useMemo(() => {
+    if (!snapshot) return [];
+    const start = (pageIndex % totalPages) * panelsCount;
+    return snapshot.specialties.slice(start, start + panelsCount);
+  }, [snapshot, pageIndex, totalPages, panelsCount]);
+
+  async function handleEnroll(e: React.FormEvent) {
+    e.preventDefault();
+    setEnrollError(null);
+
+    const normalized = codeInput.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (normalized === DEMO_ACCESS_CODE) {
+      setIsDemoMode(true);
+      setCreds(DEMO_CREDENTIALS);
+      setCodeInput("");
+      return;
+    }
+
+    setEnrolling(true);
+    try {
+      const result = await enrollScreen(codeInput);
+      setIsDemoMode(false);
+      saveStoredCredentials(result);
+      setCreds(result);
+      setCodeInput("");
+    } catch (err) {
+      setEnrollError(err instanceof Error ? err.message : "No se pudo vincular la pantalla");
+    } finally {
+      setEnrolling(false);
+    }
+  }
+
+  async function handleLogout() {
+    if (!creds) return;
+    if (isDemoMode) {
+      setIsDemoMode(false);
+      setSnapshot(null);
+      setCreds(null);
+      setShowAdminPanel(false);
+      return;
+    }
+    setLogoutError(null);
+    try {
+      await logoutScreen(creds, pinInput);
+      clearStoredCredentials();
+      etagRef.current = null;
+      setSnapshot(null);
+      setCreds(null);
+      setPinInput("");
+      setShowAdminPanel(false);
+    } catch (err) {
+      setLogoutError(err instanceof Error ? err.message : "PIN incorrecto");
+    }
+  }
+
+  if (!creds) {
+    return (
+      <main className="enroll-screen">
+        <div className="enroll-card enroll-card--wide">
+          <div className="enroll-header">
+            <img className="enroll-logo" src="/logo.png" alt="SIGMED Táchira" />
+            <h1>SIGMED Táchira · TV Citas</h1>
+            <p>
+              Vincula esta pantalla escaneando el código QR desde SIGMED o ingresando el código de 6 caracteres.
+            </p>
+          </div>
+
+          <div className="enroll-methods">
+            <div className="enroll-qr-box">
+              <h2>Opción 1 · Escanear QR</h2>
+              {qrSession ? (
+                <div className="enroll-qr-frame">
+                  <QRCodeSVG value={qrSession.qr_payload} size={185} level="M" />
+                </div>
+              ) : (
+                <div className="enroll-qr-loading">Generando QR...</div>
+              )}
+              <p className="enroll-hint">
+                En SIGMED ve a <strong>
+                  <br />Gestión → App TV → Vincular TV → Escanear QR</strong>.
+              </p>
+            </div>
+
+            <form className="enroll-code-box" onSubmit={handleEnroll}>
+              <h2>Opción 2 · Ingresar código</h2>
+              <input
+                className="enroll-input"
+                maxLength={7}
+                value={codeInput}
+                onChange={(e) => setCodeInput(formatEnrollInput(e.target.value))}
+                placeholder="A7K-9M2"
+                autoFocus
+                required
+              />
+              <p className="enroll-hint">
+                Vista previa rápida: ingresa <strong>ABC-123</strong>.
+              </p>
+              {enrollError && <div className="enroll-error">{enrollError}</div>}
+              <button
+                className="enroll-btn"
+                type="submit"
+                disabled={enrolling || codeInput.replace(/[^A-Z0-9]/g, "").length < 6}
+              >
+                {enrolling ? "Vinculando..." : "Vincular con código"}
+              </button>
+            </form>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const priority = snapshot?.priority;
+  const resolvedVideoUrl =
+    VIDEO_URL ||
+    (snapshot?.video.fallback
+      ? `/${snapshot.video.fallback.replace(/^\//, "")}`
+      : "");
+
+  return (
+    <>
+      <div className="tv-shell">
+        {resolvedVideoUrl && (
+          <video
+            className={`tv-video-bg ${isIdleVideo ? "tv-video-bg--visible" : ""}`}
+            src={resolvedVideoUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+          />
+        )}
+
+        <header className="tv-header">
+          <div className="tv-brand">
+            <button
+              type="button"
+              className="tv-logo-btn"
+              onClick={() => setShowAdminPanel(true)}
+              title="Opciones de pantalla / Cerrar sesión"
+              aria-label="Abrir opciones de pantalla SIGMED"
+            >
+              <img src="/logo.png" alt="SIGMED" className="tv-logo-img" />
+            </button>
+            <div>
+              <div className="tv-brand__title">{creds.screen.facility_name}</div>
+              <div className="tv-brand__sub">
+                {snapshot?.screen.name || creds.screen.name} · Código {creds.screen.code}
+              </div>
+            </div>
+          </div>
+          <div className="tv-meta">
+            {totalPages > 1 && (
+              <div className="tv-dots" aria-hidden="true">
+                {Array.from({ length: totalPages }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`tv-dot ${idx === pageIndex % totalPages ? "tv-dot--active" : ""}`}
+                  />
+                ))}
+              </div>
+            )}
+            <span className="tv-page-pill">
+              Página {(pageIndex % totalPages) + 1} / {totalPages}
+            </span>
+            <span>{formatClock(clock)}</span>
+          </div>
+        </header>
+
+        <main
+          className={`tv-grid ${snapshot?.layout.grid === "1x1"
+              ? "tv-grid--1x1"
+              : snapshot?.layout.grid === "2x1"
+                ? "tv-grid--2x1"
+                : "tv-grid--2x2"
+            }`}
+        >
+          {visibleSpecialties.length === 0 ? (
+            <section className="tv-card" style={{ gridColumn: "1 / -1", gridRow: "1 / -1", justifyContent: "center", alignItems: "center" }}>
+              <div className="tv-card__empty">
+                Sin consultas activas en este momento.
+              </div>
+            </section>
+          ) : (
+            visibleSpecialties.map((spec) => {
+              const isPriorityCard = Boolean(
+                priority &&
+                ((priority.specialty_id && priority.specialty_id === spec.id) ||
+                  (priority.specialty === spec.name &&
+                    spec.now_calling?.token === priority.token)),
+              );
+              const docDisplay = spec.now_calling?.id_display || spec.now_calling?.id_masked;
+              const showDocDisplay = Boolean(docDisplay && docDisplay !== "---");
+
+              return (
+                <section
+                  key={spec.id}
+                  className={`tv-card ${isPriorityCard ? "tv-card--priority" : ""}`}
+                >
+                  <div className="tv-card__top">
+                    <div>
+                      <div className="tv-card__specialty">{spec.name}</div>
+                      <div className="tv-card__room">
+                        {spec.room} ·{" "}
+                        {spec.wait.ahead === 0
+                          ? spec.queue_state === "NO_QUEUE"
+                            ? "Sin consulta activa"
+                            : "Sin espera"
+                          : `${spec.wait.ahead} en espera (${spec.wait.range_min[0]}–${spec.wait.range_min[1]} min)`}
+                      </div>
+                    </div>
+                    {!spec.now_calling && (
+                      <span className="tv-status-badge tv-status-badge--idle">
+                        {spec.queue_state === "NO_QUEUE" ? "SIN CONSULTA" : "EN ESPERA"}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="tv-card__now-box">
+                    {spec.now_calling ? (
+                      <div className="tv-card__main">
+                        <div className="tv-card__token-group">
+                          <div className="tv-card__token">{spec.now_calling.token}</div>
+                          <span
+                            className={`tv-status-badge ${spec.now_calling.status === "EN_CONSULTA"
+                                ? "tv-status-badge--consult"
+                                : ""
+                              }`}
+                          >
+                            {spec.now_calling.status === "LLAMADO" ? "LLAMADO" : "EN CONSULTA"}
+                          </span>
+                        </div>
+                        {showDocDisplay && <div className="tv-card__cedula">{docDisplay}</div>}
+                      </div>
+                    ) : (
+                      <div className="tv-card__empty">
+                        {spec.queue_state === "NO_QUEUE"
+                          ? "Sin agenda abierta hoy"
+                          : "Sin llamados en curso"}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="tv-airport-board">
+                    <div className="tv-airport-header">
+                      <span>PRÓXIMOS TURNOS</span>
+                      <span>CÉDULA</span>
+                    </div>
+                    {spec.next.length === 0 ? (
+                      <div className="tv-airport-empty">Sin pacientes en espera</div>
+                    ) : (
+                      <div className="tv-airport-list">
+                        {spec.next.slice(0, snapshot?.layout.next_count ?? 5).map((n, idx) => {
+                          const nextDoc = n.id_display || n.id_masked;
+                          return (
+                            <div key={`${n.token}-${idx}`} className="tv-airport-row">
+                              <span className="tv-airport-pos">{idx + 1}.</span>
+                              <span className="tv-airport-token">{n.token}</span>
+                              <span className="tv-airport-cedula">
+                                {nextDoc && nextDoc !== "---" ? nextDoc : "—"}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              );
+            })
+          )}
+        </main>
+
+        {priority && (
+          <footer className="tv-banner tv-banner--priority">
+            <div>
+              <div className="tv-banner__label">Llamado actual</div>
+              <div className="tv-banner__content">
+                {(priority.id_display || priority.id_masked) &&
+                  (priority.id_display || priority.id_masked) !== "---" && (
+                    <>
+                      <span>{priority.id_display || priority.id_masked}</span>
+                      <span>·</span>
+                    </>
+                  )}
+                <span>{priority.token}</span>
+                <span>·</span>
+                <span>{priority.status}</span>
+                <span>·</span>
+                <span>{priority.specialty}</span>
+                <span>·</span>
+                <span>{priority.room}</span>
+              </div>
+            </div>
+          </footer>
+        )}
+
+      </div>
+
+      {showAdminPanel && (
+        <div
+          className="admin-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tv-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowAdminPanel(false);
+              setLogoutError(null);
+            }
+          }}
+        >
+          <div className="admin-modal__box">
+            <div className="admin-modal__header">
+              <img src="/logo.png" alt="SIGMED" className="admin-modal__logo" />
+              <div>
+                <h2 id="tv-modal-title">Opciones de pantalla</h2>
+                <span className="admin-modal__sub">Control de vinculación SIGMED</span>
+              </div>
+            </div>
+
+            <div className="admin-modal__info">
+              <div className="admin-modal__row">
+                <span className="admin-modal__label">Pantalla</span>
+                <span className="admin-modal__value">
+                  {creds.screen.code} · {creds.screen.name}
+                </span>
+              </div>
+              <div className="admin-modal__row">
+                <span className="admin-modal__label">Sede</span>
+                <span className="admin-modal__value">{creds.screen.facility_name}</span>
+              </div>
+            </div>
+
+            {creds.screen.has_pin && (
+              <input
+                ref={pinInputRef}
+                className="enroll-input"
+                type="password"
+                maxLength={6}
+                placeholder="PIN de pantalla"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+              />
+            )}
+            {logoutError && <div className="enroll-error">{logoutError}</div>}
+
+            <div className="admin-modal__actions">
+              <button
+                ref={closeBtnRef}
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setShowAdminPanel(false);
+                  setLogoutError(null);
+                }}
+              >
+                Volver a la pantalla
+              </button>
+              <button
+                ref={logoutBtnRef}
+                type="button"
+                className="btn-danger"
+                onClick={() => void handleLogout()}
+              >
+                Cerrar sesión / Desvincular TV
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
