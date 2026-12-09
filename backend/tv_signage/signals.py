@@ -1,0 +1,89 @@
+from django.core.cache import cache
+from django.db import transaction
+from django.db.models.signals import m2m_changed, post_save, pre_save
+from django.dispatch import receiver
+
+from care.emr.models.scheduling.booking import TokenBooking
+from care.emr.models.scheduling.token import Token, TokenSubQueue
+from tv_signage.models import DisplaySpecialty, TvScreen
+from tv_signage.services.queue_flow import (
+    _invalidate_facility_snapshot_cache,
+    handle_booking_status_change,
+    handle_walkin_token_change,
+)
+
+
+@receiver(pre_save, sender=TokenBooking)
+def _capture_previous_booking_status(sender, instance: TokenBooking, **kwargs):
+    if instance.pk:
+        previous = (
+            TokenBooking.objects.filter(pk=instance.pk)
+            .values_list("status", flat=True)
+            .first()
+        )
+        instance._tv_previous_status = previous  # noqa: SLF001
+    else:
+        instance._tv_previous_status = None  # noqa: SLF001
+
+
+@receiver(post_save, sender=TokenBooking)
+def _on_booking_saved(sender, instance: TokenBooking, created: bool, **kwargs):
+    prev_status = getattr(instance, "_tv_previous_status", None)
+    if created or prev_status != instance.status:
+        booking_id = instance.pk
+        new_status = instance.status
+        transaction.on_commit(
+            lambda: handle_booking_status_change(booking_id, new_status)
+        )
+
+
+@receiver(pre_save, sender=Token)
+def _capture_previous_token_status(sender, instance: Token, **kwargs):
+    if instance.pk:
+        previous = (
+            Token.objects.filter(pk=instance.pk)
+            .values_list("status", flat=True)
+            .first()
+        )
+        instance._tv_previous_status = previous  # noqa: SLF001
+    else:
+        instance._tv_previous_status = None  # noqa: SLF001
+
+
+@receiver(post_save, sender=Token)
+def _on_token_saved(sender, instance: Token, created: bool, **kwargs):
+    prev_status = getattr(instance, "_tv_previous_status", None)
+    if created or prev_status != instance.status:
+        if instance.booking_id is None:
+            token_id = instance.pk
+            new_status = instance.status
+            transaction.on_commit(
+                lambda: handle_walkin_token_change(token_id, new_status)
+            )
+        else:
+            facility_id = instance.facility_id
+            transaction.on_commit(
+                lambda: _invalidate_facility_snapshot_cache(facility_id)
+            )
+
+
+@receiver(post_save, sender=TokenSubQueue)
+def _on_subqueue_saved(sender, instance: TokenSubQueue, **kwargs):
+    facility_id = instance.facility_id
+    transaction.on_commit(lambda: _invalidate_facility_snapshot_cache(facility_id))
+
+
+@receiver(m2m_changed, sender=TvScreen.specialties.through)
+def _on_screen_specialties_changed(sender, instance: TvScreen, action: str, **kwargs):
+    if action in {"post_add", "post_remove", "post_clear"}:
+        cache.delete(f"tv_snapshot:{instance.id}")
+
+
+@receiver(post_save, sender=TvScreen)
+def _on_tv_screen_saved(sender, instance: TvScreen, **kwargs):
+    cache.delete(f"tv_snapshot:{instance.id}")
+
+
+@receiver(post_save, sender=DisplaySpecialty)
+def _on_display_specialty_saved(sender, instance: DisplaySpecialty, **kwargs):
+    _invalidate_facility_snapshot_cache(instance.facility_id)

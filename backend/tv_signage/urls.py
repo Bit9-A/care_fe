@@ -1,0 +1,83 @@
+from django.urls import path
+
+from tv_signage.api.views import (
+    AdminCallNextView,
+    AdminFacilitySpecialtiesView,
+    AdminScreenDetailView,
+    AdminScreenLinkCodeView,
+    AdminScreenPairQrView,
+    AdminScreenRevokeView,
+    AdminScreensListView,
+    EnrollView,
+    QrPairingCreateView,
+    QrPairingStatusView,
+    ScreenBootstrapView,
+    ScreenHeartbeatView,
+    ScreenLogoutView,
+    ScreenSnapshotView,
+)
+
+urlpatterns = [
+    path("v1/enroll/", EnrollView.as_view(), name="tv-enroll"),
+    path("v1/pairing-session/", QrPairingCreateView.as_view(), name="tv-qr-create"),
+    path(
+        "v1/pairing-session/<uuid:session_id>/status/",
+        QrPairingStatusView.as_view(),
+        name="tv-qr-status",
+    ),
+    path(
+        "v1/screens/<str:code>/bootstrap/",
+        ScreenBootstrapView.as_view(),
+        name="tv-screen-bootstrap",
+    ),
+    path(
+        "v1/screens/<str:code>/snapshot/",
+        ScreenSnapshotView.as_view(),
+        name="tv-screen-snapshot",
+    ),
+    path(
+        "v1/screens/<str:code>/heartbeat/",
+        ScreenHeartbeatView.as_view(),
+        name="tv-screen-heartbeat",
+    ),
+    path(
+        "v1/screens/<str:code>/logout/",
+        ScreenLogoutView.as_view(),
+        name="tv-screen-logout",
+    ),
+    path(
+        "v1/admin/tv-citas/facilities/<uuid:facility_id>/specialties/",
+        AdminFacilitySpecialtiesView.as_view(),
+        name="tv-admin-facility-specialties",
+    ),
+    path(
+        "v1/admin/tv-citas/screens/",
+        AdminScreensListView.as_view(),
+        name="tv-admin-screens-list",
+    ),
+    path(
+        "v1/admin/tv-citas/screens/<uuid:screen_id>/",
+        AdminScreenDetailView.as_view(),
+        name="tv-admin-screen-detail",
+    ),
+    path(
+        "v1/admin/tv-citas/screens/<uuid:screen_id>/link-code/",
+        AdminScreenLinkCodeView.as_view(),
+        name="tv-admin-link-code",
+    ),
+    path(
+        "v1/admin/tv-citas/screens/<uuid:screen_id>/pair-qr/",
+        AdminScreenPairQrView.as_view(),
+        name="tv-admin-pair-qr",
+    ),
+    path(
+        "v1/admin/tv-citas/screens/<uuid:screen_id>/revoke/",
+        AdminScreenRevokeView.as_view(),
+        name="tv-admin-revoke",
+    ),
+    path(
+        "v1/admin/tv-citas/queues/call-next/",
+        AdminCallNextView.as_view(),
+        name="tv-admin-call-next",
+    ),
+]
