@@ -10,8 +10,8 @@ import { Link } from "raviger";
 
 import { Button } from "@/components/ui/button";
 
-const APK_PUBLIC_PATH = "/downloads/sismed-app-movil.apk";
-const APK_FILENAME = "SISMED-App-Movil.apk";
+const APK_PUBLIC_PATH = "/downloads/sigmed-app-movil.apk";
+const APK_FILENAME = "SIGMED-App-Movil.apk";
 
 const INSTALL_STEPS = [
   {
@@ -28,9 +28,9 @@ const INSTALL_STEPS = [
   },
   {
     number: "3",
-    title: "Inicia sesión en SISMED",
+    title: "Inicia sesión en SIGMED",
     description:
-      "Abre SISMED APP MÓVIL e ingresa con tus credenciales habituales del sistema.",
+      "Abre SIGMED APP MÓVIL e ingresa con tus credenciales habituales del sistema.",
   },
 ];
 
@@ -53,7 +53,7 @@ export function MobileAppDownloadPage() {
             />
             <div className="hidden sm:block h-6 w-px bg-slate-200" />
             <span className="hidden sm:inline-flex items-center rounded-full bg-[#00a3ff]/10 px-3 py-1 text-xs font-semibold text-[#008fe6]">
-              SISMED APP MÓVIL
+              SIGMED APP MÓVIL
             </span>
           </div>
 
@@ -76,7 +76,7 @@ export function MobileAppDownloadPage() {
                 <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-[#00a3ff]/20 bg-gradient-to-br from-[#00a3ff]/10 via-white to-[#03254c]/5 p-2.5 shadow-xs">
                   <img
                     src="/images/LogoRAG.png"
-                    alt="Logo SISMED App Móvil"
+                    alt="Logo SIGMED App Móvil"
                     className="h-full w-full object-contain"
                   />
                 </div>
@@ -86,7 +86,7 @@ export function MobileAppDownloadPage() {
                     <span>ANDROID · APK OFICIAL</span>
                   </div>
                   <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                    SISMED APP MÓVIL
+                    SIGMED APP MÓVIL
                   </h1>
                   <p className="text-sm text-slate-500">
                     Sistema Público Nacional de Salud · Estado Táchira
@@ -125,7 +125,7 @@ export function MobileAppDownloadPage() {
               >
                 <a href={APK_PUBLIC_PATH} download={APK_FILENAME}>
                   <Download className="size-5" />
-                  <span>Descargar SISMED APP MÓVIL (.apk)</span>
+                  <span>Descargar SIGMED APP MÓVIL (.apk)</span>
                 </a>
               </Button>
               <p className="text-xs text-slate-500">
@@ -198,7 +198,7 @@ export function MobileAppDownloadPage() {
           <span>
             SPNS Táchira · Sistema Público Nacional de Salud
           </span>
-          <span>SISMED APP MÓVIL · Versión Android</span>
+          <span>SIGMED APP MÓVIL · Versión Android</span>
         </div>
       </footer>
     </div>

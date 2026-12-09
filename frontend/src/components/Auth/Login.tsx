@@ -934,7 +934,7 @@ const Login = (props: LoginProps) => {
               href="/descargar-app"
               className="inline-flex items-center gap-2 rounded-xl border border-[#00a3ff]/30 bg-white/90 px-4 py-2 text-xs font-semibold text-[#03254c] shadow-xs hover:bg-[#00a3ff]/10 hover:border-[#00a3ff]/60 transition-colors"
             >
-              <span>Descargar SISMED APP MÓVIL (Android)</span>
+              <span>Descargar SIGMED APP MÓVIL (Android)</span>
               <ArrowRight className="size-3.5 text-[#00a3ff]" />
             </Link>
             <LanguageSelectorLogin />
