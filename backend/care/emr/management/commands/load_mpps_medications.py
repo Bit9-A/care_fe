@@ -79,6 +79,23 @@ MPPS_MEDICATIONS = [
 ]
 
 
+def _infer_mpps_dosage_form(name: str) -> tuple[str, str]:
+    lower_name = name.lower()
+    rules = (
+        (("jarabe", "suspensión", "suspension"), ("syrup", "Jarabe / Suspensión")),
+        (("ampolla", "inyectable"), ("ampoule", "Ampolla inyectable")),
+        (("inhalador",), ("inhaler", "Inhalador")),
+        (("solución", "solucion", "ringer"), ("iv_solution", "Solución IV")),
+        (("sobre",), ("sachet", "Sobre (Polvo oral)")),
+        (("cápsula", "capsula"), ("capsule", "Cápsula")),
+        (("vial", "insulina"), ("vial", "Frasco / Vial")),
+    )
+    for keywords, result in rules:
+        if any(k in lower_name for k in keywords):
+            return result
+    return ("tablet", "Tableta")
+
+
 class Command(BaseCommand):
     help = "Carga idempotente del Cuadro Básico de Medicamentos MPPS (Venezuela) en uno o todos los establecimientos."
 
@@ -142,6 +159,11 @@ class Command(BaseCommand):
                     full_pk_slug = ProductKnowledge.calculate_slug_from_facility(
                         facility.external_id, slug_val
                     )
+                    control_type = (
+                        "psychotropic" if cat_key == "mpps-psicotropicos" else None
+                    )
+                    form_code, form_label = _infer_mpps_dosage_form(name)
+
                     _, created = ProductKnowledge.objects.update_or_create(
                         slug=full_pk_slug,
                         defaults={
@@ -151,7 +173,22 @@ class Command(BaseCommand):
                             "product_type": "medication",
                             "base_unit": base_unit,
                             "min_stock": min_stock,
+                            "control_type": control_type,
+                            # El código local/MPPS vive en alternate_identifier.
+                            # `code` se reserva para ATC (ver
+                            # load_mpps_catalogo_oficial).
                             "alternate_identifier": alt_id,
+                            "definitional": {
+                                "dosage_form": {
+                                    "code": form_code,
+                                    "display": form_label,
+                                    "system": "https://mpps.gob.ve/formas",
+                                },
+                                "intended_routes": [],
+                                "ingredients": [],
+                                "nutrients": [],
+                                "drug_characteristic": [],
+                            },
                             "category": cat_map[cat_key],
                         },
                     )

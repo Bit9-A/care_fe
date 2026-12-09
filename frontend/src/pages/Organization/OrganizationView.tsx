@@ -21,6 +21,7 @@ import EntityBadge from "./components/EntityBadge";
 import OrganizationLayout, {
   type RouteContext,
 } from "./components/OrganizationLayout";
+import { OrganizationResponsibleSummary } from "./components/OrganizationResponsibleSummary";
 
 interface Props {
   id: string;
@@ -130,6 +131,12 @@ export default function OrganizationView({
                               <p className="text-sm text-gray-500 line-clamp-2">
                                 {orgChild.description}
                               </p>
+                            )}
+                            {orgChild.responsible && (
+                              <OrganizationResponsibleSummary
+                                responsible={orgChild.responsible}
+                                variant="compact"
+                              />
                             )}
                           </div>
                         </CardContent>

@@ -1,7 +1,7 @@
 import { HttpMethod, PaginatedResponse, Type } from "@/Utils/request/types";
 import { UserReadMinimal } from "@/types/user/user";
 
-import { FacilityPublicRead } from "./facility";
+import { FacilityFilterOptions, FacilityPublicRead } from "./facility";
 
 export default {
   getAll: {
@@ -13,6 +13,11 @@ export default {
     path: "/api/v1/getallfacilities/{id}/",
     method: HttpMethod.GET,
     TRes: Type<FacilityPublicRead>(),
+  },
+  filterOptions: {
+    path: "/api/v1/getallfacilities/filter_options/",
+    method: HttpMethod.GET,
+    TRes: Type<FacilityFilterOptions>(),
   },
   listSchedulableUsers: {
     path: "/api/v1/facility/{facilityId}/schedulable_users/",

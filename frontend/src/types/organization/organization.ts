@@ -28,11 +28,43 @@ export interface OrganizationParent {
   parent?: OrganizationParent;
 }
 
+export interface OrganizationResponsible {
+  id: string;
+  cedula: string;
+  first_name: string;
+  second_name: string;
+  first_surname: string;
+  second_surname: string;
+  full_name: string;
+  phone_number: string;
+  email: string;
+  started_at?: string | null;
+}
+
+export interface OrganizationResponsibleInput {
+  cedula: string;
+  first_name: string;
+  second_name?: string;
+  first_surname: string;
+  second_surname?: string;
+  phone_number: string;
+  email: string;
+}
+
+export interface OrganizationResponsibleAssignment {
+  id: string;
+  person: OrganizationResponsible;
+  is_active: boolean;
+  started_at: string;
+  ended_at?: string | null;
+}
+
 export interface OrganizationUpdate {
   name?: string;
   description?: string;
   org_type?: OrgType;
   parent?: string;
+  responsible?: OrganizationResponsibleInput | null;
 }
 export interface Organization {
   id: string;
@@ -48,6 +80,7 @@ export interface Organization {
   metadata: Metadata | null;
   permissions: string[];
   managing_organizations?: OrganizationParent[];
+  responsible?: OrganizationResponsible | null;
 }
 
 export interface OrganizationCreate {
@@ -55,6 +88,7 @@ export interface OrganizationCreate {
   description?: string;
   org_type: OrgType;
   parent?: string;
+  responsible?: OrganizationResponsibleInput | null;
 }
 
 export interface OrganizationUserRole {

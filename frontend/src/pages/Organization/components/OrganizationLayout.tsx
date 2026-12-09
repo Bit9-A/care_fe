@@ -35,13 +35,14 @@ import {
 } from "@/hooks/useAccessibleRoleOrganizationsList";
 import { useCareApps } from "@/hooks/useCareApps";
 import OrganizationLayoutSkeleton from "@/pages/Organization/components/OrganizationLayoutSkeleton";
+import { OrganizationResponsibleSummary } from "@/pages/Organization/components/OrganizationResponsibleSummary";
 import {
   Organization,
   OrganizationParent,
   OrgType,
 } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
-import { Bot } from "lucide-react";
+import { BarChart3, Bot, MapPinned } from "lucide-react";
 
 export type RouteContext = "responsibility" | "organization";
 
@@ -145,6 +146,22 @@ export default function OrganizationLayout({
         hasPermission("can_read_facility", org.permissions),
     },
     {
+      url: `${baseUrl}/${id}/geosalud`,
+      name: t("geosalud"),
+      icon: <MapPinned className="size-4" />,
+      visibility:
+        org.org_type === OrgType.GOVT &&
+        hasPermission("can_read_facility", org.permissions),
+    },
+    {
+      url: `${baseUrl}/${id}/indicadores`,
+      name: t("indicators"),
+      icon: <BarChart3 className="size-4" />,
+      visibility:
+        org.org_type === OrgType.GOVT &&
+        hasPermission("can_read_facility", org.permissions),
+    },
+    {
       url: `${baseUrl}/${id}/service_accounts`,
       name: t("service_accounts"),
       icon: <Bot className="size-4" />,
@@ -204,6 +221,14 @@ export default function OrganizationLayout({
             </BreadcrumbList>
           </Breadcrumb>
         </div>
+      )}
+
+      {org.responsible && (
+        <OrganizationResponsibleSummary
+          responsible={org.responsible}
+          variant="detailed"
+          className="mt-4"
+        />
       )}
 
       {/* Desktop Navigation — hide when only one tab visible */}

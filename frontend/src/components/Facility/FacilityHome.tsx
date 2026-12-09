@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Markdown } from "@/components/ui/markdown";
@@ -38,6 +39,7 @@ import query from "@/Utils/request/query";
 import { usePermissions } from "@/context/PermissionContext";
 import { FeatureBadge } from "@/pages/Facility/Utils";
 import EditFacilitySheet from "@/pages/Organization/components/EditFacilitySheet";
+import { OrganizationResponsibleSummary } from "@/pages/Organization/components/OrganizationResponsibleSummary";
 import { FACILITY_FEATURE_TYPES } from "@/types/facility/facility";
 import facilityApi from "@/types/facility/facilityApi";
 import { renderGeoOrganizations } from "@/types/organization/organization";
@@ -288,6 +290,16 @@ export const FacilityHome = ({ facilityId }: Props) => {
                         </span>
                       </div>
 
+                      {facilityData.classification && (
+                        <div className="flex flex-col mt-2">
+                          <span className="font-semibold">
+                            {t("classification")}
+                          </span>
+                          <span className="text-gray-700 text-sm">
+                            {facilityData.classification}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex flex-col mt-2">
                         <span className="font-semibold">
                           {t("mobile_number")}
@@ -345,6 +357,13 @@ export const FacilityHome = ({ facilityId }: Props) => {
                 </Card>
               </div>
 
+              {facilityData.responsible && (
+                <OrganizationResponsibleSummary
+                  responsible={facilityData.responsible}
+                  variant="detailed"
+                />
+              )}
+
               <Card>
                 <CardHeader className="pb-4">
                   <CardTitle className="font-semibold text-lg">
@@ -372,6 +391,31 @@ export const FacilityHome = ({ facilityId }: Props) => {
                       {facilityData.features?.map((featureId: number) => (
                         <FeatureBadge key={featureId} featureId={featureId} />
                       ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {(facilityData.specialties?.length ?? 0) > 0 && (
+                <Card>
+                  <CardHeader className="pb-4">
+                    <CardTitle className="font-semibold text-lg">
+                      {t("specialties")}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex flex-wrap gap-2">
+                      {[...facilityData.specialties]
+                        .sort((a, b) => a.sort_order - b.sort_order)
+                        .map((specialty) => (
+                          <Badge
+                            key={specialty.id}
+                            variant="secondary"
+                            className="rounded-sm font-normal"
+                          >
+                            {specialty.name}
+                          </Badge>
+                        ))}
                     </div>
                   </CardContent>
                 </Card>

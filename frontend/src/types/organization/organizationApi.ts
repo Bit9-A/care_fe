@@ -5,6 +5,7 @@ import { RoleBase } from "@/types/emr/role/role";
 import {
   Organization,
   OrganizationCreate,
+  OrganizationResponsibleAssignment,
   OrganizationUpdate,
   OrganizationUserRole,
 } from "./organization";
@@ -53,6 +54,11 @@ export default {
     path: "/api/v1/organization/{id}/",
     method: HttpMethod.GET,
     TRes: Type<Organization>(),
+  },
+  responsibleHistory: {
+    path: "/api/v1/organization/{id}/responsible_history/",
+    method: HttpMethod.GET,
+    TRes: Type<{ results: OrganizationResponsibleAssignment[] }>(),
   },
   listUsers: {
     path: "/api/v1/organization/{id}/users/",

@@ -76,7 +76,7 @@ interface OtpValidationError {
   [key: string]: string | undefined;
 }
 
-type LoginMode = "staff" | "patient";
+type LoginMode = "patient" | "staff";
 
 interface LoginProps {
   forgot?: boolean;
@@ -101,7 +101,8 @@ const Login = (props: LoginProps) => {
   const [forgotPassword, setForgotPassword] = useState(forgot);
   const [tabDirection, setTabDirection] = useState(1);
   const [authDirection, setAuthDirection] = useState(1);
-  const activeTab: LoginMode = mode === "patient" ? "patient" : "staff";
+  const activeTab: LoginMode =
+    disablePatientLogin || mode === "staff" ? "staff" : "patient";
 
   const openForgotPassword = () => {
     setAuthDirection(1);
@@ -145,8 +146,8 @@ const Login = (props: LoginProps) => {
 
   // Remember the last login mode
   useEffect(() => {
-    localStorage.setItem(LocalStorageKeys.loginPreference, mode);
-  }, [mode]);
+    localStorage.setItem(LocalStorageKeys.loginPreference, activeTab);
+  }, [activeTab]);
 
   // Send OTP Mutation
   const { mutate: sendOtp, isPending: sendOtpPending } = useMutation({
@@ -370,7 +371,7 @@ const Login = (props: LoginProps) => {
               className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
             >
               <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
-              Activo
+              {t("active")}
             </motion.span>
           )}
         </div>
@@ -414,7 +415,7 @@ const Login = (props: LoginProps) => {
             onChange={handleChange}
             onKeyDown={checkCapsLock}
             onKeyUp={checkCapsLock}
-            placeholder="Ej. care-doctor"
+            placeholder={t("login_username_placeholder")}
             className="w-full h-full pr-3 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 border-0 ring-0 focus:ring-0 focus:border-0 focus:outline-none focus-visible:ring-0 focus-visible:outline-none shadow-none"
           />
         </motion.div>
@@ -442,7 +443,7 @@ const Login = (props: LoginProps) => {
               className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
             >
               <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
-              Seguro
+              {t("login_field_secure")}
             </motion.span>
           )}
         </div>
@@ -511,7 +512,7 @@ const Login = (props: LoginProps) => {
             animate={{ opacity: 1, y: 0 }}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-medium"
           >
-            <span>⚠️ Bloqueo de Mayúsculas activo</span>
+            <span>{t("login_caps_lock_active")}</span>
           </motion.div>
         )}
         {errors.password && (
@@ -654,7 +655,7 @@ const Login = (props: LoginProps) => {
                         value={activeTab}
                         onValueChange={(value) => {
                           const nextMode = value as LoginMode;
-                          setTabDirection(nextMode === "patient" ? 1 : -1);
+                          setTabDirection(nextMode === "staff" ? 1 : -1);
                           setQueryParams({ mode: nextMode });
                           if (nextMode === "staff") {
                             resetPatientLogin();
@@ -664,28 +665,6 @@ const Login = (props: LoginProps) => {
                         }}
                       >
                         <TabsList className="grid grid-cols-2 w-full h-10 p-1 bg-slate-100 rounded-xl mb-4 border border-slate-200/80">
-                          <TabsTrigger
-                            className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#0076be] data-[state=active]:shadow-none transition-colors select-none"
-                            value="staff"
-                          >
-                            {activeTab === "staff" && (
-                              <motion.span
-                                layoutId="login-mode-pill"
-                                transition={{
-                                  type: "spring",
-                                  stiffness: 380,
-                                  damping: 32,
-                                }}
-                                className="absolute inset-0 rounded-lg bg-white shadow-xs"
-                              />
-                            )}
-                            <span className="relative z-10 inline-flex items-center justify-center gap-1.5 min-w-0">
-                              <UserCheck className="size-3.5 shrink-0 text-[#00a3ff]" />
-                              <span className="truncate">
-                                Personal de Salud
-                              </span>
-                            </span>
-                          </TabsTrigger>
                           {!disablePatientLogin && (
                             <TabsTrigger
                               className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#0076be] data-[state=active]:shadow-none transition-colors select-none"
@@ -704,10 +683,32 @@ const Login = (props: LoginProps) => {
                               )}
                               <span className="relative z-10 inline-flex items-center justify-center gap-1.5 min-w-0">
                                 <User className="size-3.5 shrink-0 text-[#00a3ff]" />
-                                <span className="truncate">Paciente</span>
+                                <span className="truncate">{t("patient")}</span>
                               </span>
                             </TabsTrigger>
                           )}
+                          <TabsTrigger
+                            className="relative w-full h-full text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 text-slate-600 data-[state=active]:bg-transparent data-[state=active]:text-[#0076be] data-[state=active]:shadow-none transition-colors select-none"
+                            value="staff"
+                          >
+                            {activeTab === "staff" && (
+                              <motion.span
+                                layoutId="login-mode-pill"
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 380,
+                                  damping: 32,
+                                }}
+                                className="absolute inset-0 rounded-lg bg-white shadow-xs"
+                              />
+                            )}
+                            <span className="relative z-10 inline-flex items-center justify-center gap-1.5 min-w-0">
+                              <UserCheck className="size-3.5 shrink-0 text-[#00a3ff]" />
+                              <span className="truncate">
+                                {t("login_staff_tab")}
+                              </span>
+                            </span>
+                          </TabsTrigger>
                         </TabsList>
 
                         <div
@@ -753,7 +754,7 @@ const Login = (props: LoginProps) => {
                                         className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#00a3ff]"
                                       >
                                         <span className="size-1.5 rounded-full bg-[#00a3ff] animate-pulse" />
-                                        Activo
+                                        {t("active")}
                                       </motion.span>
                                     )}
                                   </div>
@@ -794,12 +795,11 @@ const Login = (props: LoginProps) => {
                                         setOtpValidationError("");
                                       }}
                                       disabled={isOtpSent}
-                                      placeholder="Ej. 412 123 4567"
+                                      placeholder={t("login_phone_placeholder")}
                                     />
                                   </motion.div>
                                   <p className="text-[11px] text-slate-400">
-                                    Ingrese su número sin el 0 inicial (ej. 412,
-                                    414, 416, 424).
+                                    {t("login_phone_helper")}
                                   </p>
                                   {otpError && (
                                     <p className="text-xs text-red-500">
@@ -931,7 +931,7 @@ const Login = (props: LoginProps) => {
 
           <LanguageSelectorLogin />
           <p className="text-center text-[11px] font-medium text-white/80 md:hidden pt-1 pb-2">
-            MPPS · IVSS · Dirección de Salud Regional
+            {t("login_regional_footer")}
           </p>
         </motion.div>
       </div>

@@ -15,16 +15,24 @@ import useFilters from "@/hooks/useFilters";
 
 import { getPermissions } from "@/common/Permissions";
 
-import query from "@/Utils/request/query";
 import { usePermissions } from "@/context/PermissionContext";
 import { FacilityListRead } from "@/types/facility/facility";
 import facilityApi from "@/types/facility/facilityApi";
+import organizationApi from "@/types/organization/organizationApi";
+import query from "@/Utils/request/query";
 
 import useAuthUser from "@/hooks/useAuthUser";
+import {
+  FACILITY_FILTER_PARAMS,
+  facilityFilterBadges,
+} from "@/pages/Facility/components/facilityFilterBadges";
+import { FacilityFiltersBar } from "@/pages/Facility/components/FacilityFiltersBar";
 import { Settings } from "lucide-react";
 import AddFacilitySheet from "./components/AddFacilitySheet";
+import { deriveAsicScope } from "./components/asicScope";
 import EntityBadge from "./components/EntityBadge";
 import OrganizationLayout from "./components/OrganizationLayout";
+import { OrganizationResponsibleSummary } from "./components/OrganizationResponsibleSummary";
 
 interface Props {
   id: string;
@@ -44,8 +52,32 @@ export default function OrganizationFacilities({
     authUser?.permissions || [],
   );
 
-  const { qParams, Pagination, advancedFilter, resultsPerPage, updateQuery } =
-    useFilters({ limit: 15, disableCache: true });
+  const {
+    qParams,
+    Pagination,
+    FilterBadges,
+    removeFilters,
+    resultsPerPage,
+    updateQuery,
+  } = useFilters({ limit: 15, disableCache: true });
+
+  /**
+   * Shares `OrganizationLayout`'s cache key, so this is a cache hit rather than
+   * a second request; the layout's render-prop does not expose the org object.
+   */
+  const { data: routeOrg } = useQuery({
+    queryKey: ["organization", id],
+    queryFn: query(organizationApi.get, { pathParams: { id } }),
+    enabled: !!id,
+  });
+
+  // `organization` is page context, never a user filter: with no ASIC selection
+  // the request stays byte-for-byte what this page sends today.
+  const {
+    organization: asicOrganization,
+    asicParentId,
+    asics: effectiveAsics,
+  } = deriveAsicScope(routeOrg, id, qParams.asics);
 
   const { data: facilities, isFetching } = useQuery({
     queryKey: ["organizationFacilities", id, qParams],
@@ -54,9 +86,17 @@ export default function OrganizationFacilities({
         page: qParams.page,
         limit: resultsPerPage,
         offset: ((qParams.page || 1) - 1) * resultsPerPage,
-        organization: id,
-        name: qParams.name,
-        ...advancedFilter.filter,
+        organization: asicOrganization,
+        ...(qParams.name && { name: qParams.name }),
+        ...(qParams.facility_type && { facility_type: qParams.facility_type }),
+        ...(qParams.classification && {
+          classification: qParams.classification,
+        }),
+        ...(qParams.features && { features: qParams.features }),
+        ...(qParams.specialties && { specialties: qParams.specialties }),
+        ...(effectiveAsics && { asics: effectiveAsics }),
+        ...(qParams.open_now === "true" && { open_now: "true" }),
+        ...(qParams.open_days && { open_days: qParams.open_days }),
       },
     }),
     enabled: !!id,
@@ -87,23 +127,44 @@ export default function OrganizationFacilities({
               {canCreateFacility && <AddFacilitySheet organizationId={id} />}
             </div>
 
-            <div className="flex gap-2">
-              <SearchInput
-                options={[
-                  {
-                    key: "name",
-                    type: "text",
-                    placeholder: t("search_by_facility_name"),
-                    value: qParams.name || "",
-                    display: t("name"),
-                  },
-                ]}
-                onSearch={(key, value) =>
-                  updateQuery({
-                    [key]: value || undefined,
-                  })
-                }
-                className="w-full max-w-sm"
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <SearchInput
+                  options={[
+                    {
+                      key: "name",
+                      type: "text",
+                      placeholder: t("search_by_facility_name"),
+                      value: qParams.name || "",
+                      display: t("name"),
+                    },
+                  ]}
+                  onSearch={(key, value) =>
+                    updateQuery({
+                      [key]: value || undefined,
+                    })
+                  }
+                  className="w-full max-w-sm"
+                />
+                <FacilityFiltersBar
+                  showFacilityType
+                  showAsic
+                  optionsSource="organization"
+                  organizationId={asicOrganization}
+                  asicParentId={asicParentId}
+                  facilityType={qParams.facility_type}
+                  classification={qParams.classification}
+                  features={qParams.features}
+                  specialties={qParams.specialties}
+                  asics={qParams.asics}
+                  openNow={qParams.open_now}
+                  openDays={qParams.open_days}
+                  onChange={updateQuery}
+                />
+              </div>
+              <FilterBadges
+                badges={(utils) => facilityFilterBadges(utils, qParams, t)}
+                onClearAll={() => removeFilters(FACILITY_FILTER_PARAMS)}
               />
             </div>
 
@@ -147,6 +208,13 @@ export default function OrganizationFacilities({
                             </div>
                           </div>
                         </div>
+                        {facility.responsible && (
+                          <OrganizationResponsibleSummary
+                            responsible={facility.responsible}
+                            variant="compact"
+                            className="mt-3"
+                          />
+                        )}
                       </div>
                     </CardContent>
                     <CardFooter className="flex justify-end">

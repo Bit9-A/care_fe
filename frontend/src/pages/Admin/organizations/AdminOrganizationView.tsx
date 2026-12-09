@@ -24,6 +24,7 @@ import useFilters from "@/hooks/useFilters";
 
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
+import { OrganizationResponsibleSummary } from "@/pages/Organization/components/OrganizationResponsibleSummary";
 import { Organization, OrgType } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
 
@@ -112,6 +113,12 @@ function OrganizationCard({
               </DropdownMenu>
             </div>
           </div>
+          {org.responsible && (
+            <OrganizationResponsibleSummary
+              responsible={org.responsible}
+              variant="compact"
+            />
+          )}
         </div>
       </CardContent>
       <ConfirmActionDialog

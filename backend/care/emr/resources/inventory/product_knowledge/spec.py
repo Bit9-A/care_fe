@@ -10,7 +10,6 @@ from care.emr.resources.common.quantity import Quantity, Ratio
 from care.emr.resources.inventory.product_knowledge.valueset import (
     CARE_NUTRIENTS_VALUESET,
     CARE_SUBSTANCE_VALUSET,
-    MEDICATION_FORM_CODES,
 )
 from care.emr.resources.observation.valueset import CARE_UCUM_UNITS
 from care.emr.resources.resource_category.spec import ResourceCategoryReadSpec
@@ -83,7 +82,7 @@ class DrugCharacteristic(BaseModel):
 
 
 class ProductDefinitionSpec(BaseModel):
-    dosage_form: ValueSetBoundCoding[MEDICATION_FORM_CODES.slug] | None
+    dosage_form: Coding | None = None
     intended_routes: list[Coding] = []
     ingredients: list[ProductIngredient] = []
     nutrients: list[ProductNutrient] = []
@@ -103,10 +102,14 @@ class BaseProductKnowledgeSpec(EMRResource):
     code: Coding | None = None
     base_unit: ValueSetBoundCoding[CARE_UCUM_UNITS.slug]
     min_stock: int | None = Field(default=None, ge=0, le=2147483647)
+    concentration: str | None = None
+    presentation: str | None = None
+    spec_value: str | None = None
     name: str
     names: list[ProductName] | None = None
     storage_guidelines: list[StorageGuideline] | None = None
     definitional: ProductDefinitionSpec | None = None
+    control_type: str | None = None
 
 
 class ProductKnowledgeUpdateSpec(BaseProductKnowledgeSpec):
@@ -136,6 +139,7 @@ class ProductKnowledgeReadSpec(BaseProductKnowledgeSpec):
     """Invoice read specification"""
 
     is_instance_level: bool
+    is_controlled: bool = False
     category: dict | None = None
 
     slug_config: dict
@@ -144,6 +148,7 @@ class ProductKnowledgeReadSpec(BaseProductKnowledgeSpec):
     @classmethod
     def perform_extra_serialization(cls, mapping, obj):
         mapping["id"] = obj.external_id
+        mapping["is_controlled"] = obj.is_controlled
         if obj.facility_id:
             mapping["is_instance_level"] = False
         else:

@@ -1,11 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { ShieldCheck, UserCheck } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import * as z from "zod";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
@@ -13,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
@@ -27,6 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 import mutate from "@/Utils/request/mutate";
@@ -37,6 +39,13 @@ import {
   OrganizationUpdate,
 } from "@/types/organization/organization";
 import organizationApi from "@/types/organization/organizationApi";
+
+import {
+  AdminOrganizationFormValues,
+  buildOrganizationSubmitPayload,
+  createAdminOrganizationFormSchema,
+  getAdminOrganizationFormDefaultValues,
+} from "./organizationResponsibleForm";
 
 interface Props {
   organizationType: string;
@@ -53,42 +62,58 @@ export default function AdminOrganizationFormSheet({
 
   const isEditMode = !!org;
   const isRoleOrganizationPage = organizationType === OrgType.ROLE;
+  const isGovtOrganization = organizationType === OrgType.GOVT;
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
 
-  const formSchema = z.object({
-    name: z
-      .string()
-      .trim()
-      .min(1, { message: t("field_required") }),
-    description: z.string().optional(),
-    org_type: z.enum(OrgType),
-  });
+  const formSchema = useMemo(
+    () =>
+      createAdminOrganizationFormSchema({
+        required: t("field_required"),
+        invalidCedula: t("invalid_cedula_format"),
+        invalidPhone: t("invalid_responsible_phone"),
+        invalidEmail: t("invalid_email"),
+        maxLength: (max) => t("field_max_length_exceeded", { max }),
+      }),
+    [t],
+  );
 
-  const form = useForm({
+  const form = useForm<AdminOrganizationFormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      name: "",
-      description: "",
-      org_type: organizationType as OrgType,
-    },
+    defaultValues: getAdminOrganizationFormDefaultValues(
+      organizationType as OrgType,
+      isEditMode ? org : undefined,
+    ),
   });
 
-  useEffect(() => {
-    if (isEditMode && org) {
-      form.reset({
-        name: org.name || "",
-        description: org.description || "",
-        org_type: org.org_type as OrgType,
-      });
-    } else if (!isEditMode && open) {
-      form.reset({
-        name: "",
-        description: "",
-        org_type: organizationType as OrgType,
-      });
+  const includeResponsible = useWatch({
+    control: form.control,
+    name: "include_responsible",
+  });
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen && !open) {
+      form.reset(
+        getAdminOrganizationFormDefaultValues(
+          organizationType as OrgType,
+          isEditMode ? org : undefined,
+        ),
+      );
     }
-  }, [form, isEditMode, org, open, organizationType]);
+    setOpen(nextOpen);
+  };
+
+  const invalidateOrganizationQueries = () => {
+    queryClient.invalidateQueries({
+      queryKey: ["organization"],
+    });
+    queryClient.invalidateQueries({
+      queryKey: ["organizations"],
+    });
+    queryClient.invalidateQueries({
+      queryKey: ["govt-organizations"],
+    });
+  };
 
   const { mutate: createOrganization, isPending: isCreating } = useMutation({
     mutationFn: (body: OrganizationCreate) =>
@@ -96,12 +121,12 @@ export default function AdminOrganizationFormSheet({
         body,
       })(body),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["organization"],
-      });
+      invalidateOrganizationQueries();
       toast.success(t("organization_created_successfully"));
       setOpen(false);
-      form.reset();
+      form.reset(
+        getAdminOrganizationFormDefaultValues(organizationType as OrgType),
+      );
     },
   });
 
@@ -112,34 +137,30 @@ export default function AdminOrganizationFormSheet({
         body,
       })(body),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["organization"],
-      });
+      invalidateOrganizationQueries();
       toast.success(t("organizations_updated_successfully"));
       setOpen(false);
     },
   });
 
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
-    const parentOrgId = isRoleOrganizationPage ? undefined : parentId;
-    const data = {
-      name: values.name.trim(),
-      description: values.description?.trim() || undefined,
-      org_type: values.org_type,
-      parent: parentOrgId,
-    };
+  const onSubmit = (values: AdminOrganizationFormValues) => {
+    const payload = buildOrganizationSubmitPayload(values, {
+      isEditMode,
+      hadResponsible: Boolean(org?.responsible),
+      parentId,
+    });
 
     if (isEditMode) {
-      updateOrganization(data);
+      updateOrganization(payload);
     } else {
-      createOrganization(data);
+      createOrganization(payload as OrganizationCreate);
     }
   };
 
   const isPending = isCreating || isUpdating;
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>
         {isEditMode ? (
           <Button variant="white" size="sm" className="font-semibold">
@@ -235,6 +256,196 @@ export default function AdminOrganizationFormSheet({
                 </FormItem>
               )}
             />
+
+            {isGovtOrganization && (
+              <>
+                <Separator />
+                <div className="space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="include_responsible"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-start justify-between gap-4 rounded-lg border border-gray-200 bg-gray-50/70 p-4">
+                        <div className="space-y-1">
+                          <FormLabel className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                            <UserCheck className="size-4 text-primary-600" />
+                            <span>{t("assign_responsible_person")}</span>
+                          </FormLabel>
+                          <FormDescription className="text-xs text-gray-500">
+                            {t("responsible_person_optional_description")}
+                          </FormDescription>
+                        </div>
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={(checked) => {
+                              field.onChange(checked);
+                              if (!checked) {
+                                if (!org?.responsible) {
+                                  form.resetField("responsible");
+                                }
+                                form.clearErrors("responsible");
+                              }
+                            }}
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+
+                  {includeResponsible && (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <FormField
+                        control={form.control}
+                        name="responsible.cedula"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2 sm:col-span-2">
+                            <FormLabel aria-required>
+                              {t("responsible_cedula")}
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                placeholder={t(
+                                  "responsible_cedula_placeholder",
+                                )}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="responsible.first_name"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2">
+                            <FormLabel aria-required>
+                              {t("responsible_first_name")}
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                placeholder={t(
+                                  "responsible_first_name_placeholder",
+                                )}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="responsible.second_name"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2">
+                            <FormLabel>
+                              {t("responsible_second_name")}
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                placeholder={t(
+                                  "responsible_second_name_placeholder",
+                                )}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="responsible.first_surname"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2">
+                            <FormLabel aria-required>
+                              {t("responsible_first_surname")}
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                placeholder={t(
+                                  "responsible_first_surname_placeholder",
+                                )}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="responsible.second_surname"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2">
+                            <FormLabel>
+                              {t("responsible_second_surname")}
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                placeholder={t(
+                                  "responsible_second_surname_placeholder",
+                                )}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="responsible.phone_number"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2">
+                            <FormLabel aria-required>
+                              {t("responsible_phone_number")}
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                type="tel"
+                                placeholder={t(
+                                  "responsible_phone_number_placeholder",
+                                )}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="responsible.email"
+                        render={({ field }) => (
+                          <FormItem className="space-y-2">
+                            <FormLabel aria-required>
+                              {t("responsible_email")}
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                {...field}
+                                type="email"
+                                placeholder={t("responsible_email_placeholder")}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
 
             <Button
               type="submit"
