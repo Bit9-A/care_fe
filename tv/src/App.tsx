@@ -5,10 +5,13 @@ import {
   createQrPairingSession,
   enrollScreen,
   fetchScreenSnapshot,
+  loadCachedSnapshot,
+  loadFallbackUrl,
   loadStoredCredentials,
   logoutScreen,
   pollQrPairingSession,
   type QrPairingSession,
+  saveFallbackUrl,
   saveStoredCredentials,
   sendHeartbeat,
   UnauthorizedDeviceError,
@@ -42,7 +45,15 @@ export function App() {
   const [enrolling, setEnrolling] = useState(false);
   const [qrSession, setQrSession] = useState<QrPairingSession | null>(null);
 
-  const [snapshot, setSnapshot] = useState<TvSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<TvSnapshot | null>(() => {
+    const initial = loadStoredCredentials();
+    return initial ? loadCachedSnapshot(initial.screen.code) : null;
+  });
+  const [connectionSource, setConnectionSource] = useState<
+    "primary" | "lan" | "offline"
+  >("primary");
+  const [fallbackUrlInput, setFallbackUrlInput] = useState(() => loadFallbackUrl());
+  const [fallbackSavedMsg, setFallbackSavedMsg] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [clock, setClock] = useState(() => new Date());
   const [isIdleVideo, setIsIdleVideo] = useState(false);
@@ -214,6 +225,7 @@ export function App() {
       try {
         const res = await fetchScreenSnapshot(creds, etagRef.current);
         if (!active) return;
+        setConnectionSource(res.source);
 
         if (res.status === 200) {
           etagRef.current = res.etag;
@@ -246,6 +258,8 @@ export function App() {
           etagRef.current = null;
           setSnapshot(null);
           setCreds(null);
+        } else {
+          setConnectionSource("offline");
         }
       }
     };
@@ -642,6 +656,51 @@ export function App() {
                 <span className="admin-modal__label">Sede</span>
                 <span className="admin-modal__value">{creds.screen.facility_name}</span>
               </div>
+              <div className="admin-modal__row">
+                <span className="admin-modal__label">Conexión</span>
+                <span className="admin-modal__value">
+                  {connectionSource === "primary"
+                    ? "Servidor central (Online)"
+                    : connectionSource === "lan"
+                      ? "PC local (Modo LAN)"
+                      : "Caché local (Sin conexión)"}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "12px" }}>
+              <label style={{ fontSize: "12px", color: "#cbd5e1", fontWeight: 600 }}>
+                IP / URL local de respaldo (PC Control de Citas)
+              </label>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input
+                  className="enroll-input"
+                  style={{ flex: 1, marginBottom: 0, textAlign: "left", letterSpacing: "normal", fontSize: "14px" }}
+                  type="text"
+                  placeholder="Ej. 192.168.1.50:8787"
+                  value={fallbackUrlInput}
+                  onChange={(e) => {
+                    setFallbackUrlInput(e.target.value);
+                    setFallbackSavedMsg(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    const saved = saveFallbackUrl(fallbackUrlInput);
+                    setFallbackUrlInput(saved);
+                    setFallbackSavedMsg(
+                      saved ? `Respaldo LAN guardado: ${saved}` : "Respaldo LAN eliminado",
+                    );
+                  }}
+                >
+                  Guardar IP
+                </button>
+              </div>
+              {fallbackSavedMsg && (
+                <span style={{ fontSize: "12px", color: "#38bdf8" }}>{fallbackSavedMsg}</span>
+              )}
             </div>
 
             {creds.screen.has_pin && (

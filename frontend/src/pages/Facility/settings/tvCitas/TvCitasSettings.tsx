@@ -4,6 +4,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Eye,
   KeyRound,
   Plus,
   Search,
@@ -297,6 +298,7 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
     Record<string, { code: string; expires_at: string }>
   >({});
   const [linkingScreen, setLinkingScreen] = useState<TvScreenItem | null>(null);
+  const [detailScreenId, setDetailScreenId] = useState<string | null>(null);
   const [linkMode, setLinkMode] = useState<"qr" | "code">("qr");
   const [pairingQr, setPairingQr] = useState(false);
 
@@ -398,6 +400,11 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
   const pagedScreens = filteredScreens.slice(
     pageStart,
     pageStart + SCREENS_PER_PAGE,
+  );
+
+  const detailScreen = useMemo(
+    () => screens.find((s) => s.id === detailScreenId) || null,
+    [screens, detailScreenId],
   );
 
   useEffect(() => {
@@ -660,20 +667,32 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {pagedScreens.map((screen) => {
-              const generated = linkCodes[screen.id];
+              const queuesCount = screen.resource_ids.length;
               return (
                 <Card
                   key={screen.id}
-                  className="border-slate-200/90 shadow-xs transition-shadow hover:shadow-sm"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDetailScreenId(screen.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDetailScreenId(screen.id);
+                    }
+                  }}
+                  className="cursor-pointer border-slate-200/90 bg-white shadow-xs transition-all hover:border-[#00a3ff]/50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a3ff]/50"
                 >
-                  <CardHeader className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1 min-w-0">
+                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <CardTitle className="text-base font-semibold text-slate-900">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#00a3ff]/10 text-[#008fe6]">
+                          <Tv className="size-4" />
+                        </span>
+                        <span className="font-semibold text-slate-900">
                           {screen.name}
-                        </CardTitle>
+                        </span>
                         <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-mono text-slate-600">
                           {screen.code}
                         </span>
@@ -685,15 +704,20 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
                             : "Pendiente de vincular"}
                         </Badge>
                       </div>
-                      {screen.last_heartbeat_at && (
-                        <p className="text-xs text-slate-500">
-                          Última conexión:{" "}
-                          {new Date(screen.last_heartbeat_at).toLocaleString()}
-                        </p>
-                      )}
+                      <p className="text-xs text-slate-500 pl-10">
+                        {queuesCount > 0
+                          ? `${queuesCount} ${queuesCount === 1 ? "cola asignada" : "colas asignadas"}`
+                          : "Todas las colas del establecimiento"}
+                        {screen.last_heartbeat_at
+                          ? ` · Última conexión: ${new Date(screen.last_heartbeat_at).toLocaleString()}`
+                          : ""}
+                      </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      className="flex flex-wrap items-center gap-2 pl-10 sm:pl-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Button
                         type="button"
                         variant="outline"
@@ -703,166 +727,15 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
                       >
                         Vincular TV
                       </Button>
-                      {screen.is_linked && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void handleRevoke(screen.id)}
-                        >
-                          Desvincular
-                        </Button>
-                      )}
                       <Button
                         type="button"
                         size="sm"
                         className="bg-[#00a3ff] hover:bg-[#008fe6] text-white"
-                        disabled={savingId === screen.id}
-                        onClick={() => void handleSaveScreen(screen)}
+                        onClick={() => setDetailScreenId(screen.id)}
                       >
-                        {savingId === screen.id
-                          ? "Guardando..."
-                          : "Guardar cambios"}
+                        <Eye className="size-4" />
+                        <span>Ver detalle</span>
                       </Button>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-5 pt-4">
-                    {generated && (
-                      <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
-                        Código de vinculación:{" "}
-                        <strong className="font-mono text-base tracking-widest">
-                          {generated.code}
-                        </strong>{" "}
-                        <span className="text-xs text-sky-700">
-                          (expira a las{" "}
-                          {new Date(generated.expires_at).toLocaleTimeString()})
-                        </span>
-                      </div>
-                    )}
-
-                    {/* SearchSelect de Colas del establecimiento */}
-                    <SearchMultiSelect
-                      label="Colas mostradas en esta TV"
-                      helperText="Busca y añade qué colas de este establecimiento se mostrarán en el televisor."
-                      placeholder="Buscar y añadir cola..."
-                      emptyLabel="Este establecimiento aún no tiene colas ni agendas configuradas."
-                      allSelectedLabel="Mostrando todas las colas del establecimiento"
-                      options={queueOptions}
-                      selectedIds={screen.resource_ids}
-                      onAdd={(id) => addItemToScreen(screen, "resource_ids", id)}
-                      onRemove={(id) =>
-                        removeItemFromScreen(screen, "resource_ids", id)
-                      }
-                      onClear={() =>
-                        updateLocalScreen(screen.id, { resource_ids: [] })
-                      }
-                    />
-
-                    {/* SearchSelect opcional de Salas / Ubicaciones si existen */}
-                    {locationOptions.length > 0 && (
-                      <SearchMultiSelect
-                        label="Salas / Ubicaciones físicas"
-                        placeholder="Buscar y añadir sala o consultorio..."
-                        emptyLabel="Sin ubicaciones registradas."
-                        allSelectedLabel="Todas las salas del establecimiento"
-                        options={locationOptions}
-                        selectedIds={screen.location_ids}
-                        onAdd={(id) => addItemToScreen(screen, "location_ids", id)}
-                        onRemove={(id) =>
-                          removeItemFromScreen(screen, "location_ids", id)
-                        }
-                        onClear={() =>
-                          updateLocalScreen(screen.id, { location_ids: [] })
-                        }
-                      />
-                    )}
-
-                    {/* SearchSelect opcional de Especialidades TV si existen */}
-                    {specialtyOptions.length > 0 && (
-                      <SearchMultiSelect
-                        label="Especialidades visibles"
-                        placeholder="Buscar y añadir especialidad..."
-                        emptyLabel="Sin especialidades configuradas."
-                        allSelectedLabel="Todas las especialidades"
-                        options={specialtyOptions}
-                        selectedIds={screen.specialty_ids}
-                        onAdd={(id) => addItemToScreen(screen, "specialty_ids", id)}
-                        onRemove={(id) =>
-                          removeItemFromScreen(screen, "specialty_ids", id)
-                        }
-                        onClear={() =>
-                          updateLocalScreen(screen.id, { specialty_ids: [] })
-                        }
-                      />
-                    )}
-
-                    {/* Parámetros compactos de pantalla */}
-                    <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
-                      <div className="space-y-1">
-                        <Label className="text-xs text-slate-600">
-                          Paneles (1-4)
-                        </Label>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={4}
-                          value={screen.panels}
-                          onChange={(e) =>
-                            updateLocalScreen(screen.id, {
-                              panels: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs text-slate-600">
-                          Rotación (seg)
-                        </Label>
-                        <Input
-                          type="number"
-                          min={5}
-                          max={60}
-                          value={screen.rotation_s}
-                          onChange={(e) =>
-                            updateLocalScreen(screen.id, {
-                              rotation_s: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs text-slate-600">
-                          Próximos turnos
-                        </Label>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={10}
-                          value={screen.next_count}
-                          onChange={(e) =>
-                            updateLocalScreen(screen.id, {
-                              next_count: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs text-slate-600">
-                          Video espera (seg)
-                        </Label>
-                        <Input
-                          type="number"
-                          min={10}
-                          max={120}
-                          value={screen.idle_video_s}
-                          onChange={(e) =>
-                            updateLocalScreen(screen.id, {
-                              idle_video_s: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -914,6 +787,248 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
           </div>
         )}
       </div>
+
+      {/* Modal de detalle y configuración completa de la pantalla */}
+      <Dialog
+        open={Boolean(detailScreen)}
+        onOpenChange={(open) => {
+          if (!open) setDetailScreenId(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          {detailScreen && (
+            <>
+              <DialogHeader>
+                <div className="flex flex-wrap items-center gap-2 pr-6">
+                  <DialogTitle className="text-lg">
+                    {detailScreen.name}
+                  </DialogTitle>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-mono text-slate-600">
+                    {detailScreen.code}
+                  </span>
+                  <Badge
+                    variant={detailScreen.is_linked ? "primary" : "secondary"}
+                  >
+                    {detailScreen.is_linked
+                      ? "TV Vinculada"
+                      : "Pendiente de vincular"}
+                  </Badge>
+                </div>
+                <DialogDescription>
+                  Configura las colas, salas y tiempos de rotación de esta
+                  pantalla.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-5 pt-2">
+                {linkCodes[detailScreen.id] && (
+                  <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+                    Código de vinculación:{" "}
+                    <strong className="font-mono text-base tracking-widest">
+                      {linkCodes[detailScreen.id].code}
+                    </strong>{" "}
+                    <span className="text-xs text-sky-700">
+                      (expira a las{" "}
+                      {new Date(
+                        linkCodes[detailScreen.id].expires_at,
+                      ).toLocaleTimeString()}
+                      )
+                    </span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-600">
+                      Nombre de la pantalla
+                    </Label>
+                    <Input
+                      value={detailScreen.name}
+                      onChange={(e) =>
+                        updateLocalScreen(detailScreen.id, {
+                          name: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-600">
+                      Identificador interno
+                    </Label>
+                    <Input
+                      value={detailScreen.code}
+                      onChange={(e) =>
+                        updateLocalScreen(detailScreen.id, {
+                          code: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <SearchMultiSelect
+                  label="Colas mostradas en esta TV"
+                  helperText="Busca y añade qué colas de este establecimiento se mostrarán en el televisor."
+                  placeholder="Buscar y añadir cola..."
+                  emptyLabel="Este establecimiento aún no tiene colas ni agendas configuradas."
+                  allSelectedLabel="Mostrando todas las colas del establecimiento"
+                  options={queueOptions}
+                  selectedIds={detailScreen.resource_ids}
+                  onAdd={(id) =>
+                    addItemToScreen(detailScreen, "resource_ids", id)
+                  }
+                  onRemove={(id) =>
+                    removeItemFromScreen(detailScreen, "resource_ids", id)
+                  }
+                  onClear={() =>
+                    updateLocalScreen(detailScreen.id, { resource_ids: [] })
+                  }
+                />
+
+                {locationOptions.length > 0 && (
+                  <SearchMultiSelect
+                    label="Salas / Ubicaciones físicas"
+                    placeholder="Buscar y añadir sala o consultorio..."
+                    emptyLabel="Sin ubicaciones registradas."
+                    allSelectedLabel="Todas las salas del establecimiento"
+                    options={locationOptions}
+                    selectedIds={detailScreen.location_ids}
+                    onAdd={(id) =>
+                      addItemToScreen(detailScreen, "location_ids", id)
+                    }
+                    onRemove={(id) =>
+                      removeItemFromScreen(detailScreen, "location_ids", id)
+                    }
+                    onClear={() =>
+                      updateLocalScreen(detailScreen.id, { location_ids: [] })
+                    }
+                  />
+                )}
+
+                {specialtyOptions.length > 0 && (
+                  <SearchMultiSelect
+                    label="Especialidades visibles"
+                    placeholder="Buscar y añadir especialidad..."
+                    emptyLabel="Sin especialidades configuradas."
+                    allSelectedLabel="Todas las especialidades"
+                    options={specialtyOptions}
+                    selectedIds={detailScreen.specialty_ids}
+                    onAdd={(id) =>
+                      addItemToScreen(detailScreen, "specialty_ids", id)
+                    }
+                    onRemove={(id) =>
+                      removeItemFromScreen(detailScreen, "specialty_ids", id)
+                    }
+                    onClear={() =>
+                      updateLocalScreen(detailScreen.id, { specialty_ids: [] })
+                    }
+                  />
+                )}
+
+                <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-600">
+                      Paneles (1-4)
+                    </Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={4}
+                      value={detailScreen.panels}
+                      onChange={(e) =>
+                        updateLocalScreen(detailScreen.id, {
+                          panels: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-600">
+                      Rotación (seg)
+                    </Label>
+                    <Input
+                      type="number"
+                      min={5}
+                      max={60}
+                      value={detailScreen.rotation_s}
+                      onChange={(e) =>
+                        updateLocalScreen(detailScreen.id, {
+                          rotation_s: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-600">
+                      Próximos turnos
+                    </Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={detailScreen.next_count}
+                      onChange={(e) =>
+                        updateLocalScreen(detailScreen.id, {
+                          next_count: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-600">
+                      Video espera (seg)
+                    </Label>
+                    <Input
+                      type="number"
+                      min={10}
+                      max={120}
+                      value={detailScreen.idle_video_s}
+                      onChange={(e) =>
+                        updateLocalScreen(detailScreen.id, {
+                          idle_video_s: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openLinkModal(detailScreen)}
+                    >
+                      Vincular TV
+                    </Button>
+                    {detailScreen.is_linked && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleRevoke(detailScreen.id)}
+                      >
+                        Desvincular
+                      </Button>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    className="bg-[#00a3ff] hover:bg-[#008fe6] text-white"
+                    disabled={savingId === detailScreen.id}
+                    onClick={() => void handleSaveScreen(detailScreen)}
+                  >
+                    {savingId === detailScreen.id
+                      ? "Guardando..."
+                      : "Guardar cambios"}
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={Boolean(linkingScreen)}
