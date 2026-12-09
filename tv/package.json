@@ -7,14 +7,20 @@
     "dev": "vite --port 5176 --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 5176 --host",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "cap:sync": "cap sync",
+    "cap:android": "cap add android",
+    "cap:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/core": "^7.0.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.0",
