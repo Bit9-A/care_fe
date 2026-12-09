@@ -82,6 +82,57 @@ Path-specific rules live in [`.github/instructions/`](.github/instructions/) (au
 - Branch naming: `issues/{issue#}/{short-name}`
 - Default branch: `develop` (staging auto-deploys)
 - Pre-commit hooks via husky run Prettier and ESLint on staged files
+- Commit messages: **en español con tono venezolano** — ver [Convención de commits](#convención-de-commits-español-tono-venezolano)
+
+## Convención de commits (español, tono venezolano)
+
+**Todo commit de este repo se escribe en español — nunca en inglés** — con tono
+venezolano natural y profesional: tuteo, lenguaje llano, sin traducciones literales
+del inglés ni formalitos raros.
+
+Formato (Conventional Commits):
+
+```text
+tipo(ámbito): asunto corto que dice qué se hizo
+
+Cuerpo (obligatorio en cambios no triviales): el POR QUÉ del cambio, qué se
+consideró y cómo verificarlo. Líneas de máximo 72 caracteres, en español,
+con viñetas si ayuda.
+
+Pie (opcional):
+ref: #123
+BREAKING CAMBIO: qué rompe y cómo migrar
+```
+
+- **Tipo**: se mantiene en inglés y en minúscula (`feat` `fix` `docs` `style`
+  `refactor` `perf` `test` `build` `ci` `chore` `revert`) porque las herramientas
+  de changelog/lint lo esperan así; **todo lo demás va en español**.
+- **Ámbito (scope)**: módulo o pantalla afectada en español y en minúscula —
+  `(establecimientos)` `(citas)` `(pacientes)` `(login)` `(rutas)` `(i18n)`.
+- **Asunto**: verbo al inicio, máximo 72 caracteres, sin punto final.
+- **Un commit = un cambio lógico.** Si mezcla dos cosas, se parte en dos commits.
+
+Ejemplos:
+
+```text
+✅ feat(establecimientos): agregar filtro múltiple por ASIC
+✅ fix(citas): evitar que se dupliquen al darle dos veces al botón guardar
+✅ refactor(login): limpiar el estado de sesión cuando expira el token
+❌ feat: add multi filter for ASIC        ← en inglés, no va
+❌ fix: bug                               ← no se entiende nada
+❌ chore: cambios varios del día          ← demasiado vago
+```
+
+Ejemplo completo:
+
+```text
+fix(citas): evitar que se dupliquen al darle dos veces al botón guardar
+
+Cuando la conexión se caía, el usuario volvía a dar guardar y se creaban
+dos citas. El botón ahora se deshabilita mientras la petición está en vuelo.
+
+ref: #482
+```
 
 ## Autonomous AI Workflow
 
