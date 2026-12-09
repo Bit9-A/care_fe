@@ -9,6 +9,11 @@ const config: CapacitorConfig = {
     androidScheme: "https",
     cleartext: true,
   },
+  plugins: {
+    CapacitorUpdater: {
+      autoUpdate: false,
+    },
+  },
 };
 
 export default config;

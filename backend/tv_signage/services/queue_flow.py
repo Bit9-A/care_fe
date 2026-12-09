@@ -396,6 +396,79 @@ def handle_walkin_token_change(token_id, new_status: str) -> None:
     _invalidate_facility_snapshot_cache(facility_id)
 
 
+def handle_encounter_completed(encounter_id) -> None:
+    """Al finalizar una consulta (Encounter=completed), cierra el turno y llama al siguiente."""
+    from care.emr.models.encounter import Encounter
+
+    encounter = (
+        Encounter.objects.select_related(
+            "appointment__token_slot__resource",
+            "appointment__token",
+            "facility",
+        )
+        .filter(pk=encounter_id, deleted=False)
+        .first()
+    )
+    if encounter is None or encounter.status != "completed":
+        return
+
+    facility_id = encounter.facility_id
+    now = timezone.now()
+    resource = None
+
+    if encounter.appointment_id and encounter.appointment:
+        booking = encounter.appointment
+        if booking.token_slot_id and booking.token_slot:
+            resource = booking.token_slot.resource
+        TvCallEvent.objects.filter(
+            facility_id=facility_id,
+            booking=booking,
+            status__in=[TvCallEvent.STATUS_LLAMADO, TvCallEvent.STATUS_EN_CONSULTA],
+        ).update(status=TvCallEvent.STATUS_FINALIZADO, completed_at=now)
+        if booking.status != BookingStatusChoices.fulfilled.value:
+            TokenBooking.objects.filter(pk=booking.pk).update(
+                status=BookingStatusChoices.fulfilled.value
+            )
+        if booking.token_id:
+            Token.objects.filter(
+                pk=booking.token_id,
+                status__in=[
+                    TokenStatusOptions.CREATED.value,
+                    TokenStatusOptions.IN_PROGRESS.value,
+                ],
+            ).update(status=TokenStatusOptions.FULFILLED.value)
+    else:
+        local_today = now.astimezone(CARACAS_TZ).date()
+        active_token = (
+            Token.objects.select_related("queue__resource")
+            .filter(
+                facility_id=facility_id,
+                patient_id=encounter.patient_id,
+                queue__date=local_today,
+                status=TokenStatusOptions.IN_PROGRESS.value,
+                deleted=False,
+            )
+            .order_by("-id")
+            .first()
+        )
+        if active_token is not None:
+            if active_token.queue_id and active_token.queue:
+                resource = active_token.queue.resource
+            TvCallEvent.objects.filter(
+                facility_id=facility_id,
+                token=active_token,
+                status__in=[TvCallEvent.STATUS_LLAMADO, TvCallEvent.STATUS_EN_CONSULTA],
+            ).update(status=TvCallEvent.STATUS_FINALIZADO, completed_at=now)
+            Token.objects.filter(pk=active_token.pk).update(
+                status=TokenStatusOptions.FULFILLED.value
+            )
+
+    if resource is not None:
+        call_next_for_resource(facility_id, resource, auto_call_only=False)
+    else:
+        _invalidate_facility_snapshot_cache(facility_id)
+
+
 @dataclass
 class _SpecialtyDescriptor:
     spec_id: str

@@ -3,12 +3,14 @@ from django.db import transaction
 from django.db.models.signals import m2m_changed, post_save, pre_save
 from django.dispatch import receiver
 
+from care.emr.models.encounter import Encounter
 from care.emr.models.scheduling.booking import TokenBooking
 from care.emr.models.scheduling.token import Token, TokenSubQueue
 from tv_signage.models import DisplaySpecialty, TvScreen
 from tv_signage.services.queue_flow import (
     _invalidate_facility_snapshot_cache,
     handle_booking_status_change,
+    handle_encounter_completed,
     handle_walkin_token_change,
 )
 
@@ -59,6 +61,27 @@ def _on_token_saved(sender, instance: Token, created: bool, **kwargs):
         transaction.on_commit(
             lambda: handle_walkin_token_change(token_id, new_status)
         )
+
+
+@receiver(pre_save, sender=Encounter)
+def _capture_previous_encounter_status(sender, instance: Encounter, **kwargs):
+    if instance.pk:
+        previous = (
+            Encounter.objects.filter(pk=instance.pk)
+            .values_list("status", flat=True)
+            .first()
+        )
+        instance._tv_previous_status = previous  # noqa: SLF001
+    else:
+        instance._tv_previous_status = None  # noqa: SLF001
+
+
+@receiver(post_save, sender=Encounter)
+def _on_encounter_saved(sender, instance: Encounter, created: bool, **kwargs):
+    prev_status = getattr(instance, "_tv_previous_status", None)
+    if instance.status == "completed" and prev_status != "completed":
+        encounter_id = instance.pk
+        transaction.on_commit(lambda: handle_encounter_completed(encounter_id))
 
 
 @receiver(post_save, sender=TokenSubQueue)

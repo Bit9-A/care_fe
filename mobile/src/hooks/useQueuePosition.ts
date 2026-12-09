@@ -8,11 +8,12 @@ export interface QueueNotice {
   urgent?: boolean;
 }
 
-const POLL_MS = 30_000;
+const POLL_MS = 6_000;
 
 /**
- * Nivel 1 de notificaciones: sondea la posición del turno cada 30 s mientras
- * la app está visible y avisa cuando baja la cantidad de personas delante.
+ * Nivel 1 de notificaciones: sondea la posición del turno cada 6 s mientras
+ * la app está visible y avisa cuando baja la cantidad de personas delante
+ * o cuando el turno pasa a estado llamado.
  */
 export function useQueuePosition(
   patientId: string,
@@ -20,6 +21,7 @@ export function useQueuePosition(
 ): Token | null {
   const [token, setToken] = useState<Token | null>(null);
   const prevAhead = useRef<number | null>(null);
+  const prevStatus = useRef<Token["status"] | null>(null);
   const onNoticeRef = useRef(onNotice);
   onNoticeRef.current = onNotice;
 
@@ -34,25 +36,30 @@ export function useQueuePosition(
         setToken(next);
         if (!next) {
           prevAhead.current = null;
+          prevStatus.current = null;
           return;
         }
 
-        if (prevAhead.current !== null && next.ahead < prevAhead.current) {
-          if (next.ahead === 0) {
-            navigator.vibrate?.(200);
-            onNoticeRef.current({
-              title: "Es su turno",
-              body: `Turno ${next.number} · Acérquese al consultorio`,
-              urgent: true,
-            });
-          } else {
-            onNoticeRef.current({
-              title: "Su turno se acerca",
-              body: `Faltan ${next.ahead} ${next.ahead === 1 ? "persona" : "personas"} · Turno ${next.number}`,
-            });
-          }
+        const justCalled =
+          next.status === "called" && prevStatus.current !== "called";
+        const movedCloser =
+          prevAhead.current !== null && next.ahead < prevAhead.current;
+
+        if (justCalled || (movedCloser && next.ahead === 0)) {
+          navigator.vibrate?.([200, 100, 200]);
+          onNoticeRef.current({
+            title: "¡Es su turno!",
+            body: `Turno ${next.number} · Acérquese al consultorio ahora`,
+            urgent: true,
+          });
+        } else if (movedCloser) {
+          onNoticeRef.current({
+            title: "Su turno se acerca",
+            body: `Faltan ${next.ahead} ${next.ahead === 1 ? "persona" : "personas"} · Turno ${next.number}`,
+          });
         }
         prevAhead.current = next.ahead;
+        prevStatus.current = next.status;
       } catch {
         // Ignore transient network errors during background polling.
       }
