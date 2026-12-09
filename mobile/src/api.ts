@@ -112,6 +112,7 @@ export interface ApiClient {
   patientByCedula: (cedula: string) => Promise<Patient | null>;
   specialties: () => Promise<string[]>;
   facilities: () => Promise<Facility[]>;
+  agendaFacilityIds: () => Promise<string[]>;
   facilitiesForService: (specialty: string) => Promise<Facility[]>;
   practitioners: (facilityId?: string) => Promise<Practitioner[]>;
   slots: (
@@ -146,6 +147,16 @@ let memoryPatientId: string | null = null;
 
 function getToken(): string | null {
   return IS_KIOSK ? memoryToken : localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+function isTokenExpired(token: string): boolean {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1] ?? ""));
+    if (typeof payload.exp !== "number") return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
 }
 
 function setToken(token: string) {
@@ -587,6 +598,10 @@ const httpApi: ApiClient = {
     if (IS_KIOSK) return null;
     const token = getToken();
     if (!token) return null;
+    if (isTokenExpired(token)) {
+      clearSession();
+      return null;
+    }
     try {
       const patientsRes = await httpRequest<{
         results?: Record<string, unknown>[];
@@ -624,12 +639,41 @@ const httpApi: ApiClient = {
   },
 
   async facilities() {
-    const res = await httpRequest<{ results?: Record<string, unknown>[] }>(
-      "/getallfacilities/?limit=100",
+    const pageSize = 100;
+    const collected: Record<string, unknown>[] = [];
+    let offset = 0;
+    let total = Number.POSITIVE_INFINITY;
+
+    while (offset < total && offset < 2000) {
+      const res: {
+        count?: number;
+        results?: Record<string, unknown>[];
+      } = await httpRequest(
+        `/getallfacilities/?limit=${pageSize}&offset=${offset}`,
+        {},
+        false,
+      );
+
+      const page: Record<string, unknown>[] = res.results ?? [];
+      collected.push(...page);
+
+      if (typeof res.count === "number") total = res.count;
+      if (page.length === 0) break;
+
+      offset += pageSize;
+    }
+
+    return collected.map(mapFacility);
+  },
+
+  async agendaFacilityIds() {
+    const res: { results?: string[] } = await httpRequest(
+      "/api/patient_auth/agenda-facilities/",
       {},
       false,
+      API_ROOT,
     );
-    return (res.results ?? []).map(mapFacility);
+    return (res.results ?? []).map(String);
   },
 
   async facilitiesForService() {
@@ -805,6 +849,9 @@ const demoApi: ApiClient = {
   },
   async facilities() {
     return demo.facilities();
+  },
+  async agendaFacilityIds() {
+    return demo.facilities().map((item) => item.id);
   },
   async facilitiesForService(specialty: string) {
     return demo.facilitiesForService(specialty);
