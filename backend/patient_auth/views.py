@@ -8,7 +8,6 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
-from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Sum
@@ -27,6 +26,7 @@ from care.emr.models.scheduling import (
     TokenQueue,
 )
 from care.emr.resources.scheduling.token.spec import TokenStatusOptions
+from patient_auth.email_backend import send_patient_email
 from care.utils.lock import Lock
 from care.utils.models.validators import mobile_validator
 from config.patient_otp_authentication import (
@@ -146,13 +146,12 @@ class SendEmailOTPView(APIView):
         EmailOTP.objects.filter(email=email, is_used=False).update(is_used=True)
         EmailOTP.objects.create(email=email, code=code)
 
-        send_mail(
-            subject="Código de acceso - SPNS Citas",
+        send_patient_email(
+            subject="Código de acceso - SIGMED Citas",
             message=(
-                f"Su código de verificación para SPNS Citas es: {code}\n\n"
+                f"Su código de verificación para SIGMED Citas es: {code}\n\n"
                 f"Válido por {OTP_EXPIRY_MINUTES} minutos. No comparta este código."
             ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[email],
             fail_silently=False,
         )
@@ -584,7 +583,7 @@ class KioskConfirmView(APIView):
             ).first()
             if account and account.email:
                 facility_name = booking.token_slot.resource.facility.name
-                send_mail(
+                email_sent = send_patient_email(
                     subject=f"Su turno {token_code} - {facility_name}",
                     message=(
                         f"Hola {booking.patient.name},\n\n"
@@ -593,11 +592,9 @@ class KioskConfirmView(APIView):
                         f"Turno asignado: {token_code}\n\n"
                         f"Por favor esté atento al llamado en sala."
                     ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[account.email],
                     fail_silently=True,
                 )
-                email_sent = True
 
         return Response(
             {
