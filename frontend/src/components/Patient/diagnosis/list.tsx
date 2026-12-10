@@ -76,7 +76,7 @@ export function DiagnosisList({
   const diagnoses = data?.pages.flatMap((page) => page.results) ?? [];
 
   if (isLoading) {
-    return <TableSkeleton count={5} />;
+    return showTimeline ? <TableSkeleton count={5} /> : null;
   }
 
   if (!diagnoses.length) {

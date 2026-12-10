@@ -2,7 +2,6 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { t } from "i18next";
 
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 
 import { EncounterAccordionLayout } from "@/components/Patient/EncounterAccordionLayout";
 
@@ -124,15 +123,7 @@ export const VitalsList = ({
     filteredVitalCodes,
   );
   if (isLoading) {
-    return (
-      <EncounterAccordionLayout
-        title={t("vitals")}
-        readOnly={true}
-        className={className}
-      >
-        <Skeleton className="h-[100px] w-full" />
-      </EncounterAccordionLayout>
-    );
+    return null;
   }
   if (!vitals || vitals.length === 0) return null;
 
