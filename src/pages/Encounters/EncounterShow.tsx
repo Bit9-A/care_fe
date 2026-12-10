@@ -3,6 +3,7 @@ import {
   PatientHeader,
 } from "@/components/Patient/PatientHeader";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useEffect, useState } from "react";
 
@@ -34,10 +35,12 @@ import {
   ENCOUNTER_STATUS_COLORS,
   EncounterRead,
 } from "@/types/emr/encounter/encounter";
+import observationApi from "@/types/emr/observation/observationApi";
 import { PatientRead } from "@/types/emr/patient/patient";
 import { LocationTypeIcons } from "@/types/location/location";
 import { filterEncounterTabs } from "@/Utils/encounterTabs";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
+import query from "@/Utils/request/query";
 import { entriesOf, goBack } from "@/Utils/utils";
 import { navigate } from "raviger";
 import { useTranslation } from "react-i18next";
@@ -88,6 +91,26 @@ export const EncounterShow = (props: Props) => {
   });
 
   const canAccess = canReadClinicalData || canReadSelectedEncounter;
+
+  const { data: observationsCountData, isLoading: isObservationsCountLoading } =
+    useQuery({
+      queryKey: ["observations-count", patientId, selectedEncounterId],
+      queryFn: query(observationApi.list, {
+        pathParams: { patientId },
+        queryParams: {
+          encounter: selectedEncounterId,
+          ignore_group: true,
+          limit: 1,
+        },
+      }),
+      enabled: Boolean(canReadClinicalData && patientId && selectedEncounterId),
+    });
+
+  const hasObservations = (observationsCountData?.count ?? 0) > 0;
+  const showObservationsTab =
+    canReadClinicalData &&
+    (hasObservations ||
+      (isObservationsCountLoading && props.tab === "observations"));
   const hasToken = primaryEncounter?.appointment?.token;
   // const isEncounterActive =
   //   primaryEncounter?.appointment?.id &&
@@ -132,7 +155,7 @@ export const EncounterShow = (props: Props) => {
     },
     observations: {
       label: t(`ENCOUNTER_TAB__observations`),
-      visible: canReadClinicalData,
+      visible: showObservationsTab,
       component: <EncounterObservationsTab />,
       shortcutId: "observations",
     },
@@ -222,7 +245,7 @@ export const EncounterShow = (props: Props) => {
       }
     >
       {primaryEncounter.appointment && canViewAppointmentEncounterHeader && (
-        <div className="flex items-center justify-center -mt-2 mb-2">
+        <div className="flex items-center justify-center -mt-2 mb-1.5">
           <AppointmentEncounterHeader
             canWritePrimaryEncounter={canWritePrimaryEncounter}
             appointment={primaryEncounter.appointment}
@@ -231,64 +254,62 @@ export const EncounterShow = (props: Props) => {
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
-        <Card className="bg-white shadow-sm border-none rounded-sm p-2 md:p-4 flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-          <PatientHeader
-            patient={patient}
-            facilityId={facilityId}
-            className="flex-1 p-0 bg-transparent shadow-none"
-          />
-          {selectedEncounter && (
-            <div className="flex max-md:flex-col items-end justify-center gap-4">
-              <div className="w-full md:w-auto">
-                <PLUGIN_Component
-                  __name="PatientInfoCardQuickActions"
+      <div className="flex flex-col gap-1.5">
+        <Card className="bg-white shadow-sm border-none rounded-sm px-2.5 py-2 md:px-3.5 md:py-2.5 flex flex-col gap-2">
+          <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3">
+            <PatientHeader
+              patient={patient}
+              facilityId={facilityId}
+              className="flex-1 p-0 bg-transparent shadow-none"
+            />
+            {selectedEncounter && (
+              <div className="flex max-md:flex-col items-end justify-center gap-2">
+                <div className="w-full md:w-auto">
+                  <PLUGIN_Component
+                    __name="PatientInfoCardQuickActions"
+                    encounter={selectedEncounter}
+                    className={cn(
+                      buttonVariants({ variant: "primary_gradient" }),
+                      "text-sm font-semibold rounded-md w-full md:w-auto",
+                    )}
+                  />
+                </div>
+
+                <EncounterCommandDialog
                   encounter={selectedEncounter}
-                  className={cn(
-                    buttonVariants({ variant: "primary_gradient" }),
-                    "text-base font-semibold rounded-md w-full md:w-auto",
-                  )}
+                  open={actionsOpen}
+                  onOpenChange={setActionsOpen}
+                  trigger={
+                    <Button
+                      variant="primary_gradient"
+                      size="sm"
+                      onClick={() => setActionsOpen(true)}
+                      className="text-sm font-semibold rounded-md w-full md:w-auto"
+                    >
+                      {t("encounter_actions")}
+                      <ShortcutBadge
+                        actionId="open-command-dialog"
+                        className="shrink-0"
+                      />
+                    </Button>
+                  }
                 />
               </div>
+            )}
+          </div>
 
-              <EncounterCommandDialog
-                encounter={selectedEncounter}
-                open={actionsOpen}
-                onOpenChange={setActionsOpen}
-                trigger={
-                  <Button
-                    variant="primary_gradient"
-                    onClick={() => setActionsOpen(true)}
-                    className="text-base font-semibold rounded-md w-full md:w-auto"
-                  >
-                    {t("encounter_actions")}
-                    <ShortcutBadge
-                      actionId="open-command-dialog"
-                      className="shrink-0"
-                    />
-                  </Button>
-                }
-              />
-            </div>
-          )}
-        </Card>
-        <PatientDeceasedInfo patient={patient} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-4 lg:gap-0 lg:flex-row mt-4">
-        <EncounterHistorySelector />
-        <div className="w-full min-w-0">
-          <div className="hidden lg:block">
+          <div className="hidden lg:flex items-center gap-2 border-t border-slate-100 pt-1.5 text-xs text-gray-700">
             {isSelectedEncounterLoading ? (
-              <Skeleton className="h-10 w-md" />
+              <Skeleton className="h-5 w-64" />
             ) : (
               selectedEncounter && (
-                <div className="flex gap-2 items-center">
-                  <h4 className="font-bold">
+                <>
+                  <span className="font-semibold text-gray-900">
                     {t(
                       `encounter_class__${selectedEncounter?.encounter_class}`,
                     )}
-                  </h4>
-                  <div className="text-sm text-gray-700 space-x-2">
+                  </span>
+                  <div className="flex items-center gap-2 text-gray-600">
                     {primaryEncounterId !== selectedEncounterId && (
                       <>
                         <span>{selectedEncounter?.facility.name}</span>
@@ -346,16 +367,21 @@ export const EncounterShow = (props: Props) => {
                   >
                     {t(`encounter_status__${selectedEncounter.status}`)}
                   </Badge>
-                </div>
+                </>
               )
             )}
           </div>
-
+        </Card>
+        <PatientDeceasedInfo patient={patient} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-3 lg:gap-0 lg:flex-row mt-2">
+        <EncounterHistorySelector />
+        <div className="w-full min-w-0">
           <NavTabs
             showMoreAfterIndex={showMoreAfterIndex}
             className="@container w-full"
-            tabTriggerClassName="min-h-[48px] px-3.5 sm:px-5 py-2.5 text-sm sm:text-base font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 data-[state=active]:border-b-sky-600 data-[state=active]:bg-sky-50 data-[state=active]:text-sky-900 rounded-t-lg whitespace-nowrap shrink-0"
-            tabContentClassName="flex-none overflow-x-auto overflow-y-hidden lg:overflow-y-auto lg:h-[calc(100vh-14rem-var(--encounter-header-offset))]"
+            tabTriggerClassName="min-h-[40px] px-3 sm:px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 data-[state=active]:border-b-sky-600 data-[state=active]:bg-sky-50 data-[state=active]:text-sky-900 rounded-t-lg whitespace-nowrap shrink-0"
+            tabContentClassName="flex-none overflow-x-auto overflow-y-hidden lg:overflow-y-auto lg:h-[calc(100vh-11.5rem-var(--encounter-header-offset))]"
             tabs={tabs}
             currentTab={props.tab}
             onTabChange={(tab) =>

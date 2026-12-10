@@ -4433,6 +4433,8 @@
   "observation_result_requirements": "Observation Result Requirements",
   "observation_result_requirements_description": "Observation that are the requird to be collected.",
   "observations": "Observations",
+  "observations_readonly_notice": "These records are for viewing only and are populated automatically from clinical forms or study results. To write free-text comments, use the Notes tab.",
+  "observations_readonly_title": "Read-only",
   "occupancy": "Occupancy",
   "occupancy_rate": "Occupancy Rate",
   "occupation": "Occupation",

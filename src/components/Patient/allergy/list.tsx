@@ -111,7 +111,7 @@ export function AllergyList({
   const allergies = data?.pages.flatMap((page) => page.results) ?? [];
 
   if (isLoading) {
-    return <TableSkeleton count={5} />;
+    return showTimeline ? <TableSkeleton count={5} /> : null;
   }
 
   if (!allergies?.length) {
