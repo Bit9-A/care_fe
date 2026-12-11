@@ -91,6 +91,14 @@ export interface KioskConfirmResult {
   emailSent: boolean;
 }
 
+export interface RegisterAccountInput extends RegisterPatientInput {
+  email: string;
+  phoneNumber: string;
+  cedula: string;
+  password: string;
+  pin: string;
+}
+
 export interface ApiClient {
   sendEmailOtp: (email: string, phone?: string) => Promise<{ hasPassword: boolean }>;
   verifyEmailOtp: (
@@ -106,7 +114,8 @@ export interface ApiClient {
     appointmentId: string,
     delivery: "print" | "digital",
   ) => Promise<KioskConfirmResult>;
-  loginWithPassword: (email: string, password: string) => Promise<Patient[]>;
+  loginWithPassword: (identifier: string, password: string) => Promise<Patient[]>;
+  registerAccount: (input: RegisterAccountInput) => Promise<Patient>;
   sendOtp: (phone: string) => Promise<void>;
   verifyOtp: (phone: string, otp: string) => Promise<Patient[]>;
   registerPatient: (input: RegisterPatientInput) => Promise<Patient>;
@@ -529,13 +538,13 @@ const httpApi: ApiClient = {
     };
   },
 
-  async loginWithPassword(email: string, password: string) {
+  async loginWithPassword(identifier: string, password: string) {
     const res = await httpRequest<{ access: string }>(
       "/api/patient_auth/login/",
       {
         method: "POST",
         body: JSON.stringify({
-          email: email.trim().toLowerCase(),
+          identifier: identifier.trim(),
           password,
         }),
       },
@@ -547,6 +556,31 @@ const httpApi: ApiClient = {
       results?: Record<string, unknown>[];
     }>("/otp/patient/");
     return (patientsRes.results ?? []).map(mapPatient);
+  },
+
+  async registerAccount(input: RegisterAccountInput) {
+    const res = await httpRequest<{ access: string }>(
+      "/api/patient_auth/register-account/",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          email: input.email.trim().toLowerCase(),
+          phone_number: normalizePhone(input.phoneNumber),
+          cedula: input.cedula.trim(),
+          password: input.password,
+          pin: input.pin.trim(),
+        }),
+      },
+      false,
+      API_ROOT,
+    );
+    setToken(res.access);
+    return this.registerPatient({
+      name: input.name,
+      gender: input.gender,
+      dateOfBirth: input.dateOfBirth,
+      address: input.address,
+    });
   },
 
   async sendOtp(phone: string) {
@@ -845,6 +879,9 @@ const demoApi: ApiClient = {
   },
   async loginWithPassword() {
     return demo.patients();
+  },
+  async registerAccount(input) {
+    return this.registerPatient(input);
   },
   async sendOtp() {},
   async verifyOtp() {

@@ -336,31 +336,101 @@ class FacilitySpecialtiesView(APIView):
         )
 
 
-class PasswordLoginView(APIView):
+class RegisterAccountView(APIView):
+    """Registro directo estilo banco: correo + teléfono + cédula + contraseña + PIN (4 dígitos)."""
+
     authentication_classes = []
     permission_classes = []
 
     def post(self, request):
         email = _normalize_email(request.data.get("email", ""))
+        phone_number = _normalize_phone(request.data.get("phone_number", ""))
+        cedula = _normalize_cedula(request.data.get("cedula", ""))
         password = str(request.data.get("password", ""))
-        if not password:
-            raise ValidationError({"password": "Ingrese su contraseña."})
+        pin = str(request.data.get("pin", "")).strip()
 
-        account = PatientAccount.objects.filter(email=email).first()
-        if not account or not account.password_hash:
+        if len(password) < MIN_PASSWORD_LENGTH:
             raise ValidationError(
-                {"detail": "Correo o contraseña incorrectos, o aún no configuró una contraseña."}
+                {
+                    "password": f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres."
+                }
+            )
+        if not re.fullmatch(rf"\d{{{PIN_LENGTH}}}", pin):
+            raise ValidationError(
+                {"pin": f"El PIN del tótem debe ser de exactamente {PIN_LENGTH} dígitos."}
             )
 
-        if not check_password(password, account.password_hash):
-            raise ValidationError({"detail": "Correo o contraseña incorrectos."})
+        if PatientAccount.objects.filter(email=email).exists():
+            raise ValidationError(
+                {"email": "Este correo ya está registrado. Inicie sesión con su contraseña."}
+            )
+        if PatientAccount.objects.filter(cedula=cedula).exists():
+            raise ValidationError(
+                {"cedula": "Esta cédula ya tiene una cuenta registrada. Inicie sesión."}
+            )
+
+        account = PatientAccount.objects.create(
+            email=email,
+            phone_number=phone_number,
+            cedula=cedula,
+            password_hash=make_password(password),
+            pin_hash=make_password(pin),
+            is_email_verified=False,
+        )
 
         return Response(
             {
                 "access": _issue_token(account.phone_number),
                 "email": account.email,
                 "phone_number": account.phone_number,
+                "cedula": account.cedula,
                 "has_password": True,
+                "has_pin": True,
+            },
+            status=201,
+        )
+
+
+class PasswordLoginView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request):
+        raw_identifier = str(
+            request.data.get("identifier")
+            or request.data.get("email")
+            or request.data.get("cedula")
+            or ""
+        ).strip()
+        password = str(request.data.get("password", ""))
+        if not raw_identifier:
+            raise ValidationError({"identifier": "Ingrese su correo o cédula."})
+        if not password:
+            raise ValidationError({"password": "Ingrese su contraseña."})
+
+        if "@" in raw_identifier:
+            email = _normalize_email(raw_identifier)
+            account = PatientAccount.objects.filter(email=email).first()
+        else:
+            cedula = _normalize_cedula(raw_identifier)
+            account = PatientAccount.objects.filter(cedula=cedula).first()
+
+        if not account or not account.password_hash:
+            raise ValidationError(
+                {"detail": "Usuario o contraseña incorrectos, o aún no configuró una contraseña."}
+            )
+
+        if not check_password(password, account.password_hash):
+            raise ValidationError({"detail": "Usuario o contraseña incorrectos."})
+
+        return Response(
+            {
+                "access": _issue_token(account.phone_number),
+                "email": account.email,
+                "phone_number": account.phone_number,
+                "cedula": account.cedula,
+                "has_password": True,
+                "has_pin": bool(account.pin_hash),
             }
         )
 

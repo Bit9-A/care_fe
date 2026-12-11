@@ -18,9 +18,13 @@ import {
 import { useQueuePosition, type QueueNotice } from "./hooks/useQueuePosition";
 import { IS_KIOSK, KIOSK_IDLE_MS, KIOSK_PRINT_URL } from "./config";
 import {
+  clearBiometricCredentials,
   getCurrentLocation,
   haversineKm,
+  isBiometricReady,
+  loginWithBiometricPrompt,
   notifyNow,
+  saveBiometricCredentials,
   scheduleAppointmentReminders,
 } from "./native";
 
@@ -878,9 +882,8 @@ function KioskLogin({
 type LiveLoginStep =
   | "welcome"
   | "password"
-  | "email"
-  | "otp"
-  | "set_password"
+  | "pin"
+  | "register_account"
   | "pick"
   | "register";
 
@@ -1023,11 +1026,16 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   const [email, setEmail] = useState(
     () => localStorage.getItem(LAST_EMAIL_KEY) ?? "",
   );
+  const [cedula, setCedula] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [resendIn, setResendIn] = useState(0);
+  const [pin, setPin] = useState("");
+  const [enableBiometric, setEnableBiometric] = useState(true);
+  const [biometricState, setBiometricState] = useState<{
+    available: boolean;
+    hasSavedCredentials: boolean;
+  }>({ available: false, hasSavedCredentials: false });
   const [patients, setPatients] = useState<Patient[]>([]);
   const [fullName, setFullName] = useState("");
   const [gender, setGender] = useState<"female" | "male">("female");
@@ -1037,10 +1045,8 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = window.setTimeout(() => setResendIn((s) => s - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [resendIn]);
+    void isBiometricReady().then(setBiometricState);
+  }, []);
 
   const finishAuthWithPatients = (list: Patient[]) => {
     if (email.trim()) {
@@ -1062,14 +1068,21 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   const handlePasswordLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     if (loading) return;
-    if (!email.includes("@") || !password) {
-      setError("Ingrese su correo electrónico y contraseña.");
+    const identifier = email.trim();
+    if (!identifier || !password) {
+      setError("Ingrese su correo o cédula y su contraseña.");
       return;
     }
     setError("");
     setLoading(true);
     try {
-      const list = await api.loginWithPassword(email, password);
+      const list = await api.loginWithPassword(identifier, password);
+      if (biometricState.available && enableBiometric) {
+        const saved = await saveBiometricCredentials(identifier, password);
+        if (saved) {
+          setBiometricState((prev) => ({ ...prev, hasSavedCredentials: true }));
+        }
+      }
       finishAuthWithPatients(list);
     } catch (err) {
       setError(
@@ -1080,61 +1093,72 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
     }
   };
 
-  const sendOtpRequest = async () => {
+  const handlePinLogin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (loading) return;
+    if (!cedula.trim() || !/^\d{4}$/.test(pin.trim())) {
+      setError("Ingrese su cédula y su PIN de 4 dígitos.");
+      return;
+    }
+    setError("");
+    setLoading(true);
+    try {
+      const list = await api.kioskLogin(cedula.trim(), pin.trim());
+      finishAuthWithPatients(list);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Cédula o PIN incorrectos.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBiometricLogin = async () => {
+    if (loading) return;
+    setError("");
+    setLoading(true);
+    try {
+      const creds = await loginWithBiometricPrompt();
+      if (!creds) {
+        setError("No se pudo verificar su huella o biometría.");
+        return;
+      }
+      const list = await api.loginWithPassword(creds.username, creds.password);
+      finishAuthWithPatients(list);
+    } catch (err) {
+      await clearBiometricCredentials();
+      setBiometricState((prev) => ({ ...prev, hasSavedCredentials: false }));
+      setError(
+        err instanceof Error
+          ? `${err.message} Inicie sesión con su contraseña.`
+          : "Sesión biométrica vencida. Ingrese con su contraseña.",
+      );
+      setStep("password");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegisterAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (loading) return;
+    if (fullName.trim().length < 3) {
+      setError("Ingrese su nombre completo.");
+      return;
+    }
+    if (!cedula.trim()) {
+      setError("Ingrese su cédula (ej. V-12345678).");
+      return;
+    }
+    if (phone.trim().length < 10) {
+      setError("Ingrese un número de teléfono válido (ej. 04141234567).");
+      return;
+    }
     if (!email.includes("@")) {
       setError("Ingrese un correo electrónico válido.");
       return;
     }
-    setError("");
-    setLoading(true);
-    try {
-      await api.sendEmailOtp(email, phone);
-      setResendIn(30);
-      setStep("otp");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "No se pudo enviar el código.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSendEmailOtp = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (loading) return;
-    await sendOtpRequest();
-  };
-
-  const handleVerifyEmailOtp = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (loading) return;
-    if (otp.trim().length !== 6) {
-      setError("Ingrese el código de 6 dígitos enviado a su correo.");
-      return;
-    }
-    setError("");
-    setLoading(true);
-    try {
-      const result = await api.verifyEmailOtp(email, otp, phone);
-      setPatients(result.patients);
-      if (!result.hasPassword) {
-        setStep("set_password");
-        return;
-      }
-      finishAuthWithPatients(result.patients);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Código inválido o vencido.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSetPassword = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (loading) return;
     if (password.length < 8) {
       setError("La contraseña debe tener al menos 8 caracteres.");
       return;
@@ -1143,14 +1167,33 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
       setError("Las contraseñas no coinciden.");
       return;
     }
+    if (!/^\d{4}$/.test(pin.trim())) {
+      setError("Configure un PIN numérico de 4 dígitos para el Tótem.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
-      await api.setPassword(password);
-      finishAuthWithPatients(patients);
+      const emailClean = email.trim().toLowerCase();
+      const created = await api.registerAccount({
+        name: fullName,
+        gender,
+        dateOfBirth: birthDate,
+        address,
+        email: emailClean,
+        phoneNumber: phone,
+        cedula: cedula.trim(),
+        password,
+        pin: pin.trim(),
+      });
+      localStorage.setItem(LAST_EMAIL_KEY, emailClean);
+      if (biometricState.available && enableBiometric) {
+        await saveBiometricCredentials(emailClean, password);
+      }
+      onLogin(created);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "No se pudo guardar la contraseña.",
+        err instanceof Error ? err.message : "No se pudo crear la cuenta.",
       );
     } finally {
       setLoading(false);
@@ -1197,9 +1240,30 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
             </header>
 
             <div className="welcome-actions">
+              {biometricState.available && biometricState.hasSavedCredentials && (
+                <button
+                  type="button"
+                  className="welcome-btn welcome-btn--primary"
+                  disabled={loading}
+                  onClick={() => void handleBiometricLogin()}
+                >
+                  <div className="welcome-btn-text">
+                    <strong>Ingresar con huella / biometría</strong>
+                    <span>Acceso rápido y seguro</span>
+                  </div>
+                  <span className="welcome-btn-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
-                className="welcome-btn welcome-btn--primary"
+                className={`welcome-btn ${
+                  biometricState.available && biometricState.hasSavedCredentials
+                    ? "welcome-btn--secondary"
+                    : "welcome-btn--primary"
+                }`}
                 onClick={() => {
                   setError("");
                   setStep("password");
@@ -1207,7 +1271,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
               >
                 <div className="welcome-btn-text">
                   <strong>Ingresar</strong>
-                  <span>Ya tengo correo y contraseña</span>
+                  <span>Con correo/cédula, contraseña o PIN</span>
                 </div>
                 <span className="welcome-btn-arrow" aria-hidden="true">
                   →
@@ -1221,19 +1285,24 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                   setError("");
                   setPassword("");
                   setConfirmPassword("");
-                  setOtp("");
-                  setStep("email");
+                  setPin("");
+                  setStep("register_account");
                 }}
               >
                 <div className="welcome-btn-text">
                   <strong>Crear cuenta</strong>
-                  <span>Primera vez · Paso a paso</span>
+                  <span>Contraseña y PIN para el tótem</span>
                 </div>
                 <span className="welcome-btn-arrow" aria-hidden="true">
                   →
                 </span>
               </button>
             </div>
+            {error && (
+              <p className="error" role="alert" style={{ marginTop: "0.75rem" }}>
+                {error}
+              </p>
+            )}
           </section>
         )}
 
@@ -1262,17 +1331,16 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
             <header className="login-header">
               <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
               <h1>Ingresar</h1>
-              <p>Escriba su correo electrónico y su contraseña.</p>
+              <p>Escriba su correo o cédula y su contraseña.</p>
             </header>
 
             <label className="field">
-              <span>Correo electrónico</span>
+              <span>Correo electrónico o cédula</span>
               <input
                 className="text-input"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                placeholder="correo@ejemplo.com"
+                type="text"
+                autoComplete="username"
+                placeholder="correo@ejemplo.com o V-12345678"
                 value={email}
                 disabled={loading}
                 onChange={(e) => {
@@ -1293,6 +1361,26 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 }}
               />
             </label>
+
+            {biometricState.available && (
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  fontSize: "0.9rem",
+                  color: "#334155",
+                  marginBottom: "0.5rem",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={enableBiometric}
+                  onChange={(e) => setEnableBiometric(e.target.checked)}
+                />
+                <span>Activar ingreso con huella / biometría en este teléfono</span>
+              </label>
+            )}
 
             {error && (
               <p className="error" role="alert">
@@ -1318,19 +1406,99 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
               onClick={() => {
                 setError("");
                 setPassword("");
-                setStep("email");
+                setPin("");
+                setStep("pin");
               }}
             >
-              Entrar con código a mi correo
+              Entrar con mi PIN de 4 dígitos
             </button>
           </form>
         )}
 
-        {step === "email" && (
+        {step === "pin" && (
           <form
-            key="email"
+            key="pin"
             className="login-card login-card--animate"
-            onSubmit={handleSendEmailOtp}
+            onSubmit={handlePinLogin}
+            noValidate
+          >
+            <div className="login-top">
+              <button
+                type="button"
+                className="back-pill"
+                disabled={loading}
+                onClick={() => {
+                  setError("");
+                  setStep("password");
+                }}
+              >
+                <IconChevronLeft />
+                <span>Volver</span>
+              </button>
+            </div>
+
+            <header className="login-header">
+              <img src="/logo.png" alt="Logo SIGMED Táchira" className="login-logo" />
+              <h1>Ingresar con PIN</h1>
+              <p>Use su cédula y su PIN de 4 dígitos.</p>
+            </header>
+
+            <label className="field">
+              <span>Cédula</span>
+              <input
+                className="text-input"
+                type="text"
+                placeholder="V-12345678"
+                value={cedula}
+                disabled={loading}
+                onChange={(e) => {
+                  setCedula(e.target.value);
+                  if (error) setError("");
+                }}
+              />
+            </label>
+
+            <label className="field">
+              <span>PIN de 4 dígitos</span>
+              <input
+                className="text-input"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="••••"
+                value={pin}
+                disabled={loading}
+                onChange={(e) => {
+                  setPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+                  if (error) setError("");
+                }}
+              />
+            </label>
+
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button className="btn btn--primary" type="submit" disabled={loading}>
+              {loading ? (
+                <>
+                  <Spinner />
+                  <span>Verificando...</span>
+                </>
+              ) : (
+                <span>Ingresar con PIN</span>
+              )}
+            </button>
+          </form>
+        )}
+
+        {step === "register_account" && (
+          <form
+            key="register_account"
+            className="login-card login-card--animate"
+            onSubmit={handleRegisterAccount}
             noValidate
           >
             <div className="login-top">
@@ -1346,16 +1514,59 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 <IconChevronLeft />
                 <span>Volver</span>
               </button>
-              <span className="step-pill">Paso 1 de 4</span>
+              <span className="step-pill">Registro</span>
             </div>
 
             <header className="login-header">
-              <h1>Su correo y teléfono</h1>
-              <p>
-                Le enviaremos un código de 6 dígitos al correo para verificar su
-                identidad.
-              </p>
+              <h1>Crear cuenta</h1>
+              <p>Configure su contraseña de acceso y su PIN de 4 dígitos para el tótem.</p>
             </header>
+
+            <label className="field">
+              <span>Nombre completo</span>
+              <input
+                className="text-input"
+                placeholder="Ej. María Pérez"
+                value={fullName}
+                disabled={loading}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  if (error) setError("");
+                }}
+              />
+            </label>
+
+            <div className="field-row">
+              <label className="field">
+                <span>Cédula</span>
+                <input
+                  className="text-input"
+                  placeholder="V-12345678"
+                  value={cedula}
+                  disabled={loading}
+                  onChange={(e) => {
+                    setCedula(e.target.value);
+                    if (error) setError("");
+                  }}
+                />
+              </label>
+
+              <label className="field">
+                <span>Teléfono</span>
+                <input
+                  className="text-input"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="04141234567"
+                  value={phone}
+                  disabled={loading}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (error) setError("");
+                  }}
+                />
+              </label>
+            </div>
 
             <label className="field">
               <span>Correo electrónico</span>
@@ -1363,7 +1574,6 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 className="text-input"
                 type="email"
                 inputMode="email"
-                autoComplete="email"
                 placeholder="correo@ejemplo.com"
                 value={email}
                 disabled={loading}
@@ -1374,157 +1584,34 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
               />
             </label>
 
-            <label className="field">
-              <span>Teléfono móvil (solo si es su primera vez)</span>
-              <input
-                className="text-input"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder="Ej. 04141234567"
-                value={phone}
-                disabled={loading}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  if (error) setError("");
-                }}
-              />
-              <small className="field-hint">
-                Sirve para vincular sus citas y enviarle recordatorios.
-              </small>
-            </label>
+            <div className="field-row">
+              <label className="field">
+                <span>Sexo</span>
+                <select
+                  className="text-input"
+                  value={gender}
+                  disabled={loading}
+                  onChange={(e) => setGender(e.target.value as "female" | "male")}
+                >
+                  <option value="female">Femenino</option>
+                  <option value="male">Masculino</option>
+                </select>
+              </label>
 
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-
-            <button className="btn btn--primary" type="submit" disabled={loading}>
-              {loading ? (
-                <>
-                  <Spinner />
-                  <span>Enviando código...</span>
-                </>
-              ) : (
-                <span>Enviar código al correo</span>
-              )}
-            </button>
-          </form>
-        )}
-
-        {step === "otp" && (
-          <form
-            key="otp"
-            className="login-card login-card--animate"
-            onSubmit={handleVerifyEmailOtp}
-            noValidate
-          >
-            <div className="login-top">
-              <button
-                type="button"
-                className="back-pill"
-                disabled={loading}
-                onClick={() => {
-                  setError("");
-                  setOtp("");
-                  setStep("email");
-                }}
-              >
-                <IconChevronLeft />
-                <span>Volver</span>
-              </button>
-              <span className="step-pill">Paso 2 de 4</span>
+              <label className="field">
+                <span>Nacimiento</span>
+                <input
+                  className="text-input"
+                  type="date"
+                  value={birthDate}
+                  disabled={loading}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                />
+              </label>
             </div>
-
-            <header className="login-header">
-              <h1>Revise su correo</h1>
-              <p>
-                Escriba el código de 6 dígitos que enviamos a{" "}
-                <strong>{email}</strong>.
-              </p>
-            </header>
-
-            <div className="field">
-              <span>Código de verificación</span>
-              <OtpBoxes
-                value={otp}
-                disabled={loading}
-                onChange={(val) => {
-                  setOtp(val);
-                  if (error) setError("");
-                }}
-              />
-            </div>
-
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-
-            <button
-              className="btn btn--primary"
-              type="submit"
-              disabled={loading || otp.length < 6}
-            >
-              {loading ? (
-                <>
-                  <Spinner />
-                  <span>Verificando...</span>
-                </>
-              ) : (
-                <span>Verificar y continuar</span>
-              )}
-            </button>
-
-            <div className="otp-actions">
-              <button
-                type="button"
-                className="btn btn--soft"
-                disabled={loading || resendIn > 0}
-                onClick={() => void sendOtpRequest()}
-              >
-                {resendIn > 0
-                  ? `Reenviar en ${resendIn}s`
-                  : "Reenviar código"}
-              </button>
-              <button
-                type="button"
-                className="btn btn--soft"
-                disabled={loading}
-                onClick={() => {
-                  setError("");
-                  setOtp("");
-                  setStep("email");
-                }}
-              >
-                Cambiar correo
-              </button>
-            </div>
-          </form>
-        )}
-
-        {step === "set_password" && (
-          <form
-            key="set_password"
-            className="login-card login-card--animate"
-            onSubmit={handleSetPassword}
-            noValidate
-          >
-            <div className="login-top">
-              <span className="step-pill">Paso 3 de 4</span>
-            </div>
-
-            <header className="login-header">
-              <h1>Cree su contraseña</h1>
-              <p>
-                Así la próxima vez entra directo tocando <strong>Ingresar</strong>.
-              </p>
-            </header>
 
             <label className="field">
-              <span>Nueva contraseña</span>
+              <span>Contraseña (mín. 8 caracteres)</span>
               <PasswordInput
                 value={password}
                 disabled={loading}
@@ -1549,21 +1636,42 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
               />
             </label>
 
-            <div className="pw-rules" aria-live="polite">
-              <span className={`pw-rule ${password.length >= 8 ? "pw-rule--ok" : ""}`}>
-                {password.length >= 8 ? "✓" : "○"} Mínimo 8 caracteres
-              </span>
-              <span
-                className={`pw-rule ${
-                  password.length > 0 && password === confirmPassword
-                    ? "pw-rule--ok"
-                    : ""
-                }`}
+            <label className="field">
+              <span>PIN de 4 dígitos para el Tótem</span>
+              <input
+                className="text-input"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="••••"
+                value={pin}
+                disabled={loading}
+                onChange={(e) => {
+                  setPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+                  if (error) setError("");
+                }}
+              />
+            </label>
+
+            {biometricState.available && (
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  fontSize: "0.9rem",
+                  color: "#334155",
+                  marginBottom: "0.5rem",
+                }}
               >
-                {password.length > 0 && password === confirmPassword ? "✓" : "○"}{" "}
-                Las contraseñas coinciden
-              </span>
-            </div>
+                <input
+                  type="checkbox"
+                  checked={enableBiometric}
+                  onChange={(e) => setEnableBiometric(e.target.checked)}
+                />
+                <span>Activar ingreso con huella / biometría</span>
+              </label>
+            )}
 
             {error && (
               <p className="error" role="alert">
@@ -1575,20 +1683,11 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
               {loading ? (
                 <>
                   <Spinner />
-                  <span>Guardando...</span>
+                  <span>Creando cuenta...</span>
                 </>
               ) : (
-                <span>Guardar contraseña</span>
+                <span>Crear cuenta y entrar</span>
               )}
-            </button>
-
-            <button
-              type="button"
-              className="btn btn--soft"
-              disabled={loading}
-              onClick={() => finishAuthWithPatients(patients)}
-            >
-              Omitir por ahora
             </button>
           </form>
         )}
