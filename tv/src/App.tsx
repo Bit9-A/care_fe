@@ -587,22 +587,28 @@ export function App() {
   return (
     <>
       <div className={`tv-shell ${showProgramOverlay ? "tv-shell--dimmed" : ""}`}>
-        {resolvedVideoUrl && (
+        {resolvedVideoUrl && showProgramOverlay && (
           <div
-            className={`tv-program-layer ${
-              showProgramOverlay ? "tv-program-layer--active" : ""
-            }`}
-            aria-hidden={!showProgramOverlay}
+            className="tv-program-layer tv-program-layer--active"
+            aria-hidden={false}
           >
             <video
-              key={resolvedVideoUrl}
+              key={`${resolvedVideoUrl}-${videoIdx}`}
               className="tv-program-video"
               src={resolvedVideoUrl}
               autoPlay
-              loop={playlist.length <= 1}
-              muted={!soundEnabled || !audioUnlocked || !showProgramOverlay}
+              muted={!soundEnabled || !audioUnlocked}
               playsInline
               onEnded={() => {
+                lastEventTsRef.current = Date.now();
+                setIsIdleVideo(false);
+                if (playlist.length > 1) {
+                  setVideoIdx((prev) => (prev + 1) % playlist.length);
+                }
+              }}
+              onError={() => {
+                lastEventTsRef.current = Date.now();
+                setIsIdleVideo(false);
                 if (playlist.length > 1) {
                   setVideoIdx((prev) => (prev + 1) % playlist.length);
                 }
