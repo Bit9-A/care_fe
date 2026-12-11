@@ -17,7 +17,15 @@ from care.emr.models.scheduling.schedule import SchedulableResource, Schedule
 from care.emr.models.scheduling.token import Token, TokenCategory, TokenQueue, TokenSubQueue
 from care.emr.resources.scheduling.slot.spec import BookingStatusChoices
 from care.emr.resources.scheduling.token.spec import TokenStatusOptions
-from tv_signage.models import DisplaySpecialty, TvAuditLog, TvCallEvent, TvPlaylistVideo, TvScreen
+from tv_signage.models import (
+    DisplaySpecialty,
+    TvAuditLog,
+    TvCallEvent,
+    TvPlaylistVideo,
+    TvScreen,
+    TvVideoPlaylist,
+    TvVideoPlaylistItem,
+)
 from tv_signage.services.masking import (
     format_patient_short_name,
     get_patient_cedula,
@@ -1134,13 +1142,31 @@ def build_screen_snapshot(screen: TvScreen) -> tuple[dict, str]:
 
     grid, panels, pages = _compute_adaptive_layout(screen, len(specialties_payload))
 
-    playlist_videos = list(
-        TvPlaylistVideo.objects.filter(
-            facility_id=facility_id,
-            is_active=True,
-            status=TvPlaylistVideo.STATUS_READY,
-        ).order_by("display_order", "created_at")
-    )
+    selected_playlist = screen.video_playlist
+    if selected_playlist is None:
+        selected_playlist = TvVideoPlaylist.objects.filter(
+            facility_id=facility_id, is_default=True
+        ).first()
+
+    if selected_playlist is not None:
+        playlist_videos = [
+            item.video
+            for item in TvVideoPlaylistItem.objects.select_related("video")
+            .filter(
+                playlist=selected_playlist,
+                video__is_active=True,
+                video__status=TvPlaylistVideo.STATUS_READY,
+            )
+            .order_by("display_order", "id")
+        ]
+    else:
+        playlist_videos = list(
+            TvPlaylistVideo.objects.filter(
+                facility_id=facility_id,
+                is_active=True,
+                status=TvPlaylistVideo.STATUS_READY,
+            ).order_by("display_order", "created_at")
+        )
 
     core_data = {
         "screen": {"code": screen.code, "name": screen.name},

@@ -2,11 +2,16 @@ import careConfig from "@careConfig";
 import { IDetectedBarcode, Scanner } from "@yudiel/react-qr-scanner";
 import {
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  Copy,
   Eye,
   Film,
   KeyRound,
+  ListVideo,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -69,6 +74,8 @@ interface TvScreenItem {
   next_count: number;
   idle_video_s: number;
   auto_call_first: boolean;
+  video_playlist_obj_id?: string | null;
+  video_playlist_name?: string | null;
   last_heartbeat_at: string | null;
   specialty_ids: string[];
   location_ids: string[];
@@ -117,6 +124,26 @@ interface TvPlaylistVideoItem {
   status: "converting" | "ready" | "failed";
   error_message: string;
   created_at: string;
+}
+
+interface TvVideoPlaylistEntry {
+  id: string;
+  video_id: string;
+  title: string;
+  url: string;
+  duration_seconds: number;
+  status: string;
+  is_active: boolean;
+  display_order: number;
+}
+
+interface TvVideoPlaylist {
+  id: string;
+  name: string;
+  description: string;
+  is_default: boolean;
+  screens_count: number;
+  items: TvVideoPlaylistEntry[];
 }
 
 interface SearchOption {
@@ -348,6 +375,33 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
     }
   }, [facilityId]);
 
+  // Plantillas reutilizables de programación
+  const [playlists, setPlaylists] = useState<TvVideoPlaylist[]>([]);
+  const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [creatingPlaylist, setCreatingPlaylist] = useState(false);
+  const [editingPlaylist, setEditingPlaylist] = useState<{
+    id: string;
+    name: string;
+    description: string;
+    is_default: boolean;
+    video_ids: string[];
+  } | null>(null);
+  const [savingPlaylist, setSavingPlaylist] = useState(false);
+
+  const loadPlaylists = useCallback(async () => {
+    try {
+      const res = await tvApiRequest<{ results: TvVideoPlaylist[] }>(
+        `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/playlists/`,
+        { method: "GET" },
+      );
+      if (res.data?.results) {
+        setPlaylists(res.data.results);
+      }
+    } catch {
+      // Silenciar si aún no hay listas
+    }
+  }, [facilityId]);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -385,7 +439,8 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
   useEffect(() => {
     void loadData();
     void loadVideos();
-  }, [loadData, loadVideos]);
+    void loadPlaylists();
+  }, [loadData, loadVideos, loadPlaylists]);
 
   useEffect(() => {
     if (!videos.some((v) => v.status === "converting")) return;
@@ -460,8 +515,100 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       toast.success("Video eliminado.");
       await loadVideos();
+      await loadPlaylists();
     } catch {
       toast.error("No se pudo eliminar el video.");
+    }
+  };
+
+  const handleCreatePlaylist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPlaylistName.trim()) {
+      toast.error("Ingresa un nombre para la plantilla.");
+      return;
+    }
+    setCreatingPlaylist(true);
+    try {
+      await tvApiRequest(
+        `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/playlists/`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: newPlaylistName.trim(),
+            video_ids: videos.map((v) => v.id),
+          }),
+        },
+      );
+      setNewPlaylistName("");
+      toast.success("Plantilla de programación creada.");
+      await loadPlaylists();
+    } catch {
+      toast.error("No se pudo crear la plantilla.");
+    } finally {
+      setCreatingPlaylist(false);
+    }
+  };
+
+  const handleDuplicatePlaylist = async (playlistId: string) => {
+    try {
+      await tvApiRequest(
+        `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/playlists/${playlistId}/duplicate/`,
+        { method: "POST" },
+      );
+      toast.success("Plantilla duplicada.");
+      await loadPlaylists();
+    } catch {
+      toast.error("No se pudo duplicar la plantilla.");
+    }
+  };
+
+  const handleDeletePlaylist = async (playlistId: string) => {
+    try {
+      const token = localStorage.getItem(LocalStorageKeys.accessToken);
+      const res = await fetch(
+        `${careConfig.apiUrl}/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/playlists/${playlistId}/`,
+        {
+          method: "DELETE",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      toast.success("Plantilla eliminada.");
+      await loadPlaylists();
+      await loadData();
+    } catch {
+      toast.error("No se pudo eliminar la plantilla.");
+    }
+  };
+
+  const handleSaveEditingPlaylist = async () => {
+    if (!editingPlaylist) return;
+    if (!editingPlaylist.name.trim()) {
+      toast.error("El nombre no puede estar vacío.");
+      return;
+    }
+    setSavingPlaylist(true);
+    try {
+      await tvApiRequest(
+        `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/playlists/${editingPlaylist.id}/`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            name: editingPlaylist.name.trim(),
+            description: editingPlaylist.description.trim(),
+            is_default: editingPlaylist.is_default,
+            video_ids: editingPlaylist.video_ids,
+          }),
+        },
+      );
+      toast.success("Plantilla actualizada.");
+      setEditingPlaylist(null);
+      await loadPlaylists();
+      await loadData();
+    } catch {
+      toast.error("No se pudo guardar la plantilla.");
+    } finally {
+      setSavingPlaylist(false);
     }
   };
 
@@ -601,6 +748,7 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
             next_count: Number(screen.next_count) || 5,
             idle_video_s: Number(screen.idle_video_s) || 25,
             is_active: screen.is_active,
+            video_playlist_obj_id: screen.video_playlist_obj_id || null,
             specialty_ids: screen.specialty_ids,
             location_ids: screen.location_ids,
             resource_ids: screen.resource_ids,
@@ -1013,6 +1161,118 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
             )}
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ListVideo className="size-4 text-sky-600" />
+              Plantillas de programación (Listas reutilizables)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-xs text-slate-600">
+              Crea listas reutilizables, duplícalas para hacer variantes y
+              asigna la plantilla deseada a cada pantalla TV sin volver a subir
+              videos.
+            </p>
+            <form
+              onSubmit={handleCreatePlaylist}
+              className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1 space-y-1">
+                <Label className="text-xs text-slate-600">
+                  Nombre de la plantilla
+                </Label>
+                <Input
+                  placeholder="Ej. Sala General / Pediatría / Campaña Dengue"
+                  value={newPlaylistName}
+                  onChange={(e) => setNewPlaylistName(e.target.value)}
+                />
+              </div>
+              <Button type="submit" disabled={creatingPlaylist}>
+                <Plus className="mr-1.5 size-4" />
+                {creatingPlaylist ? "Creando..." : "Crear plantilla"}
+              </Button>
+            </form>
+
+            {playlists.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Sin plantillas creadas. Las TVs usarán todos los videos activos
+                de la sede hasta que crees o asignes una plantilla.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                {playlists.map((pl) => (
+                  <div
+                    key={pl.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-slate-900">
+                          {pl.name}
+                        </span>
+                        {pl.is_default && (
+                          <Badge variant="primary">Por defecto</Badge>
+                        )}
+                        <Badge variant="secondary">
+                          {pl.items.length} video(s)
+                        </Badge>
+                        {pl.screens_count > 0 && (
+                          <Badge variant="outline">
+                            {pl.screens_count} TV(s)
+                          </Badge>
+                        )}
+                      </div>
+                      {pl.items.length > 0 && (
+                        <p className="mt-0.5 truncate text-xs text-slate-500">
+                          {pl.items.map((it) => it.title).join(" → ")}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setEditingPlaylist({
+                            id: pl.id,
+                            name: pl.name,
+                            description: pl.description,
+                            is_default: pl.is_default,
+                            video_ids: pl.items.map((it) => it.video_id),
+                          })
+                        }
+                      >
+                        <Pencil className="mr-1 size-3.5" />
+                        Editar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleDuplicatePlaylist(pl.id)}
+                      >
+                        <Copy className="mr-1 size-3.5" />
+                        Duplicar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-red-600 hover:text-red-700"
+                        onClick={() => void handleDeletePlaylist(pl.id)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Modal de detalle y configuración completa de la pantalla */}
@@ -1219,6 +1479,30 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
                   </div>
                 </div>
 
+                <div className="space-y-1.5 border-t border-slate-100 pt-3">
+                  <Label className="text-xs text-slate-600">
+                    Plantilla de videos (Programación TV)
+                  </Label>
+                  <select
+                    className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
+                    value={detailScreen.video_playlist_obj_id || ""}
+                    onChange={(e) =>
+                      updateLocalScreen(detailScreen.id, {
+                        video_playlist_obj_id: e.target.value || null,
+                      })
+                    }
+                  >
+                    <option value="">
+                      Por defecto de la sede (o todos los videos activos)
+                    </option>
+                    {playlists.map((pl) => (
+                      <option key={pl.id} value={pl.id}>
+                        {pl.name} ({pl.items.length} videos)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -1351,6 +1635,185 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
                 Generar nuevo código
               </Button>
             </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal para editar plantilla de programación */}
+      <Dialog
+        open={Boolean(editingPlaylist)}
+        onOpenChange={(open) => {
+          if (!open) setEditingPlaylist(null);
+        }}
+      >
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          {editingPlaylist && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Editar plantilla de programación</DialogTitle>
+                <DialogDescription>
+                  Elige y ordena qué videos de la biblioteca se reproducen en
+                  esta lista.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-600">Nombre</Label>
+                  <Input
+                    value={editingPlaylist.name}
+                    onChange={(e) =>
+                      setEditingPlaylist({
+                        ...editingPlaylist,
+                        name: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={editingPlaylist.is_default}
+                    onChange={(e) =>
+                      setEditingPlaylist({
+                        ...editingPlaylist,
+                        is_default: e.target.checked,
+                      })
+                    }
+                  />
+                  Usar como plantilla por defecto de la sede
+                </label>
+
+                <div className="space-y-2">
+                  <Label className="text-xs text-slate-600">
+                    Videos incluidos ({editingPlaylist.video_ids.length})
+                  </Label>
+                  {videos.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      Sube primero al menos un video en la biblioteca.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100 rounded-md border border-slate-200">
+                      {editingPlaylist.video_ids.map((vid, idx) => {
+                        const v = videos.find((x) => x.id === vid);
+                        if (!v) return null;
+                        return (
+                          <div
+                            key={vid}
+                            className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+                          >
+                            <span className="truncate font-medium">
+                              {idx + 1}. {v.title}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={idx === 0}
+                                onClick={() => {
+                                  const next = [...editingPlaylist.video_ids];
+                                  [next[idx - 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx - 1],
+                                  ];
+                                  setEditingPlaylist({
+                                    ...editingPlaylist,
+                                    video_ids: next,
+                                  });
+                                }}
+                              >
+                                <ChevronUp className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={
+                                  idx === editingPlaylist.video_ids.length - 1
+                                }
+                                onClick={() => {
+                                  const next = [...editingPlaylist.video_ids];
+                                  [next[idx], next[idx + 1]] = [
+                                    next[idx + 1],
+                                    next[idx],
+                                  ];
+                                  setEditingPlaylist({
+                                    ...editingPlaylist,
+                                    video_ids: next,
+                                  });
+                                }}
+                              >
+                                <ChevronDown className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="text-red-600"
+                                onClick={() =>
+                                  setEditingPlaylist({
+                                    ...editingPlaylist,
+                                    video_ids: editingPlaylist.video_ids.filter(
+                                      (id) => id !== vid,
+                                    ),
+                                  })
+                                }
+                              >
+                                <X className="size-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {videos
+                        .filter((v) => !editingPlaylist.video_ids.includes(v.id))
+                        .map((v) => (
+                          <div
+                            key={v.id}
+                            className="flex items-center justify-between gap-2 bg-slate-50/70 px-3 py-2 text-sm text-slate-600"
+                          >
+                            <span className="truncate">{v.title}</span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                setEditingPlaylist({
+                                  ...editingPlaylist,
+                                  video_ids: [
+                                    ...editingPlaylist.video_ids,
+                                    v.id,
+                                  ],
+                                })
+                              }
+                            >
+                              <Plus className="mr-1 size-3.5" />
+                              Agregar
+                            </Button>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditingPlaylist(null)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={savingPlaylist}
+                    onClick={() => void handleSaveEditingPlaylist()}
+                  >
+                    {savingPlaylist ? "Guardando..." : "Guardar plantilla"}
+                  </Button>
+                </div>
+              </div>
+            </>
           )}
         </DialogContent>
       </Dialog>

@@ -3,6 +3,9 @@ from django.urls import path
 from tv_signage.api.views import (
     AdminCallNextView,
     AdminFacilityOptionsView,
+    AdminFacilityPlaylistDetailView,
+    AdminFacilityPlaylistDuplicateView,
+    AdminFacilityPlaylistsView,
     AdminFacilitySpecialtiesView,
     AdminFacilitySpecialtyDetailView,
     AdminFacilityVideoDetailView,
@@ -73,6 +76,21 @@ urlpatterns = [
         "v1/admin/tv-citas/facilities/<uuid:facility_id>/videos/<uuid:video_id>/",
         AdminFacilityVideoDetailView.as_view(),
         name="tv-admin-facility-video-detail",
+    ),
+    path(
+        "v1/admin/tv-citas/facilities/<uuid:facility_id>/playlists/",
+        AdminFacilityPlaylistsView.as_view(),
+        name="tv-admin-facility-playlists",
+    ),
+    path(
+        "v1/admin/tv-citas/facilities/<uuid:facility_id>/playlists/<uuid:playlist_id>/",
+        AdminFacilityPlaylistDetailView.as_view(),
+        name="tv-admin-facility-playlist-detail",
+    ),
+    path(
+        "v1/admin/tv-citas/facilities/<uuid:facility_id>/playlists/<uuid:playlist_id>/duplicate/",
+        AdminFacilityPlaylistDuplicateView.as_view(),
+        name="tv-admin-facility-playlist-duplicate",
     ),
     path(
         "v1/admin/tv-citas/screens/",

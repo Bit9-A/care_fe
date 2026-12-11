@@ -18,7 +18,14 @@ from care.emr.models.scheduling.schedule import SchedulableResource
 from care.emr.models.scheduling.token import TokenQueue, TokenSubQueue
 from care.facility.models.facility import Facility
 from tv_signage.auth import DeviceAuthentication, DevicePrincipal
-from tv_signage.models import DisplaySpecialty, TvAuditLog, TvPlaylistVideo, TvScreen
+from tv_signage.models import (
+    DisplaySpecialty,
+    TvAuditLog,
+    TvPlaylistVideo,
+    TvScreen,
+    TvVideoPlaylist,
+    TvVideoPlaylistItem,
+)
 from tv_signage.services.enrollment import (
     EnrollmentError,
     claim_qr_pairing_session,
@@ -350,6 +357,12 @@ def _serialize_admin_screen(screen: TvScreen) -> dict:
         "next_count": screen.next_count,
         "idle_video_s": screen.idle_video_s,
         "auto_call_first": screen.auto_call_first,
+        "video_playlist_obj_id": (
+            str(screen.video_playlist_id) if screen.video_playlist_id else None
+        ),
+        "video_playlist_name": (
+            screen.video_playlist.name if screen.video_playlist_id and screen.video_playlist else None
+        ),
         "last_heartbeat_at": (
             screen.last_heartbeat_at.isoformat() if screen.last_heartbeat_at else None
         ),
@@ -510,6 +523,14 @@ class AdminScreenDetailView(APIView):
         err = _apply_screen_filters(screen, data)
         if err:
             return Response({"detail": err}, status=status.HTTP_400_BAD_REQUEST)
+
+        if "video_playlist_obj_id" in data:
+            pl_id = data.get("video_playlist_obj_id")
+            if pl_id:
+                pl = get_object_or_404(TvVideoPlaylist, pk=pl_id, facility=screen.facility)
+                screen.video_playlist = pl
+            else:
+                screen.video_playlist = None
 
         screen.save()
         cache.delete(f"tv_snapshot:{screen.id}")
@@ -771,3 +792,154 @@ class AdminFacilityVideoDetailView(APIView):
         video.delete()
         _invalidate_facility_snapshot_cache(facility.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _serialize_playlist(pl: TvVideoPlaylist) -> dict:
+    items = (
+        TvVideoPlaylistItem.objects.select_related("video")
+        .filter(playlist=pl)
+        .order_by("display_order", "id")
+    )
+    return {
+        "id": str(pl.id),
+        "name": pl.name,
+        "description": pl.description,
+        "is_default": pl.is_default,
+        "screens_count": pl.screens.count(),
+        "items": [
+            {
+                "id": str(item.id),
+                "video_id": str(item.video_id),
+                "title": item.video.title,
+                "url": item.video.video_file.url if item.video.video_file else "",
+                "duration_seconds": item.video.duration_seconds,
+                "status": item.video.status,
+                "is_active": item.video.is_active,
+                "display_order": item.display_order,
+            }
+            for item in items
+        ],
+    }
+
+
+def _sync_playlist_items(playlist: TvVideoPlaylist, video_ids: list[str]) -> None:
+    TvVideoPlaylistItem.objects.filter(playlist=playlist).delete()
+    seen: set[str] = set()
+    order = 0
+    for vid in video_ids:
+        vid_str = str(vid).strip()
+        if not vid_str or vid_str in seen:
+            continue
+        video = TvPlaylistVideo.objects.filter(
+            pk=vid_str, facility=playlist.facility
+        ).first()
+        if video is None:
+            continue
+        seen.add(vid_str)
+        TvVideoPlaylistItem.objects.create(
+            playlist=playlist, video=video, display_order=order
+        )
+        order += 1
+
+
+class AdminFacilityPlaylistsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, facility_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+        playlists = TvVideoPlaylist.objects.filter(facility=facility).prefetch_related(
+            "screens"
+        )
+        return Response({"results": [_serialize_playlist(pl) for pl in playlists]})
+
+    def post(self, request, facility_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+        name = str(request.data.get("name") or "").strip()[:120]
+        if not name:
+            return Response(
+                {"detail": "El nombre de la lista es obligatorio."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        is_default = bool(request.data.get("is_default"))
+        if is_default:
+            TvVideoPlaylist.objects.filter(facility=facility, is_default=True).update(
+                is_default=False
+            )
+        pl = TvVideoPlaylist.objects.create(
+            facility=facility,
+            name=name,
+            description=str(request.data.get("description") or "").strip()[:255],
+            is_default=is_default,
+        )
+        video_ids = request.data.get("video_ids") or []
+        if isinstance(video_ids, list):
+            _sync_playlist_items(pl, video_ids)
+        _invalidate_facility_snapshot_cache(facility.id)
+        return Response(_serialize_playlist(pl), status=status.HTTP_201_CREATED)
+
+
+class AdminFacilityPlaylistDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, facility_id, playlist_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+        pl = get_object_or_404(TvVideoPlaylist, pk=playlist_id, facility=facility)
+
+        if "name" in request.data:
+            new_name = str(request.data.get("name") or "").strip()[:120]
+            if new_name:
+                pl.name = new_name
+        if "description" in request.data:
+            pl.description = str(request.data.get("description") or "").strip()[:255]
+        if "is_default" in request.data:
+            is_default = bool(request.data.get("is_default"))
+            if is_default:
+                TvVideoPlaylist.objects.filter(facility=facility, is_default=True).exclude(
+                    pk=pl.pk
+                ).update(is_default=False)
+            pl.is_default = is_default
+        pl.save()
+
+        if "video_ids" in request.data and isinstance(request.data.get("video_ids"), list):
+            _sync_playlist_items(pl, request.data["video_ids"])
+
+        _invalidate_facility_snapshot_cache(facility.id)
+        return Response(_serialize_playlist(pl))
+
+    def delete(self, request, facility_id, playlist_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+        pl = get_object_or_404(TvVideoPlaylist, pk=playlist_id, facility=facility)
+        pl.delete()
+        _invalidate_facility_snapshot_cache(facility.id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdminFacilityPlaylistDuplicateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, facility_id, playlist_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+        src = get_object_or_404(TvVideoPlaylist, pk=playlist_id, facility=facility)
+        copy_pl = TvVideoPlaylist.objects.create(
+            facility=facility,
+            name=f"{src.name[:110]} (copia)",
+            description=src.description,
+            is_default=False,
+        )
+        for item in TvVideoPlaylistItem.objects.filter(playlist=src).order_by("display_order", "id"):
+            TvVideoPlaylistItem.objects.create(
+                playlist=copy_pl,
+                video=item.video,
+                display_order=item.display_order,
+            )
+        return Response(_serialize_playlist(copy_pl), status=status.HTTP_201_CREATED)

@@ -30,6 +30,14 @@ class TvScreen(models.Model):
     video_playlist_id = models.CharField(
         max_length=100, blank=True, default="institucional"
     )
+    video_playlist = models.ForeignKey(
+        "TvVideoPlaylist",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="screens",
+        help_text="Plantilla/lista de videos asignada a esta pantalla.",
+    )
     video_fallback = models.CharField(
         max_length=255, blank=True, default="institucional.mp4"
     )
@@ -304,3 +312,53 @@ class TvPlaylistVideo(models.Model):
 
     def __str__(self) -> str:
         return f"{self.title} ({self.status})"
+
+
+class TvVideoPlaylist(models.Model):
+    """Plantilla reutilizable de programación de videos para una o más pantallas TV."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    facility = models.ForeignKey(
+        "facility.Facility",
+        on_delete=models.CASCADE,
+        related_name="tv_video_playlists",
+    )
+    name = models.CharField(max_length=120)
+    description = models.CharField(max_length=255, blank=True, default="")
+    is_default = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_default", "name", "created_at"]
+        verbose_name = "Lista de programación TV"
+        verbose_name_plural = "Listas de programación TV"
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.facility.name})"
+
+
+class TvVideoPlaylistItem(models.Model):
+    """Video incluido en una lista de programación con su orden."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    playlist = models.ForeignKey(
+        TvVideoPlaylist,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    video = models.ForeignKey(
+        TvPlaylistVideo,
+        on_delete=models.CASCADE,
+        related_name="playlist_items",
+    )
+    display_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        unique_together = (("playlist", "video"),)
+        ordering = ["display_order", "id"]
+        verbose_name = "Item de lista TV"
+        verbose_name_plural = "Items de lista TV"
+
+    def __str__(self) -> str:
+        return f"{self.playlist.name} -> {self.video.title}"
