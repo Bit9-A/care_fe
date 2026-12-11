@@ -684,168 +684,226 @@ export function App() {
           </div>
         </header>
 
-        <main
-          className={`tv-grid ${
-            snapshot?.layout.grid === "1x1"
-              ? "tv-grid--1x1"
-              : snapshot?.layout.grid === "2x1"
-                ? "tv-grid--2x1"
-                : "tv-grid--2x2"
-          }`}
-        >
-          {visibleSpecialties.length === 0 ? (
-            <section className="tv-card" style={{ gridColumn: "1 / -1", gridRow: "1 / -1", justifyContent: "center", alignItems: "center" }}>
-              <div className="tv-card__empty">
-                Sin consultas activas en este momento.
-              </div>
-            </section>
-          ) : (
-            visibleSpecialties.map((spec, cardIdx) => {
-              const isPriorityCard = Boolean(
-                priority &&
+        {(() => {
+          const renderCard = (
+            spec: (typeof visibleSpecialties)[number],
+            variant: "featured" | "compact" | "normal",
+          ) => {
+            const isPriorityCard = Boolean(
+              priority &&
                 ((priority.specialty_id && priority.specialty_id === spec.id) ||
                   (priority.specialty === spec.name &&
                     spec.now_calling?.token === priority.token)),
-              );
-              const isSpotlightCard =
-                changedSpecId === spec.id ||
-                (changedSpecId === null &&
-                  spotlightEnabled &&
-                  visibleSpecialties.length > 1 &&
-                  !isPriority &&
-                  cardIdx === spotlightIdx % visibleSpecialties.length);
-              const isDimmedCard =
-                visibleSpecialties.length > 1 &&
-                !isPriority &&
-                !isSpotlightCard &&
-                (changedSpecId !== null || spotlightEnabled);
-              const docDisplay = spec.now_calling?.id_display || spec.now_calling?.id_masked;
-              const showDocDisplay = Boolean(docDisplay && docDisplay !== "---");
+            );
+            const docDisplay =
+              spec.now_calling?.id_display || spec.now_calling?.id_masked;
+            const showDocDisplay = Boolean(docDisplay && docDisplay !== "---");
+            const maxNext =
+              variant === "compact" ? 1 : (snapshot?.layout.next_count ?? 5);
+            const visibleNext = spec.next.slice(0, maxNext);
+            const nextUp = visibleNext[0] ?? null;
+            const queuedRest = variant === "compact" ? [] : visibleNext.slice(1);
+            const nextUpDoc = nextUp
+              ? nextUp.id_display || nextUp.id_masked
+              : null;
 
-              return (
-                <section
-                  key={spec.id}
-                  className={`tv-card ${isSpotlightCard ? "tv-card--spotlight" : ""} ${isDimmedCard ? "tv-card--dimmed" : ""} ${isPriorityCard ? "tv-card--priority" : ""}`}
-                >
-                  <div className="tv-card__top">
-                    <div>
-                      <div className="tv-card__specialty">{spec.name}</div>
-                      <div className="tv-card__room">
-                        {spec.room} ·{" "}
-                        {spec.wait.ahead === 0
-                          ? spec.queue_state === "NO_QUEUE"
-                            ? "Sin consulta activa"
-                            : "Sin espera"
-                          : `${spec.wait.ahead} en espera (${spec.wait.range_min[0]}–${spec.wait.range_min[1]} min)`}
-                      </div>
+            return (
+              <section
+                key={spec.id}
+                className={`tv-card ${
+                  variant === "featured"
+                    ? "tv-card--featured"
+                    : variant === "compact"
+                      ? "tv-card--compact"
+                      : ""
+                } ${isPriorityCard ? "tv-card--priority" : ""}`}
+              >
+                <div className="tv-card__top">
+                  <div>
+                    <div className="tv-card__specialty">{spec.name}</div>
+                    <div className="tv-card__room">
+                      {spec.room} ·{" "}
+                      {spec.wait.ahead === 0
+                        ? spec.queue_state === "NO_QUEUE"
+                          ? "Sin consulta activa"
+                          : "Sin espera"
+                        : `${spec.wait.ahead} en espera (${spec.wait.range_min[0]}–${spec.wait.range_min[1]} min)`}
                     </div>
-                    {!spec.now_calling && (
-                      <span className="tv-status-badge tv-status-badge--idle">
-                        {spec.queue_state === "NO_QUEUE" ? "SIN CONSULTA" : "EN ESPERA"}
+                  </div>
+                  {!spec.now_calling && (
+                    <span className="tv-status-badge tv-status-badge--idle">
+                      {spec.queue_state === "NO_QUEUE"
+                        ? "SIN CONSULTA"
+                        : "EN ESPERA"}
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  className={`tv-card__now-box ${
+                    spec.now_calling
+                      ? spec.now_calling.status === "LLAMADO"
+                        ? "tv-card__now-box--calling"
+                        : "tv-card__now-box--consult"
+                      : ""
+                  }`}
+                >
+                  <div className="tv-card__section-label">
+                    <span>TURNO ACTUAL</span>
+                    {spec.now_calling && (
+                      <span
+                        className={`tv-status-badge ${
+                          spec.now_calling.status === "EN_CONSULTA"
+                            ? "tv-status-badge--consult"
+                            : "tv-status-badge--calling"
+                        }`}
+                      >
+                        {spec.now_calling.status === "LLAMADO"
+                          ? "PASAR AHORA"
+                          : "EN CONSULTA"}
                       </span>
                     )}
                   </div>
-
-                  <div
-                    className={`tv-card__now-box ${
-                      spec.now_calling
-                        ? spec.now_calling.status === "LLAMADO"
-                          ? "tv-card__now-box--calling"
-                          : "tv-card__now-box--consult"
-                        : ""
-                    }`}
-                  >
-                    <div className="tv-card__section-label">
-                      <span>TURNO ACTUAL</span>
-                      {spec.now_calling && (
-                        <span
-                          className={`tv-status-badge ${
-                            spec.now_calling.status === "EN_CONSULTA"
-                              ? "tv-status-badge--consult"
-                              : "tv-status-badge--calling"
-                          }`}
-                        >
-                          {spec.now_calling.status === "LLAMADO"
-                            ? "PASAR AHORA"
-                            : "EN CONSULTA"}
-                        </span>
+                  {spec.now_calling ? (
+                    <div className="tv-card__main">
+                      <div className="tv-card__token-group">
+                        <div className="tv-card__token">
+                          {spec.now_calling.token}
+                        </div>
+                      </div>
+                      {showDocDisplay && (
+                        <div className="tv-card__cedula">{docDisplay}</div>
                       )}
                     </div>
-                    {spec.now_calling ? (
-                      <div className="tv-card__main">
-                        <div className="tv-card__token-group">
-                          <div className="tv-card__token">{spec.now_calling.token}</div>
-                        </div>
-                        {showDocDisplay && <div className="tv-card__cedula">{docDisplay}</div>}
+                  ) : (
+                    <div className="tv-card__empty">
+                      {spec.queue_state === "NO_QUEUE"
+                        ? "Sin agenda abierta hoy"
+                        : "Sin llamados en curso"}
+                    </div>
+                  )}
+                </div>
+
+                <div className="tv-airport-board">
+                  {nextUp ? (
+                    <div className="tv-next-spotlight">
+                      <div className="tv-next-spotlight__left">
+                        <span className="tv-next-spotlight__badge">
+                          {variant === "compact"
+                            ? "SIGUIENTE"
+                            : "SIGUIENTE EN PASAR"}
+                        </span>
+                        <span className="tv-next-spotlight__token">
+                          {nextUp.token}
+                        </span>
                       </div>
-                    ) : (
-                      <div className="tv-card__empty">
-                        {spec.queue_state === "NO_QUEUE"
-                          ? "Sin agenda abierta hoy"
-                          : "Sin llamados en curso"}
+                      <span className="tv-next-spotlight__cedula">
+                        {nextUpDoc && nextUpDoc !== "---" ? nextUpDoc : "—"}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="tv-airport-empty">
+                      Sin pacientes en espera
+                    </div>
+                  )}
+
+                  {queuedRest.length > 0 && (
+                    <>
+                      <div className="tv-airport-header">
+                        <span>EN ESPERA</span>
+                        <span>CÉDULA</span>
                       </div>
-                    )}
+                      <div className="tv-airport-list">
+                        {queuedRest.map((n, idx) => {
+                          const nextDoc = n.id_display || n.id_masked;
+                          return (
+                            <div
+                              key={`${n.token}-${idx + 1}`}
+                              className="tv-airport-row"
+                            >
+                              <span className="tv-airport-pos">
+                                {idx + 2}.
+                              </span>
+                              <span className="tv-airport-token">{n.token}</span>
+                              <span className="tv-airport-cedula">
+                                {nextDoc && nextDoc !== "---" ? nextDoc : "—"}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
+            );
+          };
+
+          if (visibleSpecialties.length === 0) {
+            return (
+              <main className="tv-grid tv-grid--1x1">
+                <section
+                  className="tv-card"
+                  style={{
+                    gridColumn: "1 / -1",
+                    gridRow: "1 / -1",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                >
+                  <div className="tv-card__empty">
+                    Sin consultas activas en este momento.
                   </div>
-
-                  {(() => {
-                    const maxNext = snapshot?.layout.next_count ?? 5;
-                    const visibleNext = spec.next.slice(0, maxNext);
-                    const nextUp = visibleNext[0] ?? null;
-                    const queuedRest = visibleNext.slice(1);
-                    const nextUpDoc = nextUp ? nextUp.id_display || nextUp.id_masked : null;
-
-                    return (
-                      <div className="tv-airport-board">
-                        {nextUp ? (
-                          <div className="tv-next-spotlight">
-                            <div className="tv-next-spotlight__left">
-                              <span className="tv-next-spotlight__badge">
-                                SIGUIENTE EN PASAR
-                              </span>
-                              <span className="tv-next-spotlight__token">
-                                {nextUp.token}
-                              </span>
-                            </div>
-                            <span className="tv-next-spotlight__cedula">
-                              {nextUpDoc && nextUpDoc !== "---" ? nextUpDoc : "—"}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="tv-airport-empty">
-                            Sin pacientes en espera
-                          </div>
-                        )}
-
-                        {queuedRest.length > 0 && (
-                          <>
-                            <div className="tv-airport-header">
-                              <span>EN ESPERA</span>
-                              <span>CÉDULA</span>
-                            </div>
-                            <div className="tv-airport-list">
-                              {queuedRest.map((n, idx) => {
-                                const nextDoc = n.id_display || n.id_masked;
-                                return (
-                                  <div key={`${n.token}-${idx + 1}`} className="tv-airport-row">
-                                    <span className="tv-airport-pos">{idx + 2}.</span>
-                                    <span className="tv-airport-token">{n.token}</span>
-                                    <span className="tv-airport-cedula">
-                                      {nextDoc && nextDoc !== "---" ? nextDoc : "—"}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })()}
                 </section>
-              );
-            })
-          )}
-        </main>
+              </main>
+            );
+          }
+
+          const useSpotlightStage =
+            (spotlightEnabled || changedSpecId !== null) &&
+            visibleSpecialties.length > 1;
+
+          if (useSpotlightStage) {
+            const focusedIdx =
+              changedSpecId !== null
+                ? Math.max(
+                    0,
+                    visibleSpecialties.findIndex(
+                      (s) => s.id === changedSpecId,
+                    ),
+                  )
+                : spotlightIdx % visibleSpecialties.length;
+            const featuredSpec = visibleSpecialties[focusedIdx];
+            const sideSpecs = visibleSpecialties.filter(
+              (_, idx) => idx !== focusedIdx,
+            );
+
+            return (
+              <main className="tv-stage">
+                <div className="tv-stage__main">
+                  {renderCard(featuredSpec, "featured")}
+                </div>
+                <aside className="tv-stage__side">
+                  {sideSpecs.map((s) => renderCard(s, "compact"))}
+                </aside>
+              </main>
+            );
+          }
+
+          return (
+            <main
+              className={`tv-grid ${
+                snapshot?.layout.grid === "1x1"
+                  ? "tv-grid--1x1"
+                  : snapshot?.layout.grid === "2x1"
+                    ? "tv-grid--2x1"
+                    : "tv-grid--2x2"
+              }`}
+            >
+              {visibleSpecialties.map((spec) => renderCard(spec, "normal"))}
+            </main>
+          );
+        })()}
 
         {priority ? (
           <footer className="tv-banner tv-banner--priority">
