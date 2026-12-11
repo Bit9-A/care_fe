@@ -2155,6 +2155,183 @@ function KioskPinCard({ onNotify }: { onNotify: (notice: QueueNotice) => void })
   );
 }
 
+function BiometricSecurityCard({
+  onNotify,
+}: {
+  onNotify: (notice: QueueNotice) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<{
+    available: boolean;
+    hasSavedCredentials: boolean;
+  }>({ available: false, hasSavedCredentials: false });
+  const [identifier, setIdentifier] = useState(
+    () => localStorage.getItem(LAST_EMAIL_KEY) ?? "",
+  );
+  const [password, setPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    void isBiometricReady().then(setStatus);
+  }, []);
+
+  if (!status.available) {
+    return null;
+  }
+
+  const handleSaveBiometric = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    if (!identifier.trim() || !password) {
+      setError("Ingrese su correo o cédula y su contraseña actual.");
+      return;
+    }
+    setError("");
+    setSaving(true);
+    try {
+      await api.loginWithPassword(identifier.trim(), password);
+      const saved = await saveBiometricCredentials(identifier.trim(), password);
+      if (!saved) {
+        setError("No se pudo activar la huella en este dispositivo.");
+        return;
+      }
+      const checked = await loginWithBiometricPrompt();
+      if (!checked) {
+        await clearBiometricCredentials();
+        setError("No se confirmó la huella biométrica.");
+        return;
+      }
+      setStatus({ available: true, hasSavedCredentials: true });
+      setPassword("");
+      setOpen(false);
+      onNotify({
+        title: "Huella configurada",
+        body: "Ya puede ingresar con su huella o biometría en este teléfono.",
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudieron verificar sus credenciales.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDisableBiometric = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await clearBiometricCredentials();
+      setStatus((prev) => ({ ...prev, hasSavedCredentials: false }));
+      setOpen(false);
+      onNotify({
+        title: "Huella desactivada",
+        body: "El ingreso biométrico se quitó de este dispositivo.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="card pin-teaser"
+        onClick={() => setOpen(true)}
+      >
+        <div>
+          <strong>
+            {status.hasSavedCredentials
+              ? "Huella biométrica activa"
+              : "Configurar ingreso con huella"}
+          </strong>
+          <small>
+            {status.hasSavedCredentials
+              ? "Toca para cambiar o desactivar"
+              : "Entra más rápido con tu huella"}
+          </small>
+        </div>
+        <span className="pin-teaser-action">
+          {status.hasSavedCredentials ? "Cambiar" : "Activar"}
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <form className="card pin-card" onSubmit={handleSaveBiometric} noValidate>
+      <div className="pin-card-head">
+        <strong>
+          {status.hasSavedCredentials
+            ? "Cambiar o quitar huella"
+            : "Activar ingreso con huella"}
+        </strong>
+        <button
+          type="button"
+          className="text-btn"
+          onClick={() => {
+            setOpen(false);
+            setError("");
+            setPassword("");
+          }}
+          disabled={saving}
+        >
+          Cerrar
+        </button>
+      </div>
+      <p className="field-hint">
+        Confirme su contraseña para vincular o actualizar la huella en este teléfono.
+      </p>
+      <input
+        className="text-input"
+        type="text"
+        placeholder="Correo o cédula (V-12345678)"
+        value={identifier}
+        disabled={saving}
+        onChange={(e) => {
+          setIdentifier(e.target.value);
+          if (error) setError("");
+        }}
+      />
+      <PasswordInput
+        value={password}
+        disabled={saving}
+        placeholder="Contraseña actual"
+        onChange={(val) => {
+          setPassword(val);
+          if (error) setError("");
+        }}
+      />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn btn--primary" disabled={saving}>
+        {saving
+          ? "Verificando..."
+          : status.hasSavedCredentials
+            ? "Actualizar huella"
+            : "Activar huella"}
+      </button>
+      {status.hasSavedCredentials && (
+        <button
+          type="button"
+          className="btn btn--soft"
+          disabled={saving}
+          onClick={() => void handleDisableBiometric()}
+        >
+          Desactivar huella
+        </button>
+      )}
+    </form>
+  );
+}
+
 function Home({
   patient,
   onBook,
@@ -2170,10 +2347,23 @@ function Home({
   onNotify: (notice: QueueNotice) => void;
   onLogout: () => void;
 }) {
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>(() => {
+    try {
+      const raw = localStorage.getItem(`sigmed_mobile_appts_v1:${patient.id}`);
+      return raw ? (JSON.parse(raw) as Appointment[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [practitioners, setPractitioners] = useState<Practitioner[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    try {
+      return !localStorage.getItem(`sigmed_mobile_appts_v1:${patient.id}`);
+    } catch {
+      return true;
+    }
+  });
   const [error, setError] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -2182,18 +2372,20 @@ function Home({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     setError("");
-    Promise.all([
-      api.appointments(patient.id),
-      api.facilities(),
-      isDemo ? api.practitioners() : Promise.resolve([]),
-    ])
-      .then(([appts, facs, docs]) => {
+    api
+      .appointments(patient.id)
+      .then((appts) => {
         if (!active) return;
         setAppointments(appts);
-        setFacilities(facs);
-        setPractitioners(docs);
+        try {
+          localStorage.setItem(
+            `sigmed_mobile_appts_v1:${patient.id}`,
+            JSON.stringify(appts),
+          );
+        } catch {
+          // Ignorar cuota de almacenamiento
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -2206,6 +2398,25 @@ function Home({
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    api
+      .facilities()
+      .then((facs) => {
+        if (active) setFacilities(facs);
+      })
+      .catch(() => {
+        // Las citas ya cargaron; ignorar fallo secundario de centros
+      });
+
+    if (isDemo) {
+      api
+        .practitioners()
+        .then((docs) => {
+          if (active) setPractitioners(docs);
+        })
+        .catch(() => {});
+    }
+
     return () => {
       active = false;
     };
@@ -2357,6 +2568,7 @@ function Home({
           )}
 
           {!IS_KIOSK && !isDemo && <KioskPinCard onNotify={onNotify} />}
+          {!IS_KIOSK && !isDemo && <BiometricSecurityCard onNotify={onNotify} />}
 
           {isDemo && (
             <button

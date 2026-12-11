@@ -2838,3 +2838,17 @@ select:focus-visible {
   flex-direction: column;
   gap: 0.5rem;
 }
+
+.slot-modal-card {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+@media (max-width: 420px) {
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+  .login-card {
+    padding: 1.25rem 1rem;
+  }
+}
