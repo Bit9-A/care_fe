@@ -878,29 +878,24 @@ body,
   white-space: nowrap;
 }
 
-.tv-card--zoom {
-  animation: tv-zoom-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+.tv-card--spotlight {
+  position: relative;
+  z-index: 2;
+  transform: scale(1.028);
+  border-color: #0079c2;
+  background: #ffffff;
+  box-shadow: 0 20px 44px -14px rgba(0, 121, 194, 0.35);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
 }
 
-.tv-card--zoom .tv-card__specialty {
-  font-size: clamp(1.5rem, 3.2vh, 2.3rem);
-}
-
-.tv-card--zoom .tv-card__token {
-  font-size: clamp(3.4rem, 9vh, 6rem);
-}
-
-.tv-card--zoom .tv-card__cedula {
-  font-size: clamp(1.6rem, 3.6vh, 2.6rem);
-}
-
-@keyframes tv-zoom-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.tv-card--dimmed {
+  opacity: 0.84;
+  transform: scale(0.985);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
 }

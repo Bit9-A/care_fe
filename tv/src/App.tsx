@@ -77,13 +77,14 @@ export function App() {
   const [recentCalls, setRecentCalls] = useState<
     Array<{ id: string; token: string; room: string; specialty: string; timeLabel: string }>
   >([]);
-  const [zoomMode, setZoomMode] = useState<boolean>(() => {
+  const [spotlightEnabled, setSpotlightEnabled] = useState<boolean>(() => {
     try {
-      return localStorage.getItem("sigmed_tv_zoom_mode") !== "false";
+      return localStorage.getItem("sigmed_tv_spotlight") !== "false";
     } catch {
       return true;
     }
   });
+  const [spotlightIdx, setSpotlightIdx] = useState(0);
 
   const etagRef = useRef<string | null>(null);
   const lastCallIdRef = useRef<string | null>(null);
@@ -227,7 +228,7 @@ export function App() {
   }, [showAdminPanel, creds?.screen.has_pin]);
 
   // Polling 2s con ETag + Heartbeat 30s
-  const panelsCount = zoomMode ? 1 : (snapshot?.layout.panels ?? 4);
+  const panelsCount = snapshot?.layout.panels ?? 4;
   const totalPages = Math.max(
     1,
     Math.ceil((snapshot?.specialties.length ?? 0) / panelsCount),
@@ -300,8 +301,9 @@ export function App() {
             if (prioSpecId) {
               const idx = res.data.specialties.findIndex((s) => s.id === prioSpecId);
               if (idx >= 0) {
-                const pCount = zoomMode ? 1 : (res.data.layout.panels || 4);
+                const pCount = res.data.layout.panels || 4;
                 setPageIndex(Math.floor(idx / pCount));
+                setSpotlightIdx(idx % pCount);
               }
             }
             if (soundEnabled) {
@@ -382,6 +384,19 @@ export function App() {
     const start = (pageIndex % totalPages) * panelsCount;
     return snapshot.specialties.slice(start, start + panelsCount);
   }, [snapshot, pageIndex, totalPages, panelsCount]);
+
+  // Secuencia de enfoque: agranda una tarjeta a la vez manteniendo las demás visibles
+  useEffect(() => {
+    if (!spotlightEnabled || !hasSnapshot || isPriority || visibleSpecialties.length <= 1) {
+      setSpotlightIdx(0);
+      return;
+    }
+    const stepMs = Math.max(4000, Math.round(rotationMs / Math.max(1, visibleSpecialties.length)));
+    const timer = window.setInterval(() => {
+      setSpotlightIdx((prev) => (prev + 1) % visibleSpecialties.length);
+    }, stepMs);
+    return () => window.clearInterval(timer);
+  }, [spotlightEnabled, hasSnapshot, isPriority, visibleSpecialties.length, rotationMs]);
 
   async function handleEnroll(e: React.FormEvent) {
     e.preventDefault();
@@ -541,22 +556,21 @@ export function App() {
               type="button"
               className="tv-sound-btn"
               onClick={() => {
-                const next = !zoomMode;
-                setZoomMode(next);
-                setPageIndex(0);
+                const next = !spotlightEnabled;
+                setSpotlightEnabled(next);
                 try {
-                  localStorage.setItem("sigmed_tv_zoom_mode", String(next));
+                  localStorage.setItem("sigmed_tv_spotlight", String(next));
                 } catch {
                   // Ignorar si localStorage falla
                 }
               }}
               title={
-                zoomMode
-                  ? "Cambiar a vista de grilla"
-                  : "Cambiar a zoom uno por uno"
+                spotlightEnabled
+                  ? "Desactivar secuencia de enfoque"
+                  : "Activar secuencia de enfoque"
               }
             >
-              {zoomMode ? "🔍 Zoom 1×1" : "⊞ Grilla"}
+              {spotlightEnabled ? "✨ Enfoque" : "⊞ Parejo"}
             </button>
             <button
               type="button"
@@ -608,7 +622,7 @@ export function App() {
 
         <main
           className={`tv-grid ${
-            zoomMode || snapshot?.layout.grid === "1x1"
+            snapshot?.layout.grid === "1x1"
               ? "tv-grid--1x1"
               : snapshot?.layout.grid === "2x1"
                 ? "tv-grid--2x1"
@@ -622,20 +636,30 @@ export function App() {
               </div>
             </section>
           ) : (
-            visibleSpecialties.map((spec) => {
+            visibleSpecialties.map((spec, cardIdx) => {
               const isPriorityCard = Boolean(
                 priority &&
                 ((priority.specialty_id && priority.specialty_id === spec.id) ||
                   (priority.specialty === spec.name &&
                     spec.now_calling?.token === priority.token)),
               );
+              const isSpotlightCard =
+                spotlightEnabled &&
+                visibleSpecialties.length > 1 &&
+                !isPriority &&
+                cardIdx === spotlightIdx % visibleSpecialties.length;
+              const isDimmedCard =
+                spotlightEnabled &&
+                visibleSpecialties.length > 1 &&
+                !isPriority &&
+                !isSpotlightCard;
               const docDisplay = spec.now_calling?.id_display || spec.now_calling?.id_masked;
               const showDocDisplay = Boolean(docDisplay && docDisplay !== "---");
 
               return (
                 <section
                   key={spec.id}
-                  className={`tv-card ${zoomMode ? "tv-card--zoom" : ""} ${isPriorityCard ? "tv-card--priority" : ""}`}
+                  className={`tv-card ${isSpotlightCard ? "tv-card--spotlight" : ""} ${isDimmedCard ? "tv-card--dimmed" : ""} ${isPriorityCard ? "tv-card--priority" : ""}`}
                 >
                   <div className="tv-card__top">
                     <div>
