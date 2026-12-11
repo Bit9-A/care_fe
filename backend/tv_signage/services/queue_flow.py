@@ -14,7 +14,7 @@ from django.utils import timezone
 from care.emr.models.healthcare_service import HealthcareService
 from care.emr.models.scheduling.booking import TokenBooking
 from care.emr.models.scheduling.schedule import SchedulableResource, Schedule
-from care.emr.models.scheduling.token import Token, TokenCategory, TokenQueue
+from care.emr.models.scheduling.token import Token, TokenCategory, TokenQueue, TokenSubQueue
 from care.emr.resources.scheduling.slot.spec import BookingStatusChoices
 from care.emr.resources.scheduling.token.spec import TokenStatusOptions
 from tv_signage.models import DisplaySpecialty, TvAuditLog, TvCallEvent, TvScreen
@@ -149,6 +149,32 @@ def resolve_category_for_resource(
     return category
 
 
+def ensure_default_subqueue_for_resource(
+    resource: SchedulableResource | None,
+) -> TokenSubQueue | None:
+    """Crea automáticamente un punto de servicio ('Consultorio 1' o ubicación) si no existe ninguno."""
+    if resource is None or resource.deleted:
+        return None
+    existing = TokenSubQueue.objects.filter(
+        facility_id=resource.facility_id,
+        resource_id=resource.id,
+        deleted=False,
+    ).first()
+    if existing is not None:
+        return existing
+    name = (
+        resource.location.name
+        if resource.location_id and resource.location and resource.location.name
+        else "Consultorio 1"
+    )
+    return TokenSubQueue.objects.create(
+        facility_id=resource.facility_id,
+        resource=resource,
+        name=name,
+        status="active",
+    )
+
+
 def ensure_token_for_checked_in_booking(booking: TokenBooking) -> Token | None:
     """D-52: si el check-in no tiene token asociado, lo genera y asocia en transacción."""
     if booking.token_id is not None:
@@ -168,6 +194,7 @@ def ensure_token_for_checked_in_booking(booking: TokenBooking) -> Token | None:
             return locked_booking.token
 
         category = resolve_category_for_resource(facility, resource, default_shorthand="GEN")
+        ensure_default_subqueue_for_resource(resource)
 
         queue, _ = TokenQueue.objects.get_or_create(
             facility=facility,

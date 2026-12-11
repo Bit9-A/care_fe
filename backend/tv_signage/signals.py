@@ -5,13 +5,16 @@ from django.dispatch import receiver
 
 from care.emr.models.encounter import Encounter
 from care.emr.models.scheduling.booking import TokenBooking
-from care.emr.models.scheduling.token import Token, TokenSubQueue
+from care.emr.models.scheduling.schedule import SchedulableResource
+from care.emr.models.scheduling.token import Token, TokenQueue, TokenSubQueue
 from tv_signage.models import DisplaySpecialty, TvScreen
 from tv_signage.services.queue_flow import (
     _invalidate_facility_snapshot_cache,
+    ensure_default_subqueue_for_resource,
     handle_booking_status_change,
     handle_encounter_completed,
     handle_walkin_token_change,
+    resolve_category_for_resource,
 )
 
 
@@ -126,6 +129,25 @@ def _on_screen_locations_changed(sender, instance: TvScreen, action: str, **kwar
 def _on_screen_resources_changed(sender, instance: TvScreen, action: str, **kwargs):
     if action in {"post_add", "post_remove", "post_clear"}:
         cache.delete(f"tv_snapshot:{instance.id}")
+
+
+@receiver(post_save, sender=SchedulableResource)
+def _on_resource_saved(sender, instance: SchedulableResource, created: bool, **kwargs):
+    if created and not instance.deleted:
+        def _provision():
+            ensure_default_subqueue_for_resource(instance)
+            if instance.facility_id:
+                resolve_category_for_resource(instance.facility, instance)
+
+        transaction.on_commit(_provision)
+
+
+@receiver(post_save, sender=TokenQueue)
+def _on_token_queue_saved(sender, instance: TokenQueue, created: bool, **kwargs):
+    if created and not instance.deleted and instance.resource_id:
+        transaction.on_commit(
+            lambda: ensure_default_subqueue_for_resource(instance.resource)
+        )
 
 
 @receiver(post_save, sender=TvScreen)
