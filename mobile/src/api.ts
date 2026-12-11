@@ -130,7 +130,9 @@ export interface ApiClient {
     page?: number;
     limit?: number;
     name?: string;
+    organization?: string;
   }) => Promise<{ results: Facility[]; count: number; hasMore: boolean }>;
+  municipalities: () => Promise<{ id: string; name: string }[]>;
   agendaFacilityIds: () => Promise<string[]>;
   facilitiesForService: (specialty: string) => Promise<Facility[]>;
   practitioners: (facilityId?: string) => Promise<Practitioner[]>;
@@ -759,6 +761,7 @@ const httpApi: ApiClient = {
     page?: number;
     limit?: number;
     name?: string;
+    organization?: string;
   }) {
     const page = Math.max(1, params?.page ?? 1);
     const limit = Math.max(1, Math.min(100, params?.limit ?? 24));
@@ -771,6 +774,9 @@ const httpApi: ApiClient = {
     if (query) {
       qs.set("name", query);
     }
+    if (params?.organization) {
+      qs.set("organization", params.organization);
+    }
 
     const res: {
       count?: number;
@@ -782,6 +788,52 @@ const httpApi: ApiClient = {
     const count = typeof res.count === "number" ? res.count : results.length;
     const hasMore = Boolean(res.next) || offset + results.length < count;
     return { results, count, hasMore };
+  },
+
+  async municipalities() {
+    const CACHE_KEY = "sigmed_mobile_municipalities_v1";
+    const CACHE_TTL_MS = 30 * 60_000;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          ts: number;
+          data: { id: string; name: string }[];
+        };
+        if (parsed?.data?.length && Date.now() - parsed.ts < CACHE_TTL_MS) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignorar caché corrupta
+    }
+
+    const res: {
+      results?: { id?: string; name?: string; description?: string }[];
+    } = await httpRequest(
+      "/govt/organization/?org_type=govt&level_cache=2&limit=50",
+      {},
+      false,
+    );
+    const list = (res.results ?? [])
+      .filter((o) => o.id && (o.description || o.name))
+      .map((o) => ({
+        id: String(o.id),
+        name: String(o.description || o.name)
+          .replace(/^Municipio\s+/i, "")
+          .trim(),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+
+    try {
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ ts: Date.now(), data: list }),
+      );
+    } catch {
+      // Ignorar
+    }
+    return list;
   },
 
   async agendaFacilityIds() {
@@ -1034,6 +1086,12 @@ const demoApi: ApiClient = {
       count: filtered.length,
       hasMore: start + results.length < filtered.length,
     };
+  },
+  async municipalities() {
+    return [
+      { id: "demo-sc", name: "San Cristóbal" },
+      { id: "demo-cardenas", name: "Cárdenas" },
+    ];
   },
   async agendaFacilityIds() {
     return demo.facilities().map((item) => item.id);

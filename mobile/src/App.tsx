@@ -2240,95 +2240,129 @@ function BiometricSecurityCard({
     return (
       <button
         type="button"
-        className="card pin-teaser"
+        className={`icon-btn ${status.hasSavedCredentials ? "icon-btn--accent" : ""}`}
         onClick={() => setOpen(true)}
+        aria-label={
+          status.hasSavedCredentials
+            ? "Cambiar o desactivar huella"
+            : "Configurar ingreso con huella"
+        }
+        title={
+          status.hasSavedCredentials
+            ? "Huella activa (toca para cambiar)"
+            : "Configurar huella"
+        }
       >
-        <div>
-          <strong>
-            {status.hasSavedCredentials
-              ? "Huella biométrica activa"
-              : "Configurar ingreso con huella"}
-          </strong>
-          <small>
-            {status.hasSavedCredentials
-              ? "Toca para cambiar o desactivar"
-              : "Entra más rápido con tu huella"}
-          </small>
-        </div>
-        <span className="pin-teaser-action">
-          {status.hasSavedCredentials ? "Cambiar" : "Activar"}
-        </span>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
+          <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+          <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
+          <path d="M2 12a10 10 0 0 1 18-6" />
+          <path d="M2 16h.01" />
+          <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+          <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
+          <path d="M8.65 22c.21-.66.45-1.32.57-2" />
+          <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+        </svg>
       </button>
     );
   }
 
   return (
-    <form className="card pin-card" onSubmit={handleSaveBiometric} noValidate>
-      <div className="pin-card-head">
-        <strong>
+    <div
+      className="slot-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="biometric-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) {
+          setOpen(false);
+          setError("");
+          setPassword("");
+        }
+      }}
+    >
+      <form
+        className="slot-modal-card"
+        onSubmit={handleSaveBiometric}
+        noValidate
+      >
+        <h3 id="biometric-modal-title">
           {status.hasSavedCredentials
-            ? "Cambiar o quitar huella"
+            ? "Huella biométrica"
             : "Activar ingreso con huella"}
-        </strong>
-        <button
-          type="button"
-          className="text-btn"
-          onClick={() => {
-            setOpen(false);
-            setError("");
-            setPassword("");
-          }}
-          disabled={saving}
-        >
-          Cerrar
-        </button>
-      </div>
-      <p className="field-hint">
-        Confirme su contraseña para vincular o actualizar la huella en este teléfono.
-      </p>
-      <input
-        className="text-input"
-        type="text"
-        placeholder="Correo o cédula (V-12345678)"
-        value={identifier}
-        disabled={saving}
-        onChange={(e) => {
-          setIdentifier(e.target.value);
-          if (error) setError("");
-        }}
-      />
-      <PasswordInput
-        value={password}
-        disabled={saving}
-        placeholder="Contraseña actual"
-        onChange={(val) => {
-          setPassword(val);
-          if (error) setError("");
-        }}
-      />
-      {error && (
-        <p className="error" role="alert">
-          {error}
+        </h3>
+        <p className="field-hint" style={{ margin: 0 }}>
+          Confirme su contraseña para vincular o actualizar la huella en este teléfono.
         </p>
-      )}
-      <button type="submit" className="btn btn--primary" disabled={saving}>
-        {saving
-          ? "Verificando..."
-          : status.hasSavedCredentials
-            ? "Actualizar huella"
-            : "Activar huella"}
-      </button>
-      {status.hasSavedCredentials && (
-        <button
-          type="button"
-          className="btn btn--soft"
+        <input
+          className="text-input"
+          type="text"
+          placeholder="Correo o cédula (V-12345678)"
+          value={identifier}
           disabled={saving}
-          onClick={() => void handleDisableBiometric()}
-        >
-          Desactivar huella
-        </button>
-      )}
-    </form>
+          onChange={(e) => {
+            setIdentifier(e.target.value);
+            if (error) setError("");
+          }}
+        />
+        <PasswordInput
+          value={password}
+          disabled={saving}
+          placeholder="Contraseña actual"
+          onChange={(val) => {
+            setPassword(val);
+            if (error) setError("");
+          }}
+        />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="slot-modal-actions">
+          <button type="submit" className="btn btn--primary" disabled={saving}>
+            {saving
+              ? "Verificando..."
+              : status.hasSavedCredentials
+                ? "Actualizar huella"
+                : "Activar huella"}
+          </button>
+          {status.hasSavedCredentials && (
+            <button
+              type="button"
+              className="btn btn--soft"
+              disabled={saving}
+              onClick={() => void handleDisableBiometric()}
+            >
+              Desactivar huella
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn--ghost"
+            disabled={saving}
+            onClick={() => {
+              setOpen(false);
+              setError("");
+              setPassword("");
+            }}
+          >
+            Cerrar
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -2490,6 +2524,7 @@ function Home({
       <header className="topbar">
         <Logo />
         <div className="topbar-actions">
+          {!IS_KIOSK && !isDemo && <BiometricSecurityCard onNotify={onNotify} />}
           <span className="patient-chip">{patient.name.split(" ")[0]}</span>
           <button
             type="button"
@@ -2568,7 +2603,6 @@ function Home({
           )}
 
           {!IS_KIOSK && !isDemo && <KioskPinCard onNotify={onNotify} />}
-          {!IS_KIOSK && !isDemo && <BiometricSecurityCard onNotify={onNotify} />}
 
           {isDemo && (
             <button
@@ -2960,9 +2994,14 @@ function Book({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [facilityQuery, setFacilityQuery] = useState("");
-  const [municipality, setMunicipality] = useState("");
+  const [selectedMunicipalityId, setSelectedMunicipalityId] = useState("");
+  const [municipalities, setMunicipalities] = useState<
+    { id: string; name: string }[]
+  >([]);
   const [agendaIds, setAgendaIds] = useState<Set<string>>(() => new Set());
   const [onlyAgenda, setOnlyAgenda] = useState(false);
+  const [sortNearest, setSortNearest] = useState(false);
+  const [locatingNearest, setLocatingNearest] = useState(false);
   const [facilityPage, setFacilityPage] = useState(1);
   const [facilityTotal, setFacilityTotal] = useState(0);
   const [hasMoreFacilities, setHasMoreFacilities] = useState(false);
@@ -2985,32 +3024,24 @@ function Book({
             : f,
         )
       : [...facilities];
-    return list.sort((a, b) => byAgenda(a, b));
-  }, [facilities, agendaIds, userCoords]);
-
-  const municipalities = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of facilitiesWithMeta) {
-      const name = municipalityOf(item.address);
-      if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
-      .map(([name, count]) => ({ name, count }));
-  }, [facilitiesWithMeta]);
+    return list.sort((a, b) => {
+      if (sortNearest && userCoords) {
+        const da = a.distanceKm ?? Number.POSITIVE_INFINITY;
+        const db = b.distanceKm ?? Number.POSITIVE_INFINITY;
+        if (da !== db) return da - db;
+      }
+      return byAgenda(a, b);
+    });
+  }, [facilities, agendaIds, userCoords, sortNearest]);
 
   const filteredFacilities = useMemo(() => {
     const needle = normalizeText(facilityQuery.trim());
     return facilitiesWithMeta.filter((item) => {
       if (onlyAgenda && !agendaIds.has(item.id)) return false;
-      if (municipality && municipalityOf(item.address) !== municipality) {
-        return false;
-      }
       if (!needle) return true;
       return normalizeText(`${item.name} ${item.address}`).includes(needle);
     });
-  }, [facilitiesWithMeta, facilityQuery, municipality, onlyAgenda, agendaIds]);
+  }, [facilitiesWithMeta, facilityQuery, onlyAgenda, agendaIds]);
 
   useEffect(() => {
     let active = true;
@@ -3018,6 +3049,12 @@ function Book({
       .agendaFacilityIds()
       .then((agenda) => {
         if (active) setAgendaIds(new Set(agenda));
+      })
+      .catch(() => {});
+    api
+      .municipalities()
+      .then((list) => {
+        if (active) setMunicipalities(list);
       })
       .catch(() => {});
     getCurrentLocation()
@@ -3036,7 +3073,12 @@ function Book({
     setError("");
     const timer = window.setTimeout(() => {
       api
-        .facilitiesPage({ page: 1, limit: 24, name: facilityQuery })
+        .facilitiesPage({
+          page: 1,
+          limit: 24,
+          name: facilityQuery,
+          organization: selectedMunicipalityId || undefined,
+        })
         .then((res) => {
           if (!active) return;
           const unique = dedupeFacilities(res.results);
@@ -3061,7 +3103,26 @@ function Book({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [facilityQuery]);
+  }, [facilityQuery, selectedMunicipalityId]);
+
+  const handleNearestClick = async () => {
+    if (sortNearest) {
+      setSortNearest(false);
+      return;
+    }
+    setLocatingNearest(true);
+    try {
+      const coords = userCoords ?? (await getCurrentLocation());
+      if (!coords) {
+        setError("No se pudo obtener su ubicación. Verifique los permisos de GPS.");
+        return;
+      }
+      setUserCoords(coords);
+      setSortNearest(true);
+    } finally {
+      setLocatingNearest(false);
+    }
+  };
 
   const loadMoreFacilities = async () => {
     if (loadingMoreFacilities || !hasMoreFacilities) return;
@@ -3072,6 +3133,7 @@ function Book({
         page: nextPage,
         limit: 24,
         name: facilityQuery,
+        organization: selectedMunicipalityId || undefined,
       });
       setFacilities((prev) => dedupeFacilities([...prev, ...res.results]));
       setFacilityPage(nextPage);
@@ -3290,7 +3352,7 @@ function Book({
               <div
                 className="filter-chips"
                 role="group"
-                aria-label="Filtrar por agenda"
+                aria-label="Filtros de establecimientos"
               >
                 <button
                   type="button"
@@ -3300,34 +3362,30 @@ function Book({
                   Con agenda (
                   {facilities.filter((item) => agendaIds.has(item.id)).length})
                 </button>
+                <button
+                  type="button"
+                  className={`chip ${sortNearest ? "chip--on" : ""}`}
+                  disabled={locatingNearest}
+                  onClick={() => void handleNearestClick()}
+                >
+                  {locatingNearest ? "Ubicando..." : "Más cercanos"}
+                </button>
               </div>
 
               {municipalities.length > 0 && (
-                <div
-                  className="filter-chips"
-                  role="group"
+                <select
                   aria-label="Filtrar por municipio"
+                  className="text-input"
+                  value={selectedMunicipalityId}
+                  onChange={(e) => setSelectedMunicipalityId(e.target.value)}
                 >
-                  <button
-                    type="button"
-                    className={`chip ${municipality === "" ? "chip--on" : ""}`}
-                    onClick={() => setMunicipality("")}
-                  >
-                    Todos
-                  </button>
+                  <option value="">Todos los municipios</option>
                   {municipalities.map((item) => (
-                    <button
-                      key={item.name}
-                      type="button"
-                      className={`chip ${
-                        municipality === item.name ? "chip--on" : ""
-                      }`}
-                      onClick={() => setMunicipality(item.name)}
-                    >
+                    <option key={item.id} value={item.id}>
                       {item.name}
-                    </button>
+                    </option>
                   ))}
-                </div>
+                </select>
               )}
 
               <p className="results-count" aria-live="polite">
@@ -3368,8 +3426,9 @@ function Book({
                 className="btn btn--soft"
                 onClick={() => {
                   setFacilityQuery("");
-                  setMunicipality("");
+                  setSelectedMunicipalityId("");
                   setOnlyAgenda(false);
+                  setSortNearest(false);
                 }}
               >
                 Limpiar filtros
