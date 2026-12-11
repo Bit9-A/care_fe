@@ -1989,7 +1989,10 @@ function AppointmentCard({
       <div className="appt-side">
         {appointment.status === "booked" && isToday(appointment.startsAt) ? (
           <span className="badge badge--accent">
-            {appointment.tokenNumber ? `Turno ${appointment.tokenNumber}` : "Hoy"}
+            {appointment.tokenCode ??
+              (appointment.tokenNumber
+                ? `Turno ${appointment.tokenNumber}`
+                : "Hoy")}
           </span>
         ) : cancelled ? (
           <span className="badge badge--muted">Cancelada</span>
@@ -2401,6 +2404,7 @@ function Home({
   const [error, setError] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [showTurnModal, setShowTurnModal] = useState(false);
   const token = useQueuePosition(patient.id, onNotify);
   const [demoStep, setDemoStep] = useState(0);
 
@@ -2555,20 +2559,24 @@ function Home({
           </section>
 
           {token && (
-            <section className="token-card">
+            <button
+              type="button"
+              className="token-card token-card--btn"
+              onClick={() => setShowTurnModal(true)}
+            >
               <div>
-                <p>Su turno de hoy</p>
-                <strong>{token.number}</strong>
+                <p>Su turno · {token.specialty || "Consulta médica"}</p>
+                <strong>{token.code}</strong>
               </div>
               <div className="token-meta">
-                <span>Esperando</span>
+                <span>Ver turno</span>
                 <small>
                   {token.ahead === 0
                     ? "Es el próximo"
                     : `${token.ahead} personas antes`}
                 </small>
               </div>
-            </section>
+            </button>
           )}
 
           {pendingConfirmation && (
@@ -2719,6 +2727,96 @@ function Home({
           )}
         </section>
       </div>
+
+      {showTurnModal && token && (
+        <div
+          className="slot-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="turn-modal-title"
+          onClick={() => setShowTurnModal(false)}
+        >
+          <div
+            className="slot-modal-card turn-modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="slot-modal-eyebrow">Su turno de hoy</span>
+            <h2 id="turn-modal-title" className="turn-modal-code">
+              {token.code}
+            </h2>
+            <p className="slot-modal-subtitle">
+              {token.specialty || "Consulta médica"} ·{" "}
+              {token.ahead === 0
+                ? "Es el próximo"
+                : `${token.ahead} personas antes`}
+            </p>
+
+            <div className="turn-modal-qr">
+              <QRCodeSVG
+                value={JSON.stringify({
+                  cita: token.appointmentId,
+                  turno: token.number,
+                  codigo: token.code,
+                  paciente: patient.name,
+                  centro: token.facilityId,
+                  especialidad: token.specialty,
+                  inicio: token.startsAt,
+                })}
+                size={180}
+                level="M"
+                bgColor="#ffffff"
+                fgColor="#03254c"
+              />
+            </div>
+
+            <div className="slot-modal-summary">
+              {token.practitionerName && (
+                <div className="slot-modal-row">
+                  <span>Profesional</span>
+                  <strong>{token.practitionerName}</strong>
+                </div>
+              )}
+              {token.facilityName && (
+                <div className="slot-modal-row">
+                  <span>Establecimiento</span>
+                  <strong>{token.facilityName}</strong>
+                </div>
+              )}
+              {token.startsAt && (
+                <div className="slot-modal-row">
+                  <span>Hora</span>
+                  <strong>{time(token.startsAt)}</strong>
+                </div>
+              )}
+            </div>
+
+            <div className="slot-modal-actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setShowTurnModal(false)}
+              >
+                Cerrar
+              </button>
+              {token.appointmentId && (
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => {
+                    const matched = appointments.find(
+                      (a) => a.id === token.appointmentId,
+                    );
+                    setShowTurnModal(false);
+                    if (matched) onOpen(matched);
+                  }}
+                >
+                  Ver cita completa
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
@@ -3833,6 +3931,7 @@ function Detail({
         especialidad: specialty,
         inicio: appointment.startsAt,
         turno: appointment.tokenNumber,
+        codigo: appointment.tokenCode ?? undefined,
       }),
     [appointment, patient.name, specialty],
   );
@@ -3916,7 +4015,11 @@ function Detail({
           </p>
           <span className="qr-code-id">
             Código: {appointment.id.slice(0, 8).toUpperCase()}
-            {appointment.tokenNumber ? ` · Turno ${appointment.tokenNumber}` : ""}
+            {appointment.tokenCode
+              ? ` · ${appointment.tokenCode}`
+              : appointment.tokenNumber
+                ? ` · Turno ${appointment.tokenNumber}`
+                : ""}
           </span>
         </section>
       )}

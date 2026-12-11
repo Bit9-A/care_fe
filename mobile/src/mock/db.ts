@@ -46,17 +46,28 @@ export interface DemoAppointment {
   patientId: string;
   practitionerId: string;
   facilityId: string;
+  facilityName?: string;
+  practitionerName?: string;
+  practitionerSpecialty?: string;
   slotId: string;
   startsAt: string;
   endsAt: string;
   status: "booked" | "cancelled" | "fulfilled";
   tokenNumber: number | null;
+  tokenCode?: string | null;
   attendanceConfirmed?: boolean;
   attendanceConfirmedAt?: string;
 }
 
 export interface DemoToken {
   number: number;
+  code: string;
+  specialty?: string;
+  appointmentId?: string;
+  facilityId?: string;
+  facilityName?: string;
+  practitionerName?: string;
+  startsAt?: string;
   status: "waiting" | "called";
   ahead: number;
 }
@@ -443,6 +454,19 @@ export const demo = {
         a.tokenNumber! < appointment.tokenNumber! &&
         sameDay(new Date(a.startsAt), today),
     ).length;
-    return { number: appointment.tokenNumber, status: "waiting", ahead };
+    return {
+      number: appointment.tokenNumber,
+      code:
+        appointment.tokenCode ??
+        `TUR-${String(appointment.tokenNumber).padStart(3, "0")}`,
+      specialty: appointment.practitionerSpecialty,
+      appointmentId: appointment.id,
+      facilityId: appointment.facilityId,
+      facilityName: appointment.facilityName,
+      practitionerName: appointment.practitionerName,
+      startsAt: appointment.startsAt,
+      status: "waiting",
+      ahead,
+    };
   },
 };

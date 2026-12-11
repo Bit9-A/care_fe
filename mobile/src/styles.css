@@ -2858,3 +2858,44 @@ select:focus-visible {
   color: #0076be;
   border-color: rgba(0, 163, 255, 0.45);
 }
+
+.token-card--btn {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  padding: 14px 16px;
+  font: inherit;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.token-card--btn:active {
+  transform: scale(0.99);
+}
+
+.token-card--btn strong {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.turn-modal-card {
+  text-align: center;
+}
+
+.turn-modal-code {
+  margin: 4px 0 6px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--brand-solid);
+}
+
+.turn-modal-qr {
+  display: inline-flex;
+  padding: 12px;
+  margin: 10px auto 14px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 24px -18px rgba(3, 37, 76, 0.35);
+}

@@ -56,12 +56,20 @@ export interface Appointment {
   endsAt: string;
   status: "booked" | "cancelled" | "fulfilled";
   tokenNumber: number | null;
+  tokenCode?: string | null;
   attendanceConfirmed?: boolean;
   attendanceConfirmedAt?: string;
 }
 
 export interface Token {
   number: number;
+  code: string;
+  specialty?: string;
+  appointmentId?: string;
+  facilityId?: string;
+  facilityName?: string;
+  practitionerName?: string;
+  startsAt?: string;
   status: "waiting" | "called";
   ahead: number;
 }
@@ -399,6 +407,18 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
       : token?.number != null && !Number.isNaN(Number(token.number))
         ? Number(token.number)
         : null;
+  const tokenCategory = (token?.category ?? null) as Record<
+    string,
+    unknown
+  > | null;
+  const tokenShorthand =
+    typeof tokenCategory?.shorthand === "string"
+      ? tokenCategory.shorthand.trim()
+      : "";
+  const tokenCode =
+    tokenNum != null
+      ? `${tokenShorthand || "TUR"}-${String(tokenNum).padStart(3, "0")}`
+      : null;
 
   return {
     id,
@@ -408,6 +428,7 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
       practitionerName || String(resource.username ?? "Profesional asignado"),
     practitionerSpecialty:
       (typeof resource.qualification === "string" && resource.qualification) ||
+      (typeof tokenCategory?.name === "string" && tokenCategory.name) ||
       "Consulta médica",
     facilityId: String(facility.id ?? ""),
     facilityName: String(facility.name ?? "Establecimiento"),
@@ -417,6 +438,7 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
     endsAt: String(slot.end_datetime ?? new Date().toISOString()),
     status,
     tokenNumber: tokenNum,
+    tokenCode,
     attendanceConfirmed: isCheckedInOnServer || Boolean(confirmedMap[id]),
     attendanceConfirmedAt:
       confirmedMap[id] ??
@@ -1015,6 +1037,15 @@ const httpApi: ApiClient = {
     if (!todayAppt?.tokenNumber) return null;
     return {
       number: todayAppt.tokenNumber,
+      code:
+        todayAppt.tokenCode ??
+        `TUR-${String(todayAppt.tokenNumber).padStart(3, "0")}`,
+      specialty: todayAppt.practitionerSpecialty,
+      appointmentId: todayAppt.id,
+      facilityId: todayAppt.facilityId,
+      facilityName: todayAppt.facilityName,
+      practitionerName: todayAppt.practitionerName,
+      startsAt: todayAppt.startsAt,
       status: "waiting",
       ahead: 0,
     };
