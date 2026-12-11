@@ -17,7 +17,7 @@ from care.emr.models.scheduling.schedule import SchedulableResource, Schedule
 from care.emr.models.scheduling.token import Token, TokenCategory, TokenQueue, TokenSubQueue
 from care.emr.resources.scheduling.slot.spec import BookingStatusChoices
 from care.emr.resources.scheduling.token.spec import TokenStatusOptions
-from tv_signage.models import DisplaySpecialty, TvAuditLog, TvCallEvent, TvScreen
+from tv_signage.models import DisplaySpecialty, TvAuditLog, TvCallEvent, TvPlaylistVideo, TvScreen
 from tv_signage.services.masking import (
     format_patient_short_name,
     get_patient_cedula,
@@ -1134,6 +1134,14 @@ def build_screen_snapshot(screen: TvScreen) -> tuple[dict, str]:
 
     grid, panels, pages = _compute_adaptive_layout(screen, len(specialties_payload))
 
+    playlist_videos = list(
+        TvPlaylistVideo.objects.filter(
+            facility_id=facility_id,
+            is_active=True,
+            status=TvPlaylistVideo.STATUS_READY,
+        ).order_by("display_order", "created_at")
+    )
+
     core_data = {
         "screen": {"code": screen.code, "name": screen.name},
         "layout": {
@@ -1172,6 +1180,16 @@ def build_screen_snapshot(screen: TvScreen) -> tuple[dict, str]:
             "playlist_id": screen.video_playlist_id,
             "muted": True,
             "fallback": screen.video_fallback,
+            "playlist": [
+                {
+                    "id": str(v.id),
+                    "title": v.title,
+                    "url": v.video_file.url if v.video_file else "",
+                    "duration_s": v.duration_seconds,
+                }
+                for v in playlist_videos
+                if v.video_file
+            ],
         },
     }
 

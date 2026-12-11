@@ -263,3 +263,44 @@ class TvPairingSession(models.Model):
 
     def __str__(self) -> str:
         return f"Pairing({self.id})"
+
+
+class TvPlaylistVideo(models.Model):
+    """Videos institucionales/educativos para la programación de sala de espera."""
+
+    STATUS_CONVERTING = "converting"
+    STATUS_READY = "ready"
+    STATUS_FAILED = "failed"
+    STATUS_CHOICES = [
+        (STATUS_CONVERTING, "Convirtiendo a WebM"),
+        (STATUS_READY, "Listo"),
+        (STATUS_FAILED, "Error"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    facility = models.ForeignKey(
+        "facility.Facility",
+        on_delete=models.CASCADE,
+        related_name="tv_playlist_videos",
+    )
+    title = models.CharField(max_length=160)
+    video_file = models.FileField(upload_to="tv_videos/")
+    original_filename = models.CharField(max_length=255, blank=True, default="")
+    duration_seconds = models.PositiveIntegerField(default=0)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_CONVERTING,
+    )
+    error_message = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["display_order", "created_at"]
+        verbose_name = "Video de programación TV"
+        verbose_name_plural = "Videos de programación TV"
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.status})"

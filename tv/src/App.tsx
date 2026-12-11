@@ -78,6 +78,7 @@ export function App() {
     Array<{ id: string; token: string; room: string; specialty: string; timeLabel: string }>
   >([]);
   const [changedSpecId, setChangedSpecId] = useState<string | null>(null);
+  const [videoIdx, setVideoIdx] = useState(0);
 
   const etagRef = useRef<string | null>(null);
   const lastCallIdRef = useRef<string | null>(null);
@@ -551,24 +552,70 @@ export function App() {
   }
 
   const priority = snapshot?.priority;
-  const resolvedVideoUrl =
-    VIDEO_URL ||
-    (snapshot?.video.fallback
-      ? `/${snapshot.video.fallback.replace(/^\//, "")}`
-      : "");
+  const playlist = snapshot?.video.playlist ?? [];
+  const currentPlaylistItem =
+    playlist.length > 0 ? playlist[videoIdx % playlist.length] : null;
+  const apiOrigin = (
+    (import.meta.env.VITE_API_BASE_URL as string | undefined) || ""
+  ).replace(/\/$/, "");
+  const resolvedVideoUrl = currentPlaylistItem?.url
+    ? currentPlaylistItem.url.startsWith("http")
+      ? currentPlaylistItem.url
+      : `${apiOrigin}${currentPlaylistItem.url.startsWith("/") ? "" : "/"}${currentPlaylistItem.url}`
+    : VIDEO_URL ||
+      (snapshot?.video.fallback
+        ? `/${snapshot.video.fallback.replace(/^\//, "")}`
+        : "");
+  const showProgramOverlay =
+    isIdleVideo &&
+    Boolean(resolvedVideoUrl) &&
+    !isPriority &&
+    changedSpecId === null;
 
   return (
     <>
-      <div className="tv-shell">
+      <div className={`tv-shell ${showProgramOverlay ? "tv-shell--dimmed" : ""}`}>
         {resolvedVideoUrl && (
-          <video
-            className={`tv-video-bg ${isIdleVideo ? "tv-video-bg--visible" : ""}`}
-            src={resolvedVideoUrl}
-            autoPlay
-            loop
-            muted
-            playsInline
-          />
+          <div
+            className={`tv-program-layer ${
+              showProgramOverlay ? "tv-program-layer--active" : ""
+            }`}
+            aria-hidden={!showProgramOverlay}
+          >
+            <video
+              key={resolvedVideoUrl}
+              className="tv-program-video"
+              src={resolvedVideoUrl}
+              autoPlay
+              loop={playlist.length <= 1}
+              muted={!soundEnabled || !audioUnlocked || !showProgramOverlay}
+              playsInline
+              onEnded={() => {
+                if (playlist.length > 1) {
+                  setVideoIdx((prev) => (prev + 1) % playlist.length);
+                }
+              }}
+            />
+            <div className="tv-program-hud">
+              <div className="tv-program-hud__left">
+                <span className="tv-program-hud__badge">SIGMED TV</span>
+                <span className="tv-program-hud__title">
+                  {currentPlaylistItem?.title || "Programación institucional"}
+                </span>
+              </div>
+              <div className="tv-program-hud__turns">
+                {(snapshot?.specialties ?? [])
+                  .filter((s) => s.now_calling)
+                  .slice(0, 3)
+                  .map((s) => (
+                    <span key={s.id} className="tv-program-hud__turn-chip">
+                      <strong>{s.now_calling!.token}</strong> · {s.name}
+                    </span>
+                  ))}
+                <span className="tv-program-hud__clock">{formatClock(clock)}</span>
+              </div>
+            </div>
+          </div>
         )}
 
         <header className="tv-header">

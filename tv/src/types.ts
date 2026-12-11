@@ -77,5 +77,11 @@ export interface TvSnapshot {
     playlist_id: string;
     muted: boolean;
     fallback: string;
+    playlist?: Array<{
+      id: string;
+      title: string;
+      url: string;
+      duration_s: number;
+    }>;
   };
 }

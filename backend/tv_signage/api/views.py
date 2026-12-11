@@ -1,10 +1,13 @@
 import uuid
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from django.conf import settings
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,7 +18,7 @@ from care.emr.models.scheduling.schedule import SchedulableResource
 from care.emr.models.scheduling.token import TokenQueue, TokenSubQueue
 from care.facility.models.facility import Facility
 from tv_signage.auth import DeviceAuthentication, DevicePrincipal
-from tv_signage.models import DisplaySpecialty, TvAuditLog, TvScreen
+from tv_signage.models import DisplaySpecialty, TvAuditLog, TvPlaylistVideo, TvScreen
 from tv_signage.services.enrollment import (
     EnrollmentError,
     claim_qr_pairing_session,
@@ -27,7 +30,12 @@ from tv_signage.services.enrollment import (
     revoke_screen_device,
     verify_screen_pin,
 )
-from tv_signage.services.queue_flow import build_screen_snapshot, call_next_for_resource
+from tv_signage.services.queue_flow import (
+    _invalidate_facility_snapshot_cache,
+    build_screen_snapshot,
+    call_next_for_resource,
+)
+from tv_signage.services.video_converter import enqueue_webm_conversion
 
 MVP_MAX_PANELS = 4
 
@@ -661,3 +669,105 @@ class AdminFacilityOptionsView(APIView):
                 ],
             }
         )
+
+
+def _serialize_playlist_video(v: TvPlaylistVideo) -> dict:
+    return {
+        "id": str(v.id),
+        "title": v.title,
+        "original_filename": v.original_filename,
+        "url": v.video_file.url if v.video_file else "",
+        "duration_seconds": v.duration_seconds,
+        "display_order": v.display_order,
+        "is_active": v.is_active,
+        "status": v.status,
+        "error_message": v.error_message,
+        "created_at": v.created_at.isoformat(),
+    }
+
+
+class AdminFacilityVideosView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request, facility_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+        videos = TvPlaylistVideo.objects.filter(facility=facility).order_by(
+            "display_order", "created_at"
+        )
+        return Response({"results": [_serialize_playlist_video(v) for v in videos]})
+
+    def post(self, request, facility_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+
+        upload = request.FILES.get("file")
+        if not upload:
+            return Response(
+                {"detail": "Debe adjuntar un archivo de video."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        orig_name = Path(upload.name or "video.mp4").name
+        title = (request.data.get("title") or "").strip() or Path(orig_name).stem[:120]
+        ext = Path(orig_name).suffix.lower() or ".mp4"
+        next_order = TvPlaylistVideo.objects.filter(facility=facility).count()
+
+        video = TvPlaylistVideo.objects.create(
+            facility=facility,
+            title=title[:160],
+            original_filename=orig_name[:255],
+            display_order=next_order,
+            is_active=True,
+            status=TvPlaylistVideo.STATUS_CONVERTING,
+        )
+
+        media_root = Path(getattr(settings, "MEDIA_ROOT", "/tmp"))
+        raw_dir = media_root / "tv_videos" / str(facility.id)
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        raw_path = raw_dir / f"raw_{video.id}{ext}"
+        with open(raw_path, "wb") as dest:
+            for chunk in upload.chunks():
+                dest.write(chunk)
+
+        enqueue_webm_conversion(video, str(raw_path))
+        return Response(_serialize_playlist_video(video), status=status.HTTP_201_CREATED)
+
+
+class AdminFacilityVideoDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, facility_id, video_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+        video = get_object_or_404(TvPlaylistVideo, pk=video_id, facility=facility)
+
+        update_fields: list[str] = []
+        if "title" in request.data:
+            video.title = str(request.data.get("title") or "").strip()[:160] or video.title
+            update_fields.append("title")
+        if "is_active" in request.data:
+            video.is_active = bool(request.data.get("is_active"))
+            update_fields.append("is_active")
+        if "display_order" in request.data:
+            video.display_order = max(0, int(request.data.get("display_order") or 0))
+            update_fields.append("display_order")
+        if update_fields:
+            video.save(update_fields=update_fields)
+            _invalidate_facility_snapshot_cache(facility.id)
+        return Response(_serialize_playlist_video(video))
+
+    def delete(self, request, facility_id, video_id):
+        facility = get_object_or_404(Facility, external_id=facility_id)
+        if not _user_can_manage_facility(request.user, facility):
+            return Response({"detail": "Sin permisos"}, status=status.HTTP_403_FORBIDDEN)
+        video = get_object_or_404(TvPlaylistVideo, pk=video_id, facility=facility)
+        if video.video_file:
+            video.video_file.delete(save=False)
+        video.delete()
+        _invalidate_facility_snapshot_cache(facility.id)
+        return Response(status=status.HTTP_204_NO_CONTENT)

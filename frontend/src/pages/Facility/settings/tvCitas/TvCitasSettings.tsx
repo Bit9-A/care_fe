@@ -5,10 +5,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Film,
   KeyRound,
   Plus,
   Search,
+  Trash2,
   Tv,
+  Upload,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -101,6 +104,19 @@ interface FacilityTvOptionsResponse {
   specialties: FacilitySpecialtyItem[];
   locations: FacilityLocationOption[];
   resources: FacilityResourceOption[];
+}
+
+interface TvPlaylistVideoItem {
+  id: string;
+  title: string;
+  original_filename: string;
+  url: string;
+  duration_seconds: number;
+  display_order: number;
+  is_active: boolean;
+  status: "converting" | "ready" | "failed";
+  error_message: string;
+  created_at: string;
 }
 
 interface SearchOption {
@@ -312,6 +328,26 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
   const [newResourceIds, setNewResourceIds] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
 
+  // Programación de videos (WebM)
+  const [videos, setVideos] = useState<TvPlaylistVideoItem[]>([]);
+  const [videoTitle, setVideoTitle] = useState("");
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const videoFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadVideos = useCallback(async () => {
+    try {
+      const res = await tvApiRequest<{ results: TvPlaylistVideoItem[] }>(
+        `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/videos/`,
+        { method: "GET" },
+      );
+      if (res.data?.results) {
+        setVideos(res.data.results);
+      }
+    } catch {
+      // Silenciar si aún no hay videos
+    }
+  }, [facilityId]);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -348,7 +384,86 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
 
   useEffect(() => {
     void loadData();
-  }, [loadData]);
+    void loadVideos();
+  }, [loadData, loadVideos]);
+
+  useEffect(() => {
+    if (!videos.some((v) => v.status === "converting")) return;
+    const timer = window.setInterval(() => {
+      void loadVideos();
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [videos, loadVideos]);
+
+  const handleUploadVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const file = videoFileInputRef.current?.files?.[0];
+    if (!file) {
+      toast.error("Selecciona un archivo de video para subir.");
+      return;
+    }
+    setUploadingVideo(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      if (videoTitle.trim()) {
+        formData.append("title", videoTitle.trim());
+      }
+      const token = localStorage.getItem(LocalStorageKeys.accessToken);
+      const res = await fetch(
+        `${careConfig.apiUrl}/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/videos/`,
+        {
+          method: "POST",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          body: formData,
+        },
+      );
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      toast.success("Video subido. Convirtiendo a WebM en segundo plano...");
+      setVideoTitle("");
+      if (videoFileInputRef.current) videoFileInputRef.current.value = "";
+      await loadVideos();
+    } catch {
+      toast.error("No se pudo subir el video.");
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
+  const handleToggleVideoActive = async (video: TvPlaylistVideoItem) => {
+    try {
+      await tvApiRequest(
+        `/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/videos/${video.id}/`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ is_active: !video.is_active }),
+        },
+      );
+      await loadVideos();
+    } catch {
+      toast.error("No se pudo actualizar el estado del video.");
+    }
+  };
+
+  const handleDeleteVideo = async (videoId: string) => {
+    try {
+      const token = localStorage.getItem(LocalStorageKeys.accessToken);
+      const res = await fetch(
+        `${careConfig.apiUrl}/api/tv_signage/v1/admin/tv-citas/facilities/${facilityId}/videos/${videoId}/`,
+        {
+          method: "DELETE",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      toast.success("Video eliminado.");
+      await loadVideos();
+    } catch {
+      toast.error("No se pudo eliminar el video.");
+    }
+  };
 
   const queueOptions = useMemo<SearchOption[]>(
     () =>
@@ -786,6 +901,118 @@ export function TvCitasSettings({ facilityId }: { facilityId: string }) {
             )}
           </div>
         )}
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Film className="size-4 text-sky-600" />
+              Programación de videos para sala de espera (WebM)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-xs text-slate-600">
+              Los videos subidos se convierten automáticamente a formato{" "}
+              <strong>WebM</strong> y se reproducen en secuencia cuando la TV
+              está en espera. Si llega un nuevo turno, la pantalla cambia de
+              forma suave para mostrarlo.
+            </p>
+            <form
+              onSubmit={handleUploadVideo}
+              className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1 space-y-1">
+                <Label className="text-xs text-slate-600">
+                  Título (opcional)
+                </Label>
+                <Input
+                  placeholder="Ej. Prevención dengue / Horarios de atención"
+                  value={videoTitle}
+                  onChange={(e) => setVideoTitle(e.target.value)}
+                />
+              </div>
+              <div className="flex-1 space-y-1">
+                <Label className="text-xs text-slate-600">
+                  Archivo de video (MP4, MOV, WebM...)
+                </Label>
+                <Input
+                  ref={videoFileInputRef}
+                  type="file"
+                  accept="video/*"
+                />
+              </div>
+              <Button type="submit" disabled={uploadingVideo}>
+                <Upload className="mr-1.5 size-4" />
+                {uploadingVideo ? "Subiendo..." : "Subir video"}
+              </Button>
+            </form>
+
+            {videos.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Aún no hay videos cargados para esta sede.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                {videos.map((video) => (
+                  <div
+                    key={video.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-medium text-slate-900">
+                          {video.title}
+                        </span>
+                        <Badge
+                          variant={
+                            video.status === "ready"
+                              ? "primary"
+                              : video.status === "converting"
+                                ? "secondary"
+                                : "destructive"
+                          }
+                        >
+                          {video.status === "ready"
+                            ? "Listo (WebM)"
+                            : video.status === "converting"
+                              ? "Convirtiendo a WebM..."
+                              : "Error"}
+                        </Badge>
+                        {!video.is_active && (
+                          <Badge variant="outline">Pausado</Badge>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {video.original_filename}
+                        {video.duration_seconds > 0
+                          ? ` · ${video.duration_seconds}s`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleToggleVideoActive(video)}
+                      >
+                        {video.is_active ? "Pausar" : "Activar"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-red-600 hover:text-red-700"
+                        onClick={() => void handleDeleteVideo(video.id)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Modal de detalle y configuración completa de la pantalla */}

@@ -5,6 +5,8 @@ from tv_signage.api.views import (
     AdminFacilityOptionsView,
     AdminFacilitySpecialtiesView,
     AdminFacilitySpecialtyDetailView,
+    AdminFacilityVideoDetailView,
+    AdminFacilityVideosView,
     AdminScreenDetailView,
     AdminScreenLinkCodeView,
     AdminScreenPairQrView,
@@ -61,6 +63,16 @@ urlpatterns = [
         "v1/admin/tv-citas/facilities/<uuid:facility_id>/options/",
         AdminFacilityOptionsView.as_view(),
         name="tv-admin-facility-options",
+    ),
+    path(
+        "v1/admin/tv-citas/facilities/<uuid:facility_id>/videos/",
+        AdminFacilityVideosView.as_view(),
+        name="tv-admin-facility-videos",
+    ),
+    path(
+        "v1/admin/tv-citas/facilities/<uuid:facility_id>/videos/<uuid:video_id>/",
+        AdminFacilityVideoDetailView.as_view(),
+        name="tv-admin-facility-video-detail",
     ),
     path(
         "v1/admin/tv-citas/screens/",
