@@ -610,9 +610,13 @@ const httpApi: ApiClient = {
 
   async registerPatient(input: RegisterPatientInput) {
     const orgsRes = await httpRequest<{
-      results?: Record<string, unknown>[];
-    }>("/govt/organization/?limit=1", {}, false);
-    const orgId = orgsRes.results?.[0]?.id;
+      results?: { id: string; name?: string }[];
+    }>("/govt/organization/?org_type=govt&limit=10", {}, false);
+    const tachira = orgsRes.results?.find((o) =>
+      (o.name ?? "").toLowerCase().includes("táchira") ||
+      (o.name ?? "").toLowerCase().includes("tachira"),
+    );
+    const orgId = tachira?.id ?? orgsRes.results?.[0]?.id;
     if (!orgId) {
       throw new Error(
         "No hay organizaciones geográficas configuradas en el servidor.",
