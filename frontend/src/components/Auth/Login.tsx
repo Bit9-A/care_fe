@@ -122,6 +122,7 @@ const Login = (props: LoginProps) => {
   const [patientPasswordConfirm, setPatientPasswordConfirm] = useState("");
   const [showPatientPassword, setShowPatientPassword] = useState(false);
   const [patientPin, setPatientPin] = useState("");
+  const [registerStep, setRegisterStep] = useState<1 | 2 | 3>(1);
   const [otpError, setOtpError] = useState<string>("");
   const [otpValidationError, setOtpValidationError] = useState<string>("");
   const [focusedField, setFocusedField] = useState<
@@ -436,27 +437,38 @@ const Login = (props: LoginProps) => {
       return;
     }
 
+    if (registerStep === 1) {
+      const emailClean = patientEmail.trim().toLowerCase();
+      if (!emailClean || !emailClean.includes("@")) {
+        setOtpError("Ingresa un correo electrónico válido");
+        return;
+      }
+      if (!/^\d{6,9}$/.test(patientCedulaDigits)) {
+        setOtpError("Ingresa un número de cédula válido (6 a 9 dígitos)");
+        return;
+      }
+      if (!/^\+?\d{10,15}$/.test(patientPhone.replace(/[\s-]/g, ""))) {
+        setOtpError("Ingresa un número de teléfono válido (ej. +584141234567)");
+        return;
+      }
+      setRegisterStep(2);
+      return;
+    }
+
+    if (registerStep === 2) {
+      if (patientPassword.length < 8) {
+        setOtpError("La contraseña debe tener al menos 8 caracteres");
+        return;
+      }
+      if (patientPassword !== patientPasswordConfirm) {
+        setOtpError("Las contraseñas no coinciden");
+        return;
+      }
+      setRegisterStep(3);
+      return;
+    }
+
     const emailClean = patientEmail.trim().toLowerCase();
-    if (!emailClean || !emailClean.includes("@")) {
-      setOtpError("Ingresa un correo electrónico válido");
-      return;
-    }
-    if (!/^\d{6,9}$/.test(patientCedulaDigits)) {
-      setOtpError("Ingresa un número de cédula válido (6 a 9 dígitos)");
-      return;
-    }
-    if (!/^\+?\d{10,15}$/.test(patientPhone.replace(/[\s-]/g, ""))) {
-      setOtpError("Ingresa un número de teléfono válido (ej. +584141234567)");
-      return;
-    }
-    if (patientPassword.length < 8) {
-      setOtpError("La contraseña debe tener al menos 8 caracteres");
-      return;
-    }
-    if (patientPassword !== patientPasswordConfirm) {
-      setOtpError("Las contraseñas no coinciden");
-      return;
-    }
     if (!/^\d{4}$/.test(patientPin)) {
       setOtpError("Configura un PIN numérico de 4 dígitos para el tótem");
       return;
@@ -1065,176 +1077,240 @@ const Login = (props: LoginProps) => {
                                 {patientAuthMode === "register" && (
                                   <>
                                     <div className="space-y-1.5">
-                                      <Label
-                                        htmlFor="reg-email"
-                                        className="text-xs font-semibold text-slate-700"
-                                      >
-                                        Correo electrónico
-                                      </Label>
-                                      <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-3 gap-2">
-                                        <Mail className="size-4 text-slate-400 shrink-0" />
-                                        <input
-                                          id="reg-email"
-                                          type="email"
-                                          required
-                                          placeholder="correo@ejemplo.com"
-                                          value={patientEmail}
-                                          onChange={(e) => {
-                                            setPatientEmail(e.target.value);
-                                            setOtpError("");
-                                          }}
-                                          className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                                        />
-                                      </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-2.5">
-                                      <div className="space-y-1.5">
-                                        <Label
-                                          htmlFor="reg-cedula"
-                                          className="text-xs font-semibold text-slate-700"
-                                        >
-                                          Cédula
-                                        </Label>
-                                        <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-2 gap-1">
-                                          <select
-                                            aria-label="Tipo de cédula"
-                                            value={patientCedulaType}
-                                            onChange={(e) =>
-                                              setPatientCedulaType(
-                                                e.target.value as "V" | "E",
-                                              )
-                                            }
-                                            className="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none pr-1 border-r border-slate-200"
-                                          >
-                                            <option value="V">V-</option>
-                                            <option value="E">E-</option>
-                                          </select>
-                                          <input
-                                            id="reg-cedula"
-                                            type="text"
-                                            inputMode="numeric"
-                                            maxLength={9}
-                                            required
-                                            placeholder="12345678"
-                                            value={patientCedulaDigits}
-                                            onChange={(e) => {
-                                              setPatientCedulaDigits(
-                                                e.target.value
-                                                  .replace(/\D/g, "")
-                                                  .slice(0, 9),
+                                      <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+                                        <span>
+                                          Paso {registerStep} de 3 ·{" "}
+                                          {registerStep === 1
+                                            ? "Tus datos"
+                                            : registerStep === 2
+                                              ? "Tu contraseña"
+                                              : "PIN para el Tótem"}
+                                        </span>
+                                        {registerStep > 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setRegisterStep((s) =>
+                                                s === 3 ? 2 : 1,
                                               );
                                               setOtpError("");
                                             }}
-                                            className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none pl-1"
+                                            className="text-[#008fe6] hover:underline"
+                                          >
+                                            ← Paso anterior
+                                          </button>
+                                        )}
+                                      </div>
+                                      <div className="grid grid-cols-3 gap-1.5">
+                                        {[1, 2, 3].map((stepNum) => (
+                                          <span
+                                            key={stepNum}
+                                            className={cn(
+                                              "h-1.5 rounded-full transition-colors",
+                                              stepNum <= registerStep
+                                                ? "bg-[#00a3ff]"
+                                                : "bg-slate-200",
+                                            )}
+                                          />
+                                        ))}
+                                      </div>
+                                    </div>
+
+                                    {registerStep === 1 && (
+                                      <>
+                                        <div className="space-y-1.5">
+                                          <Label
+                                            htmlFor="reg-email"
+                                            className="text-xs font-semibold text-slate-700"
+                                          >
+                                            Correo electrónico
+                                          </Label>
+                                          <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-3 gap-2">
+                                            <Mail className="size-4 text-slate-400 shrink-0" />
+                                            <input
+                                              id="reg-email"
+                                              type="email"
+                                              required
+                                              placeholder="correo@ejemplo.com"
+                                              value={patientEmail}
+                                              onChange={(e) => {
+                                                setPatientEmail(e.target.value);
+                                                setOtpError("");
+                                              }}
+                                              className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                                            />
+                                          </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-2.5">
+                                          <div className="space-y-1.5">
+                                            <Label
+                                              htmlFor="reg-cedula"
+                                              className="text-xs font-semibold text-slate-700"
+                                            >
+                                              Cédula
+                                            </Label>
+                                            <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-2 gap-1">
+                                              <select
+                                                aria-label="Tipo de cédula"
+                                                value={patientCedulaType}
+                                                onChange={(e) =>
+                                                  setPatientCedulaType(
+                                                    e.target.value as "V" | "E",
+                                                  )
+                                                }
+                                                className="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none pr-1 border-r border-slate-200"
+                                              >
+                                                <option value="V">V-</option>
+                                                <option value="E">E-</option>
+                                              </select>
+                                              <input
+                                                id="reg-cedula"
+                                                type="text"
+                                                inputMode="numeric"
+                                                maxLength={9}
+                                                required
+                                                placeholder="12345678"
+                                                value={patientCedulaDigits}
+                                                onChange={(e) => {
+                                                  setPatientCedulaDigits(
+                                                    e.target.value
+                                                      .replace(/\D/g, "")
+                                                      .slice(0, 9),
+                                                  );
+                                                  setOtpError("");
+                                                }}
+                                                className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none pl-1"
+                                              />
+                                            </div>
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label
+                                              htmlFor="reg-phone"
+                                              className="text-xs font-semibold text-slate-700"
+                                            >
+                                              Teléfono
+                                            </Label>
+                                            <input
+                                              id="reg-phone"
+                                              type="tel"
+                                              required
+                                              placeholder="+584141234567"
+                                              value={patientPhone}
+                                              onChange={(e) => {
+                                                setPatientPhone(e.target.value);
+                                                setOtpError("");
+                                              }}
+                                              className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:border-[#3a9bd0] focus:bg-white transition-colors h-10 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                                            />
+                                          </div>
+                                        </div>
+                                      </>
+                                    )}
+
+                                    {registerStep === 2 && (
+                                      <div className="grid grid-cols-1 gap-2.5">
+                                        <div className="space-y-1.5">
+                                          <Label
+                                            htmlFor="reg-password"
+                                            className="text-xs font-semibold text-slate-700"
+                                          >
+                                            Contraseña (mín. 8 caracteres)
+                                          </Label>
+                                          <input
+                                            id="reg-password"
+                                            type={
+                                              showPatientPassword
+                                                ? "text"
+                                                : "password"
+                                            }
+                                            required
+                                            placeholder="Mínimo 8 caracteres"
+                                            value={patientPassword}
+                                            onChange={(e) => {
+                                              setPatientPassword(
+                                                e.target.value,
+                                              );
+                                              setOtpError("");
+                                            }}
+                                            className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:border-[#3a9bd0] focus:bg-white transition-colors h-10 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                                           />
                                         </div>
+                                        <div className="space-y-1.5">
+                                          <Label
+                                            htmlFor="reg-password-confirm"
+                                            className="text-xs font-semibold text-slate-700"
+                                          >
+                                            Confirmar contraseña
+                                          </Label>
+                                          <input
+                                            id="reg-password-confirm"
+                                            type={
+                                              showPatientPassword
+                                                ? "text"
+                                                : "password"
+                                            }
+                                            required
+                                            placeholder="Repite tu contraseña"
+                                            value={patientPasswordConfirm}
+                                            onChange={(e) => {
+                                              setPatientPasswordConfirm(
+                                                e.target.value,
+                                              );
+                                              setOtpError("");
+                                            }}
+                                            className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:border-[#3a9bd0] focus:bg-white transition-colors h-10 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                                          />
+                                        </div>
+                                        <p className="text-[11px] text-slate-500">
+                                          {patientPassword.length >= 8
+                                            ? "✓ Mínimo 8 caracteres"
+                                            : "○ Mínimo 8 caracteres"}{" "}
+                                          ·{" "}
+                                          {patientPassword.length > 0 &&
+                                          patientPassword ===
+                                            patientPasswordConfirm
+                                            ? "✓ Coinciden"
+                                            : "○ Deben coincidir"}
+                                        </p>
                                       </div>
-                                      <div className="space-y-1.5">
-                                        <Label
-                                          htmlFor="reg-phone"
-                                          className="text-xs font-semibold text-slate-700"
-                                        >
-                                          Teléfono
-                                        </Label>
-                                        <input
-                                          id="reg-phone"
-                                          type="tel"
-                                          required
-                                          placeholder="+584141234567"
-                                          value={patientPhone}
-                                          onChange={(e) => {
-                                            setPatientPhone(e.target.value);
-                                            setOtpError("");
-                                          }}
-                                          className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:border-[#3a9bd0] focus:bg-white transition-colors h-10 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                                        />
-                                      </div>
-                                    </div>
+                                    )}
 
-                                    <div className="grid grid-cols-2 gap-2.5">
-                                      <div className="space-y-1.5">
+                                    {registerStep === 3 && (
+                                      <div className="space-y-2">
                                         <Label
-                                          htmlFor="reg-password"
-                                          className="text-xs font-semibold text-slate-700"
+                                          htmlFor="reg-pin"
+                                          className="block text-xs font-semibold text-slate-700"
                                         >
-                                          Contraseña (8+ car.)
+                                          Configura tu PIN de 4 dígitos para el Tótem
                                         </Label>
-                                        <input
-                                          id="reg-password"
-                                          type={
-                                            showPatientPassword
-                                              ? "text"
-                                              : "password"
-                                          }
-                                          required
-                                          placeholder="Mín. 8 caracteres"
-                                          value={patientPassword}
-                                          onChange={(e) => {
-                                            setPatientPassword(e.target.value);
-                                            setOtpError("");
-                                          }}
-                                          className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:border-[#3a9bd0] focus:bg-white transition-colors h-10 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                                        />
+                                        <p className="text-xs text-slate-500">
+                                          Lo usarás en el tótem del centro de salud para anunciar tu llegada si no llevas el QR.
+                                        </p>
+                                        <div className="flex justify-center pt-1">
+                                          <InputOTP
+                                            id="reg-pin"
+                                            value={patientPin}
+                                            maxLength={4}
+                                            pattern={REGEXP_ONLY_DIGITS}
+                                            onChange={(value) => {
+                                              setPatientPin(value);
+                                              setOtpError("");
+                                            }}
+                                          >
+                                            <InputOTPGroup>
+                                              {[...Array(4)].map((_, index) => (
+                                                <InputOTPSlot
+                                                  key={index}
+                                                  index={index}
+                                                  className="size-11"
+                                                />
+                                              ))}
+                                            </InputOTPGroup>
+                                          </InputOTP>
+                                        </div>
                                       </div>
-                                      <div className="space-y-1.5">
-                                        <Label
-                                          htmlFor="reg-password-confirm"
-                                          className="text-xs font-semibold text-slate-700"
-                                        >
-                                          Confirmar
-                                        </Label>
-                                        <input
-                                          id="reg-password-confirm"
-                                          type={
-                                            showPatientPassword
-                                              ? "text"
-                                              : "password"
-                                          }
-                                          required
-                                          placeholder="Repite contraseña"
-                                          value={patientPasswordConfirm}
-                                          onChange={(e) => {
-                                            setPatientPasswordConfirm(
-                                              e.target.value,
-                                            );
-                                            setOtpError("");
-                                          }}
-                                          className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:border-[#3a9bd0] focus:bg-white transition-colors h-10 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                                        />
-                                      </div>
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                      <Label
-                                        htmlFor="reg-pin"
-                                        className="block text-xs font-semibold text-slate-700"
-                                      >
-                                        PIN de 4 dígitos para el Tótem
-                                      </Label>
-                                      <div className="flex justify-center">
-                                        <InputOTP
-                                          id="reg-pin"
-                                          value={patientPin}
-                                          maxLength={4}
-                                          pattern={REGEXP_ONLY_DIGITS}
-                                          onChange={(value) => {
-                                            setPatientPin(value);
-                                            setOtpError("");
-                                          }}
-                                        >
-                                          <InputOTPGroup>
-                                            {[...Array(4)].map((_, index) => (
-                                              <InputOTPSlot
-                                                key={index}
-                                                index={index}
-                                                className="size-10"
-                                              />
-                                            ))}
-                                          </InputOTPGroup>
-                                        </InputOTP>
-                                      </div>
-                                    </div>
+                                    )}
                                   </>
                                 )}
 
@@ -1260,7 +1336,9 @@ const Login = (props: LoginProps) => {
                                       <span className="inline-flex items-center justify-center gap-2">
                                         <span>
                                           {patientAuthMode === "register"
-                                            ? "Crear cuenta"
+                                            ? registerStep < 3
+                                              ? "Siguiente"
+                                              : "Crear cuenta"
                                             : "Ingresar"}
                                         </span>
                                         <ArrowRight className="size-4 transition-transform duration-200 group-hover/btn:translate-x-1" />
@@ -1305,6 +1383,7 @@ const Login = (props: LoginProps) => {
                                       className="h-auto p-0 text-xs text-slate-600"
                                       onClick={() => {
                                         setPatientAuthMode("register");
+                                        setRegisterStep(1);
                                         setOtpError("");
                                         setOtpValidationError("");
                                       }}

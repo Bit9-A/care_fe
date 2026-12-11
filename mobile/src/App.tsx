@@ -1042,6 +1042,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   const [gender, setGender] = useState<"female" | "male">("female");
   const [birthDate, setBirthDate] = useState("1990-01-01");
   const [address, setAddress] = useState("Táchira, Venezuela");
+  const [registerWizardStep, setRegisterWizardStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -1148,30 +1149,43 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   const handleRegisterAccount = async (event: React.FormEvent) => {
     event.preventDefault();
     if (loading) return;
-    if (fullName.trim().length < 3) {
-      setError("Ingrese su nombre completo.");
+
+    if (registerWizardStep === 1) {
+      if (fullName.trim().length < 3) {
+        setError("Ingrese su nombre completo.");
+        return;
+      }
+      if (!/^\d{6,9}$/.test(cedulaDigits)) {
+        setError("Ingrese un número de cédula válido (6 a 9 dígitos).");
+        return;
+      }
+      if (!/^\+?\d{10,15}$/.test(phone.replace(/[\s-]/g, ""))) {
+        setError("Ingrese un número de teléfono válido (ej. 04141234567).");
+        return;
+      }
+      setError("");
+      setRegisterWizardStep(2);
       return;
     }
-    if (!/^\d{6,9}$/.test(cedulaDigits)) {
-      setError("Ingrese un número de cédula válido (6 a 9 dígitos).");
+
+    if (registerWizardStep === 2) {
+      if (!email.includes("@")) {
+        setError("Ingrese un correo electrónico válido.");
+        return;
+      }
+      if (password.length < 8) {
+        setError("La contraseña debe tener al menos 8 caracteres.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Las contraseñas no coinciden.");
+        return;
+      }
+      setError("");
+      setRegisterWizardStep(3);
       return;
     }
-    if (!/^\+?\d{10,15}$/.test(phone.replace(/[\s-]/g, ""))) {
-      setError("Ingrese un número de teléfono válido (ej. 04141234567).");
-      return;
-    }
-    if (!email.includes("@")) {
-      setError("Ingrese un correo electrónico válido.");
-      return;
-    }
-    if (password.length < 8) {
-      setError("La contraseña debe tener al menos 8 caracteres.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Las contraseñas no coinciden.");
-      return;
-    }
+
     if (!/^\d{4}$/.test(pin.trim())) {
       setError("Configure un PIN numérico de 4 dígitos para el Tótem.");
       return;
@@ -1291,6 +1305,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                   setPassword("");
                   setConfirmPassword("");
                   setPin("");
+                  setRegisterWizardStep(1);
                   setStep("register_account");
                 }}
               >
@@ -1519,7 +1534,7 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
 
         {step === "register_account" && (
           <form
-            key="register_account"
+            key={`register_account_${registerWizardStep}`}
             className="login-card login-card--animate"
             onSubmit={handleRegisterAccount}
             noValidate
@@ -1531,188 +1546,260 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                 disabled={loading}
                 onClick={() => {
                   setError("");
-                  setStep("welcome");
+                  if (registerWizardStep > 1) {
+                    setRegisterWizardStep((s) => (s === 3 ? 2 : 1));
+                  } else {
+                    setStep("welcome");
+                  }
                 }}
               >
                 <IconChevronLeft />
                 <span>Volver</span>
               </button>
-              <span className="step-pill">Registro</span>
+              <span className="step-pill">Paso {registerWizardStep} de 3</span>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: "0.4rem",
+                marginBottom: "0.85rem",
+              }}
+              aria-hidden="true"
+            >
+              {[1, 2, 3].map((n) => (
+                <span
+                  key={n}
+                  style={{
+                    height: "5px",
+                    borderRadius: "999px",
+                    background: n <= registerWizardStep ? "#00a3ff" : "#e2e8f0",
+                    transition: "background 0.2s ease",
+                  }}
+                />
+              ))}
             </div>
 
             <header className="login-header">
-              <h1>Crear cuenta</h1>
-              <p>Configure su contraseña de acceso y su PIN de 4 dígitos para el tótem.</p>
+              <h1>
+                {registerWizardStep === 1
+                  ? "Datos personales"
+                  : registerWizardStep === 2
+                    ? "Correo y contraseña"
+                    : "PIN para el Tótem"}
+              </h1>
+              <p>
+                {registerWizardStep === 1
+                  ? "Complete su identificación básica para crear su perfil."
+                  : registerWizardStep === 2
+                    ? "Estos datos le permitirán ingresar desde el teléfono o la web."
+                    : "El PIN de 4 dígitos le servirá para anunciar su llegada en el tótem."}
+              </p>
             </header>
 
-            <label className="field">
-              <span>Nombre completo</span>
-              <input
-                className="text-input"
-                placeholder="Ej. María Pérez"
-                value={fullName}
-                disabled={loading}
-                onChange={(e) => {
-                  setFullName(e.target.value);
-                  if (error) setError("");
-                }}
-              />
-            </label>
-
-            <div className="field-row">
-              <label className="field">
-                <span>Cédula</span>
-                <div className="kiosk-cedula-row">
-                  <select
-                    aria-label="Tipo de cédula"
-                    className="text-input kiosk-letter"
-                    value={cedulaType}
-                    disabled={loading}
-                    onChange={(e) =>
-                      setCedulaType(e.target.value as "V" | "E")
-                    }
-                  >
-                    <option value="V">V-</option>
-                    <option value="E">E-</option>
-                  </select>
+            {registerWizardStep === 1 && (
+              <>
+                <label className="field">
+                  <span>Nombre completo</span>
                   <input
                     className="text-input"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={9}
-                    placeholder="12345678"
-                    value={cedulaDigits}
+                    placeholder="Ej. María Pérez"
+                    value={fullName}
                     disabled={loading}
                     onChange={(e) => {
-                      setCedulaDigits(
-                        e.target.value.replace(/\D/g, "").slice(0, 9),
-                      );
+                      setFullName(e.target.value);
                       if (error) setError("");
                     }}
                   />
+                </label>
+
+                <div className="field-row">
+                  <label className="field">
+                    <span>Cédula</span>
+                    <div className="kiosk-cedula-row">
+                      <select
+                        aria-label="Tipo de cédula"
+                        className="text-input kiosk-letter"
+                        value={cedulaType}
+                        disabled={loading}
+                        onChange={(e) =>
+                          setCedulaType(e.target.value as "V" | "E")
+                        }
+                      >
+                        <option value="V">V-</option>
+                        <option value="E">E-</option>
+                      </select>
+                      <input
+                        className="text-input"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={9}
+                        placeholder="12345678"
+                        value={cedulaDigits}
+                        disabled={loading}
+                        onChange={(e) => {
+                          setCedulaDigits(
+                            e.target.value.replace(/\D/g, "").slice(0, 9),
+                          );
+                          if (error) setError("");
+                        }}
+                      />
+                    </div>
+                  </label>
+
+                  <label className="field">
+                    <span>Teléfono</span>
+                    <input
+                      className="text-input"
+                      type="tel"
+                      inputMode="tel"
+                      placeholder="04141234567"
+                      value={phone}
+                      disabled={loading}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (error) setError("");
+                      }}
+                    />
+                  </label>
                 </div>
-              </label>
 
-              <label className="field">
-                <span>Teléfono</span>
-                <input
-                  className="text-input"
-                  type="tel"
-                  inputMode="tel"
-                  placeholder="04141234567"
-                  value={phone}
-                  disabled={loading}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    if (error) setError("");
-                  }}
-                />
-              </label>
-            </div>
+                <div className="field-row">
+                  <label className="field">
+                    <span>Sexo</span>
+                    <select
+                      className="text-input"
+                      value={gender}
+                      disabled={loading}
+                      onChange={(e) =>
+                        setGender(e.target.value as "female" | "male")
+                      }
+                    >
+                      <option value="female">Femenino</option>
+                      <option value="male">Masculino</option>
+                    </select>
+                  </label>
 
-            <label className="field">
-              <span>Correo electrónico</span>
-              <input
-                className="text-input"
-                type="email"
-                inputMode="email"
-                placeholder="correo@ejemplo.com"
-                value={email}
-                disabled={loading}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (error) setError("");
-                }}
-              />
-            </label>
+                  <label className="field">
+                    <span>Nacimiento</span>
+                    <input
+                      className="text-input"
+                      type="date"
+                      value={birthDate}
+                      disabled={loading}
+                      onChange={(e) => setBirthDate(e.target.value)}
+                    />
+                  </label>
+                </div>
+              </>
+            )}
 
-            <div className="field-row">
-              <label className="field">
-                <span>Sexo</span>
-                <select
-                  className="text-input"
-                  value={gender}
-                  disabled={loading}
-                  onChange={(e) => setGender(e.target.value as "female" | "male")}
-                >
-                  <option value="female">Femenino</option>
-                  <option value="male">Masculino</option>
-                </select>
-              </label>
+            {registerWizardStep === 2 && (
+              <>
+                <label className="field">
+                  <span>Correo electrónico</span>
+                  <input
+                    className="text-input"
+                    type="email"
+                    inputMode="email"
+                    placeholder="correo@ejemplo.com"
+                    value={email}
+                    disabled={loading}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (error) setError("");
+                    }}
+                  />
+                </label>
 
-              <label className="field">
-                <span>Nacimiento</span>
-                <input
-                  className="text-input"
-                  type="date"
-                  value={birthDate}
-                  disabled={loading}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                />
-              </label>
-            </div>
+                <label className="field">
+                  <span>Contraseña (mín. 8 caracteres)</span>
+                  <PasswordInput
+                    value={password}
+                    disabled={loading}
+                    autoComplete="new-password"
+                    onChange={(val) => {
+                      setPassword(val);
+                      if (error) setError("");
+                    }}
+                  />
+                </label>
 
-            <label className="field">
-              <span>Contraseña (mín. 8 caracteres)</span>
-              <PasswordInput
-                value={password}
-                disabled={loading}
-                autoComplete="new-password"
-                onChange={(val) => {
-                  setPassword(val);
-                  if (error) setError("");
-                }}
-              />
-            </label>
+                <label className="field">
+                  <span>Confirmar contraseña</span>
+                  <PasswordInput
+                    value={confirmPassword}
+                    disabled={loading}
+                    autoComplete="new-password"
+                    onChange={(val) => {
+                      setConfirmPassword(val);
+                      if (error) setError("");
+                    }}
+                  />
+                </label>
 
-            <label className="field">
-              <span>Confirmar contraseña</span>
-              <PasswordInput
-                value={confirmPassword}
-                disabled={loading}
-                autoComplete="new-password"
-                onChange={(val) => {
-                  setConfirmPassword(val);
-                  if (error) setError("");
-                }}
-              />
-            </label>
+                <div className="pw-rules" aria-live="polite">
+                  <span
+                    className={`pw-rule ${password.length >= 8 ? "pw-rule--ok" : ""}`}
+                  >
+                    {password.length >= 8 ? "✓" : "○"} Mínimo 8 caracteres
+                  </span>
+                  <span
+                    className={`pw-rule ${
+                      password.length > 0 && password === confirmPassword
+                        ? "pw-rule--ok"
+                        : ""
+                    }`}
+                  >
+                    {password.length > 0 && password === confirmPassword
+                      ? "✓"
+                      : "○"}{" "}
+                    Las contraseñas coinciden
+                  </span>
+                </div>
+              </>
+            )}
 
-            <label className="field">
-              <span>PIN de 4 dígitos para el Tótem</span>
-              <input
-                className="text-input"
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                placeholder="••••"
-                value={pin}
-                disabled={loading}
-                onChange={(e) => {
-                  setPin(e.target.value.replace(/\D/g, "").slice(0, 4));
-                  if (error) setError("");
-                }}
-              />
-            </label>
+            {registerWizardStep === 3 && (
+              <>
+                <label className="field">
+                  <span>PIN de 4 dígitos para el Tótem</span>
+                  <input
+                    className="text-input"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="••••"
+                    value={pin}
+                    disabled={loading}
+                    onChange={(e) => {
+                      setPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+                      if (error) setError("");
+                    }}
+                  />
+                </label>
 
-            {biometricState.available && (
-              <label
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                  fontSize: "0.9rem",
-                  color: "#334155",
-                  marginBottom: "0.5rem",
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={enableBiometric}
-                  onChange={(e) => setEnableBiometric(e.target.checked)}
-                />
-                <span>Activar ingreso con huella / biometría</span>
-              </label>
+                {biometricState.available && (
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.5rem",
+                      fontSize: "0.9rem",
+                      color: "#334155",
+                      marginBottom: "0.5rem",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={enableBiometric}
+                      onChange={(e) => setEnableBiometric(e.target.checked)}
+                    />
+                    <span>Activar ingreso con huella / biometría</span>
+                  </label>
+                )}
+              </>
             )}
 
             {error && (
@@ -1727,6 +1814,8 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
                   <Spinner />
                   <span>Creando cuenta...</span>
                 </>
+              ) : registerWizardStep < 3 ? (
+                <span>Siguiente →</span>
               ) : (
                 <span>Crear cuenta y entrar</span>
               )}
