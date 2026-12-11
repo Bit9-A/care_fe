@@ -85,9 +85,12 @@ export function App() {
     }
   });
   const [spotlightIdx, setSpotlightIdx] = useState(0);
+  const [changedSpecId, setChangedSpecId] = useState<string | null>(null);
 
   const etagRef = useRef<string | null>(null);
   const lastCallIdRef = useRef<string | null>(null);
+  const prevSpecCallsRef = useRef<Record<string, string> | null>(null);
+  const changeZoomTimerRef = useRef<number | null>(null);
   const lastEventTsRef = useRef<number>(Date.now());
   const okPressCountRef = useRef<number>(0);
   const okTimerRef = useRef<number | null>(null);
@@ -279,6 +282,19 @@ export function App() {
             setIsIdleVideo(false);
           }
 
+          let soundPlayed = false;
+          const triggerCardZoom = (specId: string, idx: number, pCount: number) => {
+            setPageIndex(Math.floor(idx / pCount));
+            setSpotlightIdx(idx % pCount);
+            setChangedSpecId(specId);
+            if (changeZoomTimerRef.current) {
+              window.clearTimeout(changeZoomTimerRef.current);
+            }
+            changeZoomTimerRef.current = window.setTimeout(() => {
+              setChangedSpecId(null);
+            }, 8000);
+          };
+
           const callId = res.data.priority?.call_id ?? null;
           if (callId && callId !== lastCallIdRef.current) {
             lastCallIdRef.current = callId;
@@ -301,18 +317,66 @@ export function App() {
             if (prioSpecId) {
               const idx = res.data.specialties.findIndex((s) => s.id === prioSpecId);
               if (idx >= 0) {
-                const pCount = res.data.layout.panels || 4;
-                setPageIndex(Math.floor(idx / pCount));
-                setSpotlightIdx(idx % pCount);
+                triggerCardZoom(prioSpecId, idx, res.data.layout.panels || 4);
               }
             }
             if (soundEnabled) {
+              soundPlayed = true;
               playCallChime();
               if (res.data.priority) {
                 announceTurnVoice({
                   token: res.data.priority.token,
                   specialty: res.data.priority.specialty,
                   room: res.data.priority.room,
+                });
+              }
+            }
+          }
+
+          // Detectar cambio de turno en cualquier tarjeta aunque no venga como priority
+          const nextMap: Record<string, string> = {};
+          const prevMap = prevSpecCallsRef.current;
+          let changedCard: { idx: number; spec: typeof res.data.specialties[number] } | null = null;
+          res.data.specialties.forEach((s, idx) => {
+            const sig = s.now_calling?.token
+              ? `${s.now_calling.token}:${s.now_calling.status}`
+              : "";
+            nextMap[s.id] = sig;
+            if (prevMap !== null && sig && prevMap[s.id] !== sig) {
+              const prevToken = (prevMap[s.id] || "").split(":")[0];
+              if (s.now_calling && (s.now_calling.token !== prevToken || s.now_calling.status === "LLAMADO")) {
+                changedCard = { idx, spec: s };
+              }
+            }
+          });
+          prevSpecCallsRef.current = nextMap;
+
+          if (changedCard && !soundPlayed) {
+            const { idx, spec } = changedCard as {
+              idx: number;
+              spec: typeof res.data.specialties[number];
+            };
+            lastEventTsRef.current = Date.now();
+            setIsIdleVideo(false);
+            triggerCardZoom(spec.id, idx, res.data.layout.panels || 4);
+            if (spec.now_calling) {
+              const tok = spec.now_calling.token;
+              setRecentCalls((prev) => [
+                {
+                  id: `${spec.id}-${tok}-${Date.now()}`,
+                  token: tok,
+                  room: spec.room,
+                  specialty: spec.name,
+                  timeLabel: formatClock(new Date()),
+                },
+                ...prev.filter((item) => item.token !== tok),
+              ].slice(0, 4));
+              if (soundEnabled) {
+                playCallChime();
+                announceTurnVoice({
+                  token: tok,
+                  specialty: spec.name,
+                  room: spec.room,
                 });
               }
             }
@@ -644,15 +708,17 @@ export function App() {
                     spec.now_calling?.token === priority.token)),
               );
               const isSpotlightCard =
-                spotlightEnabled &&
-                visibleSpecialties.length > 1 &&
-                !isPriority &&
-                cardIdx === spotlightIdx % visibleSpecialties.length;
+                changedSpecId === spec.id ||
+                (changedSpecId === null &&
+                  spotlightEnabled &&
+                  visibleSpecialties.length > 1 &&
+                  !isPriority &&
+                  cardIdx === spotlightIdx % visibleSpecialties.length);
               const isDimmedCard =
-                spotlightEnabled &&
                 visibleSpecialties.length > 1 &&
                 !isPriority &&
-                !isSpotlightCard;
+                !isSpotlightCard &&
+                (changedSpecId !== null || spotlightEnabled);
               const docDisplay = spec.now_calling?.id_display || spec.now_calling?.id_masked;
               const showDocDisplay = Boolean(docDisplay && docDisplay !== "---");
 
