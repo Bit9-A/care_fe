@@ -275,7 +275,7 @@ export function App() {
             setIsIdleVideo(false);
           }
 
-          let soundPlayed = false;
+          const announcedKeysInPoll = new Set<string>();
           const triggerCardZoom = (specId: string, idx: number, pCount: number) => {
             setPageIndex(Math.floor(idx / pCount));
             setChangedSpecId(specId);
@@ -312,29 +312,31 @@ export function App() {
                 triggerCardZoom(prioSpecId, idx, res.data.layout.panels || 4);
               }
             }
-            if (soundEnabled) {
-              soundPlayed = true;
-              playCallChime();
-              if (res.data.priority) {
-                const matchedSpec = res.data.specialties.find(
-                  (s) =>
-                    s.id === res.data.priority?.specialty_id ||
-                    s.name === res.data.priority?.specialty,
-                );
-                announceTurnVoice({
-                  token: res.data.priority.token,
-                  specialty: res.data.priority.specialty,
-                  room: res.data.priority.room,
-                  nextToken: matchedSpec?.next?.[0]?.token,
-                });
-              }
+            if (soundEnabled && res.data.priority) {
+              const matchedSpec = res.data.specialties.find(
+                (s) =>
+                  s.id === res.data.priority?.specialty_id ||
+                  s.name === res.data.priority?.specialty,
+              );
+              const dedupeKey = `${matchedSpec?.id || res.data.priority.specialty}:${res.data.priority.token}`;
+              announcedKeysInPoll.add(dedupeKey);
+              announceTurnVoice({
+                token: res.data.priority.token,
+                specialty: res.data.priority.specialty,
+                room: res.data.priority.room,
+                nextToken: matchedSpec?.next?.[0]?.token,
+                withChime: true,
+              });
             }
           }
 
-          // Detectar cambio de turno en cualquier tarjeta aunque no venga como priority
+          // Detectar cambios en todas las colas actualizadas (en orden, sin superponer voz)
           const nextMap: Record<string, string> = {};
           const prevMap = prevSpecCallsRef.current;
-          let changedCard: { idx: number; spec: typeof res.data.specialties[number] } | null = null;
+          const changedCards: Array<{
+            idx: number;
+            spec: (typeof res.data.specialties)[number];
+          }> = [];
           res.data.specialties.forEach((s, idx) => {
             const sig = s.now_calling?.token
               ? `${s.now_calling.token}:${s.now_calling.status}`
@@ -342,42 +344,45 @@ export function App() {
             nextMap[s.id] = sig;
             if (prevMap !== null && sig && prevMap[s.id] !== sig) {
               const prevToken = (prevMap[s.id] || "").split(":")[0];
-              if (s.now_calling && (s.now_calling.token !== prevToken || s.now_calling.status === "LLAMADO")) {
-                changedCard = { idx, spec: s };
+              if (
+                s.now_calling &&
+                (s.now_calling.token !== prevToken ||
+                  s.now_calling.status === "LLAMADO")
+              ) {
+                changedCards.push({ idx, spec: s });
               }
             }
           });
           prevSpecCallsRef.current = nextMap;
 
-          if (changedCard && !soundPlayed) {
-            const { idx, spec } = changedCard as {
-              idx: number;
-              spec: typeof res.data.specialties[number];
-            };
+          for (const { idx, spec } of changedCards) {
+            if (!spec.now_calling) continue;
+            const tok = spec.now_calling.token;
+            const dedupeKey = `${spec.id}:${tok}`;
+            if (announcedKeysInPoll.has(dedupeKey)) continue;
+            announcedKeysInPoll.add(dedupeKey);
+
             lastEventTsRef.current = Date.now();
             setIsIdleVideo(false);
             triggerCardZoom(spec.id, idx, res.data.layout.panels || 4);
-            if (spec.now_calling) {
-              const tok = spec.now_calling.token;
-              setRecentCalls((prev) => [
-                {
-                  id: `${spec.id}-${tok}-${Date.now()}`,
-                  token: tok,
-                  room: spec.room,
-                  specialty: spec.name,
-                  timeLabel: formatClock(new Date()),
-                },
-                ...prev.filter((item) => item.token !== tok),
-              ].slice(0, 4));
-              if (soundEnabled) {
-                playCallChime();
-                announceTurnVoice({
-                  token: tok,
-                  specialty: spec.name,
-                  room: spec.room,
-                  nextToken: spec.next?.[0]?.token,
-                });
-              }
+            setRecentCalls((prev) => [
+              {
+                id: `${spec.id}-${tok}-${Date.now()}`,
+                token: tok,
+                room: spec.room,
+                specialty: spec.name,
+                timeLabel: formatClock(new Date()),
+              },
+              ...prev.filter((item) => item.token !== tok),
+            ].slice(0, 4));
+            if (soundEnabled) {
+              announceTurnVoice({
+                token: tok,
+                specialty: spec.name,
+                room: spec.room,
+                nextToken: spec.next?.[0]?.token,
+                withChime: true,
+              });
             }
           }
         }
@@ -679,6 +684,28 @@ export function App() {
                   ? "🔊 Sonido"
                   : "🔔 Activar audio"}
             </button>
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                className="tv-sound-btn"
+                onClick={async () => {
+                  const ok = await unlockAudio();
+                  setAudioUnlocked(ok);
+                  setSoundEnabled(true);
+                  const sample = visibleSpecialties[0];
+                  announceTurnVoice({
+                    token: sample?.now_calling?.token || "MED-001",
+                    specialty: sample?.name || "Medicina General",
+                    room: sample?.room || "Consultorio 1",
+                    nextToken: sample?.next?.[0]?.token || "MED-002",
+                    withChime: true,
+                  });
+                }}
+                title="Probar timbre y voz de llamado en local"
+              >
+                🗣️ Probar voz
+              </button>
+            )}
             {totalPages > 1 && (
               <div className="tv-dots" aria-hidden="true">
                 {Array.from({ length: totalPages }).map((_, idx) => (

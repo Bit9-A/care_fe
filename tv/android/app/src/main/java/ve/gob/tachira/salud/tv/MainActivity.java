@@ -33,7 +33,7 @@ public class MainActivity extends BridgeActivity {
                 @JavascriptInterface
                 public void speak(String text) {
                     if (tts != null && ttsReady && text != null && !text.trim().isEmpty()) {
-                        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "sigmed_turn");
+                        tts.speak(text, TextToSpeech.QUEUE_ADD, null, "sigmed_turn_" + System.currentTimeMillis());
                     }
                 }
             }, "SigmedTvTts");
