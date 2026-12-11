@@ -6,7 +6,6 @@ import threading
 from pathlib import Path
 
 from django.conf import settings
-from django.core.files import File
 
 from tv_signage.models import TvPlaylistVideo
 from tv_signage.services.queue_flow import _invalidate_facility_snapshot_cache
@@ -141,11 +140,13 @@ def _convert_video_worker(video_id, source_path: str) -> None:
 
             logger.warning("ffmpeg conversion failed for %s: %s", video_id, proc.stderr[-400:])
 
-        # Fallback: si no hay ffmpeg o falló, conservar el archivo original subido
+        # Fallback: si no hay ffmpeg o falló, conservar el archivo original subido en MEDIA_ROOT
         duration = _probe_duration_seconds(source_path)
-        if not video.video_file.name:
-            with open(source_path, "rb") as fh:
-                video.video_file.save(Path(source_path).name, File(fh), save=False)
+        ext = Path(source_path).suffix.lower() or ".mp4"
+        fallback_path = target_dir / f"{video.id}{ext}"
+        if os.path.abspath(source_path) != os.path.abspath(str(fallback_path)):
+            shutil.move(source_path, str(fallback_path))
+        video.video_file.name = f"tv_videos/{video.facility_id}/{video.id}{ext}"
         video.duration_seconds = duration
         video.status = TvPlaylistVideo.STATUS_READY
         video.error_message = ""

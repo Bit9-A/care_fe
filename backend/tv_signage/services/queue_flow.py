@@ -1210,7 +1210,7 @@ def build_screen_snapshot(screen: TvScreen) -> tuple[dict, str]:
                 {
                     "id": str(v.id),
                     "title": v.title,
-                    "url": v.video_file.url if v.video_file else "",
+                    "url": f"/api/tv_signage/v1/videos/{v.id}/stream/",
                     "duration_s": v.duration_seconds,
                 }
                 for v in playlist_videos

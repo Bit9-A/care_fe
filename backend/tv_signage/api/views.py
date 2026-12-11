@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlparse
 
 from django.conf import settings
 from django.core.cache import cache
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -697,7 +698,7 @@ def _serialize_playlist_video(v: TvPlaylistVideo) -> dict:
         "id": str(v.id),
         "title": v.title,
         "original_filename": v.original_filename,
-        "url": v.video_file.url if v.video_file else "",
+        "url": f"/api/tv_signage/v1/videos/{v.id}/stream/" if v.video_file else "",
         "duration_seconds": v.duration_seconds,
         "display_order": v.display_order,
         "is_active": v.is_active,
@@ -705,6 +706,23 @@ def _serialize_playlist_video(v: TvPlaylistVideo) -> dict:
         "error_message": v.error_message,
         "created_at": v.created_at.isoformat(),
     }
+
+
+class TvVideoStreamView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, video_id):
+        video = get_object_or_404(TvPlaylistVideo, pk=video_id, status=TvPlaylistVideo.STATUS_READY)
+        if not video.video_file or not video.video_file.name:
+            raise Http404("Video no disponible")
+        media_root = Path(getattr(settings, "MEDIA_ROOT", "/tmp"))
+        file_path = media_root / video.video_file.name
+        if not file_path.exists():
+            raise Http404("Archivo no encontrado")
+        ext = file_path.suffix.lower()
+        content_type = "video/webm" if ext == ".webm" else "video/mp4"
+        return FileResponse(open(file_path, "rb"), content_type=content_type)
 
 
 class AdminFacilityVideosView(APIView):
@@ -811,7 +829,7 @@ def _serialize_playlist(pl: TvVideoPlaylist) -> dict:
                 "id": str(item.id),
                 "video_id": str(item.video_id),
                 "title": item.video.title,
-                "url": item.video.video_file.url if item.video.video_file else "",
+                "url": f"/api/tv_signage/v1/videos/{item.video_id}/stream/" if item.video.video_file else "",
                 "duration_seconds": item.video.duration_seconds,
                 "status": item.video.status,
                 "is_active": item.video.is_active,

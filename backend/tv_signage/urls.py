@@ -22,6 +22,7 @@ from tv_signage.api.views import (
     ScreenHeartbeatView,
     ScreenLogoutView,
     ScreenSnapshotView,
+    TvVideoStreamView,
 )
 
 urlpatterns = [
@@ -51,6 +52,11 @@ urlpatterns = [
         "v1/screens/<str:code>/logout/",
         ScreenLogoutView.as_view(),
         name="tv-screen-logout",
+    ),
+    path(
+        "v1/videos/<uuid:video_id>/stream/",
+        TvVideoStreamView.as_view(),
+        name="tv-video-stream",
     ),
     path(
         "v1/admin/tv-citas/facilities/<uuid:facility_id>/specialties/",
