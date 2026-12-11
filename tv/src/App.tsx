@@ -449,15 +449,16 @@ export function App() {
     return snapshot.specialties.slice(start, start + panelsCount);
   }, [snapshot, pageIndex, totalPages, panelsCount]);
 
-  // Secuencia de enfoque: agranda una tarjeta a la vez manteniendo las demás visibles
+  // Secuencia de enfoque: agranda cada tarjeta una por una y luego muestra todas uniformemente
   useEffect(() => {
     if (!spotlightEnabled || !hasSnapshot || isPriority || visibleSpecialties.length <= 1) {
       setSpotlightIdx(0);
       return;
     }
-    const stepMs = Math.max(4000, Math.round(rotationMs / Math.max(1, visibleSpecialties.length)));
+    const totalSteps = visibleSpecialties.length + 1;
+    const stepMs = Math.max(4000, Math.round(rotationMs / totalSteps));
     const timer = window.setInterval(() => {
-      setSpotlightIdx((prev) => (prev + 1) % visibleSpecialties.length);
+      setSpotlightIdx((prev) => (prev + 1) % totalSteps);
     }, stepMs);
     return () => window.clearInterval(timer);
   }, [spotlightEnabled, hasSnapshot, isPriority, visibleSpecialties.length, rotationMs]);
@@ -859,8 +860,11 @@ export function App() {
             );
           }
 
+          const isUniformStep =
+            changedSpecId === null &&
+            spotlightIdx >= visibleSpecialties.length;
           const useSpotlightStage =
-            (spotlightEnabled || changedSpecId !== null) &&
+            (changedSpecId !== null || (spotlightEnabled && !isUniformStep)) &&
             visibleSpecialties.length > 1;
 
           if (useSpotlightStage) {
@@ -872,7 +876,7 @@ export function App() {
                       (s) => s.id === changedSpecId,
                     ),
                   )
-                : spotlightIdx % visibleSpecialties.length;
+                : spotlightIdx;
             const featuredSpec = visibleSpecialties[focusedIdx];
             const sideSpecs = visibleSpecialties.filter(
               (_, idx) => idx !== focusedIdx,
