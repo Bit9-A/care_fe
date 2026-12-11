@@ -599,6 +599,11 @@ def _build_specialty_descriptors(screen: TvScreen, local_today) -> list[_Special
     if configured:
         return _descriptors_from_configured(facility_id, configured)
 
+    start_of_day = timezone.datetime.combine(
+        local_today, timezone.datetime.min.time(), tzinfo=CARACAS_TZ
+    )
+    end_of_day = start_of_day + timedelta(days=1)
+
     today_queue_resource_ids = list(
         TokenQueue.objects.filter(
             facility_id=facility_id, date=local_today, deleted=False
@@ -608,6 +613,8 @@ def _build_specialty_descriptors(screen: TvScreen, local_today) -> list[_Special
         TvCallEvent.objects.filter(
             facility_id=facility_id,
             status__in=[TvCallEvent.STATUS_LLAMADO, TvCallEvent.STATUS_EN_CONSULTA],
+            called_at__gte=start_of_day,
+            called_at__lt=end_of_day,
             resource_id__isnull=False,
         ).values_list("resource_id", flat=True)
     )
@@ -667,9 +674,15 @@ def _resolve_now_calling(
     desc: _SpecialtyDescriptor,
     latest_priority: TvCallEvent | None,
 ) -> tuple[dict | None, str, TvCallEvent | None]:
+    start_of_day = timezone.datetime.combine(
+        local_today, timezone.datetime.min.time(), tzinfo=CARACAS_TZ
+    )
+    end_of_day = start_of_day + timedelta(days=1)
     event_filter = Q(
         facility_id=facility_id,
         status__in=[TvCallEvent.STATUS_LLAMADO, TvCallEvent.STATUS_EN_CONSULTA],
+        called_at__gte=start_of_day,
+        called_at__lt=end_of_day,
     )
     if desc.resource_ids:
         event_filter &= Q(resource_id__in=desc.resource_ids)
@@ -940,6 +953,11 @@ def build_screen_snapshot(screen: TvScreen) -> tuple[dict, str]:
     facility_id = screen.facility_id
 
     cutoff_priority = now - timedelta(seconds=PRIORITY_WINDOW_SECONDS)
+    TvCallEvent.objects.filter(
+        facility_id=facility_id,
+        status__in=[TvCallEvent.STATUS_LLAMADO, TvCallEvent.STATUS_EN_CONSULTA],
+        called_at__lt=start_of_day,
+    ).update(status=TvCallEvent.STATUS_FINALIZADO, completed_at=now)
     TvCallEvent.objects.filter(
         facility_id=facility_id,
         status=TvCallEvent.STATUS_LLAMADO,
