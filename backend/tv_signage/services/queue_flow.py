@@ -1142,7 +1142,7 @@ def build_screen_snapshot(screen: TvScreen) -> tuple[dict, str]:
 
     grid, panels, pages = _compute_adaptive_layout(screen, len(specialties_payload))
 
-    selected_playlist = screen.video_playlist
+    selected_playlist = screen.assigned_playlist
     if selected_playlist is None:
         selected_playlist = TvVideoPlaylist.objects.filter(
             facility_id=facility_id, is_default=True

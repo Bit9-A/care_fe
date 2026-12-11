@@ -30,7 +30,7 @@ class TvScreen(models.Model):
     video_playlist_id = models.CharField(
         max_length=100, blank=True, default="institucional"
     )
-    video_playlist = models.ForeignKey(
+    assigned_playlist = models.ForeignKey(
         "TvVideoPlaylist",
         on_delete=models.SET_NULL,
         null=True,

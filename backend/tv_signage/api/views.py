@@ -358,10 +358,10 @@ def _serialize_admin_screen(screen: TvScreen) -> dict:
         "idle_video_s": screen.idle_video_s,
         "auto_call_first": screen.auto_call_first,
         "video_playlist_obj_id": (
-            str(screen.video_playlist_id) if screen.video_playlist_id else None
+            str(screen.assigned_playlist_id) if screen.assigned_playlist_id else None
         ),
         "video_playlist_name": (
-            screen.video_playlist.name if screen.video_playlist_id and screen.video_playlist else None
+            screen.assigned_playlist.name if screen.assigned_playlist_id and screen.assigned_playlist else None
         ),
         "last_heartbeat_at": (
             screen.last_heartbeat_at.isoformat() if screen.last_heartbeat_at else None
@@ -528,9 +528,9 @@ class AdminScreenDetailView(APIView):
             pl_id = data.get("video_playlist_obj_id")
             if pl_id:
                 pl = get_object_or_404(TvVideoPlaylist, pk=pl_id, facility=screen.facility)
-                screen.video_playlist = pl
+                screen.assigned_playlist = pl
             else:
-                screen.video_playlist = None
+                screen.assigned_playlist = None
 
         screen.save()
         cache.delete(f"tv_snapshot:{screen.id}")

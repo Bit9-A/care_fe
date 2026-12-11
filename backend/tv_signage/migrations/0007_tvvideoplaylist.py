@@ -66,7 +66,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name="tvscreen",
-            name="video_playlist",
+            name="assigned_playlist",
             field=models.ForeignKey(
                 blank=True,
                 help_text="Plantilla/lista de videos asignada a esta pantalla.",
