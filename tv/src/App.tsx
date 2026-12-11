@@ -23,6 +23,7 @@ import {
   unlockAudio,
 } from "./chime";
 import { buildDemoSnapshot, DEMO_ACCESS_CODE, DEMO_CREDENTIALS } from "./demo";
+import { getCachedVideoObjectUrl, syncPlaylistVideoCache } from "./videoCache";
 import type { TvCredentials, TvSnapshot } from "./types";
 
 const VIDEO_URL = (import.meta.env.VITE_VIDEO_URL as string | undefined) || "";
@@ -79,6 +80,7 @@ export function App() {
   >([]);
   const [changedSpecId, setChangedSpecId] = useState<string | null>(null);
   const [videoIdx, setVideoIdx] = useState(0);
+  const [cachedVideoSrc, setCachedVideoSrc] = useState<string | null>(null);
 
   const etagRef = useRef<string | null>(null);
   const lastCallIdRef = useRef<string | null>(null);
@@ -570,14 +572,50 @@ export function App() {
   const apiOrigin = (
     (import.meta.env.VITE_API_BASE_URL as string | undefined) || ""
   ).replace(/\/$/, "");
+  const toAbsoluteVideoUrl = (rawUrl?: string) => {
+    if (!rawUrl) return "";
+    if (rawUrl.startsWith("http")) return rawUrl;
+    return `${apiOrigin}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
+  };
+  const playlistUrls = (snapshot?.video.playlist ?? [])
+    .map((item) => toAbsoluteVideoUrl(item.url))
+    .filter(Boolean);
+  const playlistUrlsKey = playlistUrls.join("|");
+
+  useEffect(() => {
+    if (playlistUrls.length === 0) return;
+    void syncPlaylistVideoCache(playlistUrls);
+  }, [playlistUrlsKey]);
+
   const resolvedVideoUrl = currentPlaylistItem?.url
-    ? currentPlaylistItem.url.startsWith("http")
-      ? currentPlaylistItem.url
-      : `${apiOrigin}${currentPlaylistItem.url.startsWith("/") ? "" : "/"}${currentPlaylistItem.url}`
+    ? toAbsoluteVideoUrl(currentPlaylistItem.url)
     : VIDEO_URL ||
       (snapshot?.video.fallback
         ? `/${snapshot.video.fallback.replace(/^\//, "")}`
         : "");
+
+  useEffect(() => {
+    let active = true;
+    let createdObjectUrl: string | null = null;
+    if (!resolvedVideoUrl) {
+      setCachedVideoSrc(null);
+      return;
+    }
+    void getCachedVideoObjectUrl(resolvedVideoUrl).then((objUrl) => {
+      if (!active) {
+        if (objUrl) URL.revokeObjectURL(objUrl);
+        return;
+      }
+      createdObjectUrl = objUrl;
+      setCachedVideoSrc(objUrl);
+    });
+    return () => {
+      active = false;
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+    };
+  }, [resolvedVideoUrl]);
   const showProgramOverlay =
     isIdleVideo &&
     Boolean(resolvedVideoUrl) &&
@@ -595,7 +633,7 @@ export function App() {
             <video
               key={`${resolvedVideoUrl}-${videoIdx}`}
               className="tv-program-video"
-              src={resolvedVideoUrl}
+              src={cachedVideoSrc || resolvedVideoUrl}
               autoPlay
               muted={!soundEnabled || !audioUnlocked}
               playsInline
