@@ -126,6 +126,11 @@ export interface ApiClient {
   patientByCedula: (cedula: string) => Promise<Patient | null>;
   specialties: () => Promise<string[]>;
   facilities: () => Promise<Facility[]>;
+  facilitiesPage: (params?: {
+    page?: number;
+    limit?: number;
+    name?: string;
+  }) => Promise<{ results: Facility[]; count: number; hasMore: boolean }>;
   agendaFacilityIds: () => Promise<string[]>;
   facilitiesForService: (specialty: string) => Promise<Facility[]>;
   practitioners: (facilityId?: string) => Promise<Practitioner[]>;
@@ -750,6 +755,35 @@ const httpApi: ApiClient = {
     return mapped;
   },
 
+  async facilitiesPage(params?: {
+    page?: number;
+    limit?: number;
+    name?: string;
+  }) {
+    const page = Math.max(1, params?.page ?? 1);
+    const limit = Math.max(1, Math.min(100, params?.limit ?? 24));
+    const offset = (page - 1) * limit;
+    const qs = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
+    const query = params?.name?.trim();
+    if (query) {
+      qs.set("name", query);
+    }
+
+    const res: {
+      count?: number;
+      results?: Record<string, unknown>[];
+      next?: string | null;
+    } = await httpRequest(`/getallfacilities/?${qs.toString()}`, {}, false);
+
+    const results = (res.results ?? []).map(mapFacility);
+    const count = typeof res.count === "number" ? res.count : results.length;
+    const hasMore = Boolean(res.next) || offset + results.length < count;
+    return { results, count, hasMore };
+  },
+
   async agendaFacilityIds() {
     const CACHE_KEY = "sigmed_mobile_agenda_ids_v1";
     const CACHE_TTL_MS = 5 * 60_000;
@@ -980,6 +1014,26 @@ const demoApi: ApiClient = {
   },
   async facilities() {
     return demo.facilities();
+  },
+  async facilitiesPage(params) {
+    const all = demo.facilities();
+    const q = (params?.name ?? "").trim().toLowerCase();
+    const filtered = q
+      ? all.filter(
+          (f) =>
+            f.name.toLowerCase().includes(q) ||
+            f.address.toLowerCase().includes(q),
+        )
+      : all;
+    const page = Math.max(1, params?.page ?? 1);
+    const limit = Math.max(1, params?.limit ?? 24);
+    const start = (page - 1) * limit;
+    const results = filtered.slice(start, start + limit);
+    return {
+      results,
+      count: filtered.length,
+      hasMore: start + results.length < filtered.length,
+    };
   },
   async agendaFacilityIds() {
     return demo.facilities().map((item) => item.id);

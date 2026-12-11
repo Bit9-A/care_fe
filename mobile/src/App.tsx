@@ -2400,9 +2400,9 @@ function Home({
       });
 
     api
-      .facilities()
-      .then((facs) => {
-        if (active) setFacilities(facs);
+      .facilitiesPage({ page: 1, limit: 24 })
+      .then((res) => {
+        if (active) setFacilities(res.results);
       })
       .catch(() => {
         // Las citas ya cargaron; ignorar fallo secundario de centros
@@ -2961,13 +2961,36 @@ function Book({
   const [error, setError] = useState("");
   const [facilityQuery, setFacilityQuery] = useState("");
   const [municipality, setMunicipality] = useState("");
-  const [visibleFacilities, setVisibleFacilities] = useState(24);
   const [agendaIds, setAgendaIds] = useState<Set<string>>(() => new Set());
   const [onlyAgenda, setOnlyAgenda] = useState(false);
+  const [facilityPage, setFacilityPage] = useState(1);
+  const [facilityTotal, setFacilityTotal] = useState(0);
+  const [hasMoreFacilities, setHasMoreFacilities] = useState(false);
+  const [loadingMoreFacilities, setLoadingMoreFacilities] = useState(false);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+
+  const facilitiesWithMeta = useMemo(() => {
+    const byAgenda = (a: Facility, b: Facility) =>
+      Number(agendaIds.has(b.id)) - Number(agendaIds.has(a.id));
+    const list = userCoords
+      ? facilities.map((f) =>
+          f.latitude != null && f.longitude != null
+            ? {
+                ...f,
+                distanceKm: haversineKm(userCoords, {
+                  lat: f.latitude,
+                  lng: f.longitude,
+                }),
+              }
+            : f,
+        )
+      : [...facilities];
+    return list.sort((a, b) => byAgenda(a, b));
+  }, [facilities, agendaIds, userCoords]);
 
   const municipalities = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of facilities) {
+    for (const item of facilitiesWithMeta) {
       const name = municipalityOf(item.address);
       if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
     }
@@ -2975,11 +2998,11 @@ function Book({
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8)
       .map(([name, count]) => ({ name, count }));
-  }, [facilities]);
+  }, [facilitiesWithMeta]);
 
   const filteredFacilities = useMemo(() => {
     const needle = normalizeText(facilityQuery.trim());
-    return facilities.filter((item) => {
+    return facilitiesWithMeta.filter((item) => {
       if (onlyAgenda && !agendaIds.has(item.id)) return false;
       if (municipality && municipalityOf(item.address) !== municipality) {
         return false;
@@ -2987,67 +3010,79 @@ function Book({
       if (!needle) return true;
       return normalizeText(`${item.name} ${item.address}`).includes(needle);
     });
-  }, [facilities, facilityQuery, municipality, onlyAgenda, agendaIds]);
+  }, [facilitiesWithMeta, facilityQuery, municipality, onlyAgenda, agendaIds]);
 
   useEffect(() => {
-    setVisibleFacilities(24);
-  }, [facilityQuery, municipality, facilities]);
+    let active = true;
+    api
+      .agendaFacilityIds()
+      .then((agenda) => {
+        if (active) setAgendaIds(new Set(agenda));
+      })
+      .catch(() => {});
+    getCurrentLocation()
+      .then((coords) => {
+        if (active && coords) setUserCoords(coords);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
     setLoadingFacilities(true);
     setError("");
-    Promise.all([api.facilities(), api.agendaFacilityIds(), getCurrentLocation()])
-      .then(([list, agenda, coords]) => {
-        if (!active) return;
-        const agendaSet = new Set(agenda);
-        setAgendaIds(agendaSet);
-        const unique = dedupeFacilities(list);
-        const byAgenda = (a: Facility, b: Facility) =>
-          Number(agendaSet.has(b.id)) - Number(agendaSet.has(a.id));
-        if (!coords) {
-          setFacilities(
-            [...unique].sort(
-              (a, b) =>
-                byAgenda(a, b) || a.name.localeCompare(b.name, "es"),
-            ),
+    const timer = window.setTimeout(() => {
+      api
+        .facilitiesPage({ page: 1, limit: 24, name: facilityQuery })
+        .then((res) => {
+          if (!active) return;
+          const unique = dedupeFacilities(res.results);
+          setFacilities(unique);
+          setFacilityPage(1);
+          setFacilityTotal(res.count);
+          setHasMoreFacilities(res.hasMore);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(
+            err instanceof Error
+              ? err.message
+              : "No se pudieron cargar los centros de salud.",
           );
-          return;
-        }
-        const withDistance = unique.map((f) =>
-          f.latitude != null && f.longitude != null
-            ? {
-                ...f,
-                distanceKm: haversineKm(coords, {
-                  lat: f.latitude,
-                  lng: f.longitude,
-                }),
-              }
-            : f,
-        );
-        withDistance.sort(
-          (a, b) =>
-            byAgenda(a, b) ||
-            (a.distanceKm ?? Number.POSITIVE_INFINITY) -
-              (b.distanceKm ?? Number.POSITIVE_INFINITY),
-        );
-        setFacilities(withDistance);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : "No se pudieron cargar los centros de salud.",
-        );
-      })
-      .finally(() => {
-        if (active) setLoadingFacilities(false);
-      });
+        })
+        .finally(() => {
+          if (active) setLoadingFacilities(false);
+        });
+    }, facilityQuery.trim() ? 250 : 0);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, []);
+  }, [facilityQuery]);
+
+  const loadMoreFacilities = async () => {
+    if (loadingMoreFacilities || !hasMoreFacilities) return;
+    setLoadingMoreFacilities(true);
+    try {
+      const nextPage = facilityPage + 1;
+      const res = await api.facilitiesPage({
+        page: nextPage,
+        limit: 24,
+        name: facilityQuery,
+      });
+      setFacilities((prev) => dedupeFacilities([...prev, ...res.results]));
+      setFacilityPage(nextPage);
+      setFacilityTotal(res.count);
+      setHasMoreFacilities(res.hasMore);
+    } catch {
+      // Ignorar fallo transitorio al paginar
+    } finally {
+      setLoadingMoreFacilities(false);
+    }
+  };
 
   useEffect(() => {
     if (!facility) return;
@@ -3343,7 +3378,7 @@ function Book({
           ) : (
             <>
               <div className="choice-list">
-                {filteredFacilities.slice(0, visibleFacilities).map((item) => (
+                {filteredFacilities.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -3380,13 +3415,16 @@ function Book({
                 ))}
               </div>
 
-              {filteredFacilities.length > visibleFacilities && (
+              {hasMoreFacilities && (
                 <button
                   type="button"
                   className="btn btn--soft"
-                  onClick={() => setVisibleFacilities((n) => n + 24)}
+                  disabled={loadingMoreFacilities}
+                  onClick={() => void loadMoreFacilities()}
                 >
-                  Ver más centros ({filteredFacilities.length - visibleFacilities})
+                  {loadingMoreFacilities
+                    ? "Cargando más centros..."
+                    : `Cargar más centros (${Math.max(0, facilityTotal - facilities.length)} restantes)`}
                 </button>
               )}
             </>
