@@ -57,11 +57,11 @@ if [ "$WITH_MOBILE" = true ]; then
       if [ ! -d node_modules/@capacitor/core ]; then
         npm install --workspaces=false --no-audit --no-fund
       fi
-      VITE_BASE_PATH=/tv/ npx vite build
+      VITE_BASE_PATH=/ npx vite build
     )
   else
     docker run --rm -v "$ROOT_DIR:/repo" -w /repo/tv node:22-bookworm-slim \
-      bash -lc "([ -d node_modules/@capacitor/core ] || npm install --workspaces=false --no-audit --no-fund) && VITE_BASE_PATH=/tv/ npx vite build"
+      bash -lc "([ -d node_modules/@capacitor/core ] || npm install --workspaces=false --no-audit --no-fund) && VITE_BASE_PATH=/ npx vite build"
   fi
   echo "==> 8. Reiniciando backend y celery para aplicar cambios..."
   docker compose restart backend celery
