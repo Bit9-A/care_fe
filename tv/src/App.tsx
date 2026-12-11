@@ -316,10 +316,16 @@ export function App() {
               soundPlayed = true;
               playCallChime();
               if (res.data.priority) {
+                const matchedSpec = res.data.specialties.find(
+                  (s) =>
+                    s.id === res.data.priority?.specialty_id ||
+                    s.name === res.data.priority?.specialty,
+                );
                 announceTurnVoice({
                   token: res.data.priority.token,
                   specialty: res.data.priority.specialty,
                   room: res.data.priority.room,
+                  nextToken: matchedSpec?.next?.[0]?.token,
                 });
               }
             }
@@ -369,6 +375,7 @@ export function App() {
                   token: tok,
                   specialty: spec.name,
                   room: spec.room,
+                  nextToken: spec.next?.[0]?.token,
                 });
               }
             }

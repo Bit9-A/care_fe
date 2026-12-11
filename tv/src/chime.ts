@@ -90,35 +90,57 @@ export function playCallChime(): void {
   }
 }
 
-/** Anuncio por voz opcional (Web Speech API) tras la campanilla. */
+function formatTokenForSpeech(token: string): string {
+  const match = token.trim().match(/^([A-Za-z]+)-?0*(\d+)$/);
+  if (match) {
+    return `${match[1]} ${match[2]}`;
+  }
+  return token.replace(/-/g, " ");
+}
+
+/** Anuncio por voz (TextToSpeech nativo en Android TV o Web Speech API en navegador). */
 export function announceTurnVoice(params: {
   token: string;
   specialty?: string;
   room?: string;
+  nextToken?: string;
 }): void {
   try {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    const synth = window.speechSynthesis;
-    synth.cancel();
-
-    const parts = [`Turno ${params.token}`];
+    const parts = [`Turno ${formatTokenForSpeech(params.token)}`];
     if (params.room) {
       parts.push(`pasar a ${params.room}`);
     } else if (params.specialty) {
       parts.push(`pasar a ${params.specialty}`);
     }
-
-    const utterance = new SpeechSynthesisUtterance(parts.join(", "));
-    utterance.lang = "es-ES";
-    utterance.rate = 0.95;
-    utterance.pitch = 1;
-    utterance.volume = 1;
+    if (params.nextToken) {
+      parts.push(`Siguiente en pasar: ${formatTokenForSpeech(params.nextToken)}`);
+    }
+    const message = parts.join(". ");
 
     window.setTimeout(() => {
       try {
+        const nativeTts = (
+          window as unknown as {
+            SigmedTvTts?: { speak?: (text: string) => void };
+          }
+        ).SigmedTvTts;
+        if (nativeTts?.speak) {
+          nativeTts.speak(message);
+          return;
+        }
+
+        if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+        const synth = window.speechSynthesis;
+        synth.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = "es-ES";
+        utterance.rate = 0.95;
+        utterance.pitch = 1;
+        utterance.volume = 1;
         synth.speak(utterance);
       } catch {
-        // Ignorar si speechSynthesis falla en el dispositivo
+        // Ignorar si TTS falla en el dispositivo
       }
     }, 650);
   } catch {
