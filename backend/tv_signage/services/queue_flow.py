@@ -516,7 +516,9 @@ def _descriptors_from_configured(
     return descriptors
 
 
-def _resource_display_label(res: SchedulableResource) -> tuple[str, str, str, int | None]:
+def _resource_display_label(
+    res: SchedulableResource, local_today=None
+) -> tuple[str, str, str, int | None]:
     room = res.location.name if res.location_id and res.location else "Consultorio"
     if res.healthcare_service_id and res.healthcare_service:
         return (
@@ -528,6 +530,21 @@ def _resource_display_label(res: SchedulableResource) -> tuple[str, str, str, in
     if res.user_id and res.user:
         full = f"{res.user.first_name} {res.user.last_name}".strip()
         name = full or res.user.username
+        specialty_label = (getattr(res.user, "qualification", "") or "").strip()
+        if not specialty_label and local_today is not None:
+            specialty_label = (
+                Token.objects.filter(
+                    queue__resource_id=res.id,
+                    queue__date=local_today,
+                    deleted=False,
+                )
+                .select_related("category")
+                .values_list("category__name", flat=True)
+                .first()
+                or ""
+            ).strip()
+        if specialty_label and specialty_label.lower() not in room.lower():
+            room = f"{specialty_label} · {room}"
     elif res.location_id and res.location:
         name = res.location.name
     else:
@@ -569,7 +586,7 @@ def _build_specialty_descriptors(screen: TvScreen, local_today) -> list[_Special
 
         grouped_custom: dict[str, _SpecialtyDescriptor] = {}
         for res in resources_qs.order_by("id"):
-            key, name, room, hs_id = _resource_display_label(res)
+            key, name, room, hs_id = _resource_display_label(res, local_today=local_today)
             if key in grouped_custom:
                 grouped_custom[key].resource_ids.append(res.id)
             else:

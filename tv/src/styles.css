@@ -819,3 +819,61 @@ body,
   box-shadow: 0 0 0 4px rgba(0, 163, 255, 0.45);
   transform: scale(1.03);
 }
+
+.tv-status-badge--calling {
+  background: #0079c2;
+  color: #ffffff;
+  animation: tv-badge-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes tv-badge-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(0, 121, 194, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(0, 121, 194, 0);
+  }
+}
+
+.tv-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 1.15rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(3, 37, 76, 0.1);
+  color: #03254c;
+  font-size: clamp(0.8rem, 1.3vh, 0.98rem);
+}
+
+.tv-footer-bar__calls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.tv-footer-bar__label {
+  font-weight: 700;
+  color: #006cc7;
+}
+
+.tv-footer-call-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(0, 121, 194, 0.1);
+  border: 1px solid rgba(0, 121, 194, 0.22);
+  font-weight: 600;
+}
+
+.tv-footer-bar__muted,
+.tv-footer-bar__notice {
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}

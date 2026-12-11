@@ -74,6 +74,9 @@ export function App() {
     }
   });
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() => isAudioUnlocked());
+  const [recentCalls, setRecentCalls] = useState<
+    Array<{ id: string; token: string; room: string; specialty: string; timeLabel: string }>
+  >([]);
 
   const etagRef = useRef<string | null>(null);
   const lastCallIdRef = useRef<string | null>(null);
@@ -273,6 +276,19 @@ export function App() {
             lastCallIdRef.current = callId;
             lastEventTsRef.current = Date.now();
             setIsIdleVideo(false);
+            if (res.data.priority) {
+              const p = res.data.priority;
+              setRecentCalls((prev) => [
+                {
+                  id: p.call_id,
+                  token: p.token,
+                  room: p.room,
+                  specialty: p.specialty,
+                  timeLabel: formatClock(new Date()),
+                },
+                ...prev.filter((item) => item.id !== p.call_id && item.token !== p.token),
+              ].slice(0, 4));
+            }
             const prioSpecId = res.data.priority?.specialty_id;
             if (prioSpecId) {
               const idx = res.data.specialties.findIndex((s) => s.id === prioSpecId);
@@ -627,11 +643,11 @@ export function App() {
                           className={`tv-status-badge ${
                             spec.now_calling.status === "EN_CONSULTA"
                               ? "tv-status-badge--consult"
-                              : ""
+                              : "tv-status-badge--calling"
                           }`}
                         >
                           {spec.now_calling.status === "LLAMADO"
-                            ? "LLAMADO"
+                            ? "PASAR AHORA"
                             : "EN CONSULTA"}
                         </span>
                       )}
@@ -712,7 +728,7 @@ export function App() {
           )}
         </main>
 
-        {priority && (
+        {priority ? (
           <footer className="tv-banner tv-banner--priority">
             <div>
               <div className="tv-banner__label">Llamado actual</div>
@@ -726,13 +742,33 @@ export function App() {
                   )}
                 <span>{priority.token}</span>
                 <span>·</span>
-                <span>{priority.status}</span>
+                <span>PASAR AHORA</span>
                 <span>·</span>
                 <span>{priority.specialty}</span>
                 <span>·</span>
                 <span>{priority.room}</span>
               </div>
             </div>
+          </footer>
+        ) : (
+          <footer className="tv-footer-bar">
+            <div className="tv-footer-bar__calls">
+              <span className="tv-footer-bar__label">Últimos llamados:</span>
+              {recentCalls.length > 0 ? (
+                recentCalls.map((c) => (
+                  <span key={c.id} className="tv-footer-call-chip">
+                    <strong>{c.token}</strong> · {c.room} ({c.timeLabel})
+                  </span>
+                ))
+              ) : (
+                <span className="tv-footer-bar__muted">
+                  Espere su llamado en pantalla
+                </span>
+              )}
+            </div>
+            <span className="tv-footer-bar__notice">
+              Confirme su asistencia desde la app SIGMED
+            </span>
           </footer>
         )}
 
