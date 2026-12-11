@@ -90,13 +90,24 @@ def _extract_appointment_uuid(raw_qr: str) -> str:
         try:
             parsed = json.loads(text)
             candidate = str(parsed.get("cita") or parsed.get("id") or "")
-        except json.JSONDecodeError as e:
-            raise ValidationError({"qr_data": "Formato de QR inválido."}) from e
+        except json.JSONDecodeError:
+            candidate = text
 
     try:
         return str(uuid.UUID(candidate))
-    except ValueError as e:
-        raise ValidationError({"qr_data": "El QR no contiene una cita válida."}) from e
+    except ValueError:
+        match = re.search(
+            r"[0-9a-f]{8}[-'/_ ][0-9a-f]{4}[-'/_ ][0-9a-f]{4}[-'/_ ][0-9a-f]{4}[-'/_ ][0-9a-f]{12}",
+            text,
+            re.IGNORECASE,
+        )
+        if match:
+            normalized = re.sub(r"['/_ ]", "-", match.group(0)).lower()
+            try:
+                return str(uuid.UUID(normalized))
+            except ValueError:
+                pass
+        raise ValidationError({"qr_data": "El QR no contiene una cita válida."})
 
 
 def _failure_count(email: str) -> int:

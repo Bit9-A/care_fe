@@ -22,6 +22,7 @@ export function useQueuePosition(
   const [token, setToken] = useState<Token | null>(null);
   const prevAhead = useRef<number | null>(null);
   const prevStatus = useRef<Token["status"] | null>(null);
+  const prevTokenNumber = useRef<number | null>(null);
   const onNoticeRef = useRef(onNotice);
   onNoticeRef.current = onNotice;
 
@@ -37,9 +38,13 @@ export function useQueuePosition(
         if (!next) {
           prevAhead.current = null;
           prevStatus.current = null;
+          prevTokenNumber.current = null;
           return;
         }
 
+        const justAssigned =
+          next.number !== prevTokenNumber.current &&
+          next.status !== "called";
         const justCalled =
           next.status === "called" && prevStatus.current !== "called";
         const movedCloser =
@@ -52,6 +57,15 @@ export function useQueuePosition(
             body: `Turno ${next.number} · Acérquese al consultorio ahora`,
             urgent: true,
           });
+        } else if (justAssigned) {
+          navigator.vibrate?.([120]);
+          onNoticeRef.current({
+            title: `Turno asignado · ${next.number}`,
+            body:
+              next.ahead === 0
+                ? "Ya está en sala de espera. Prepárese para ser llamado."
+                : `Ya está en fila (${next.ahead} ${next.ahead === 1 ? "persona" : "personas"} delante).`,
+          });
         } else if (movedCloser) {
           onNoticeRef.current({
             title: "Su turno se acerca",
@@ -60,6 +74,7 @@ export function useQueuePosition(
         }
         prevAhead.current = next.ahead;
         prevStatus.current = next.status;
+        prevTokenNumber.current = next.number;
       } catch {
         // Ignore transient network errors during background polling.
       }

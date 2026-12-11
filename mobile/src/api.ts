@@ -683,41 +683,104 @@ const httpApi: ApiClient = {
   },
 
   async facilities() {
-    const pageSize = 100;
-    const collected: Record<string, unknown>[] = [];
-    let offset = 0;
-    let total = Number.POSITIVE_INFINITY;
-
-    while (offset < total && offset < 2000) {
-      const res: {
-        count?: number;
-        results?: Record<string, unknown>[];
-      } = await httpRequest(
-        `/getallfacilities/?limit=${pageSize}&offset=${offset}`,
-        {},
-        false,
-      );
-
-      const page: Record<string, unknown>[] = res.results ?? [];
-      collected.push(...page);
-
-      if (typeof res.count === "number") total = res.count;
-      if (page.length === 0) break;
-
-      offset += pageSize;
+    const CACHE_KEY = "sigmed_mobile_facilities_cache_v1";
+    const CACHE_TTL_MS = 10 * 60_000;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { ts: number; data: Facility[] };
+        if (
+          parsed?.data?.length &&
+          Date.now() - parsed.ts < CACHE_TTL_MS
+        ) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignorar caché corrupta
     }
 
-    return collected.map(mapFacility);
+    const pageSize = 100;
+    const firstRes: {
+      count?: number;
+      results?: Record<string, unknown>[];
+    } = await httpRequest(
+      `/getallfacilities/?limit=${pageSize}&offset=0`,
+      {},
+      false,
+    );
+
+    const collected: Record<string, unknown>[] = [...(firstRes.results ?? [])];
+    const total =
+      typeof firstRes.count === "number"
+        ? Math.min(firstRes.count, 2000)
+        : collected.length;
+
+    const offsets: number[] = [];
+    for (let off = pageSize; off < total; off += pageSize) {
+      offsets.push(off);
+    }
+
+    if (offsets.length > 0) {
+      const restPages = await Promise.all(
+        offsets.map((off) =>
+          httpRequest<{ results?: Record<string, unknown>[] }>(
+            `/getallfacilities/?limit=${pageSize}&offset=${off}`,
+            {},
+            false,
+          ),
+        ),
+      );
+      for (const page of restPages) {
+        if (page.results?.length) {
+          collected.push(...page.results);
+        }
+      }
+    }
+
+    const mapped = collected.map(mapFacility);
+    try {
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ ts: Date.now(), data: mapped }),
+      );
+    } catch {
+      // Ignorar si excede cuota de almacenamiento
+    }
+    return mapped;
   },
 
   async agendaFacilityIds() {
+    const CACHE_KEY = "sigmed_mobile_agenda_ids_v1";
+    const CACHE_TTL_MS = 5 * 60_000;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { ts: number; data: string[] };
+        if (parsed?.data && Date.now() - parsed.ts < CACHE_TTL_MS) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignorar caché corrupta
+    }
+
     const res: { results?: string[] } = await httpRequest(
       "/api/patient_auth/agenda-facilities/",
       {},
       false,
       API_ROOT,
     );
-    return (res.results ?? []).map(String);
+    const ids = (res.results ?? []).map(String);
+    try {
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ ts: Date.now(), data: ids }),
+      );
+    } catch {
+      // Ignorar
+    }
+    return ids;
   },
 
   async facilitiesForService() {

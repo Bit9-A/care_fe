@@ -2790,3 +2790,51 @@ select:focus-visible {
     zoom: 2;
   }
 }
+
+.slot-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(3, 37, 76, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.slot-modal-card {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 1.35rem;
+  box-shadow: 0 24px 48px rgba(3, 37, 76, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.slot-modal-card h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #03254c;
+}
+
+.slot-modal-details {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+  color: #334155;
+}
+
+.slot-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

@@ -2743,6 +2743,7 @@ function Book({
   const [day, setDay] = useState<Date>(days[0]);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [slot, setSlot] = useState<Slot | null>(null);
+  const [confirmSlotOpen, setConfirmSlotOpen] = useState(false);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -3335,6 +3336,7 @@ function Book({
                               disabled={disabled}
                               onClick={() => {
                                 setSlot(item);
+                                setConfirmSlotOpen(true);
                                 if (error) setError("");
                               }}
                               className={`slot ${
@@ -3374,7 +3376,7 @@ function Book({
           <button
             className="btn btn--primary btn--floating"
             disabled={!slot || loadingSlots || submitting}
-            onClick={() => void confirm()}
+            onClick={() => setConfirmSlotOpen(true)}
           >
             {submitting ? (
               <>
@@ -3387,6 +3389,62 @@ function Book({
               "Elija un horario"
             )}
           </button>
+
+          {confirmSlotOpen && slot && (
+            <div
+              className="slot-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="slot-confirm-title"
+              onClick={(e) => {
+                if (e.target === e.currentTarget && !submitting) {
+                  setConfirmSlotOpen(false);
+                }
+              }}
+            >
+              <div className="slot-modal-card">
+                <h3 id="slot-confirm-title">Confirmar cita médica</h3>
+                <div className="slot-modal-details">
+                  <strong>{facility.name}</strong>
+                  <span>{specialty.name}</span>
+                  <span>{slotDoctor ?? "Profesional disponible"}</span>
+                  <span>
+                    {dayLabel(day)} · {time(slot.startsAt)}
+                  </span>
+                </div>
+                {error && (
+                  <p className="error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <div className="slot-modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={submitting}
+                    onClick={() => void confirm()}
+                  >
+                    {submitting ? (
+                      <>
+                        <Spinner />
+                        <span>Agendando cita...</span>
+                      </>
+                    ) : (
+                      <span>Confirmar cita</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--soft"
+                    disabled={submitting}
+                    onClick={() => setConfirmSlotOpen(false)}
+                  >
+                    Elegir otro horario
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </section>
       )}
     </main>
@@ -3474,7 +3532,7 @@ function Detail({
   const isPast = starts.getTime() < Date.now();
   const isBooked = appointment.status === "booked";
   const canCancel = isBooked && !isPast;
-  const showQr = isBooked && !isPast;
+  const showQr = isBooked;
   const status = !isBooked
     ? appointment.status === "cancelled"
       ? { label: "Cancelada", className: "badge--muted" }
@@ -3757,8 +3815,8 @@ function KioskCheckIn({
         onNotify({
           title: "Turno enviado",
           body: res.emailSent
-            ? `Turno ${res.tokenCode} enviado a su correo.`
-            : `Turno ${res.tokenCode} generado.`,
+            ? `Turno ${res.tokenCode} enviado a su correo y a su App SIGMED Móvil.`
+            : `Turno ${res.tokenCode} enviado a su App SIGMED Móvil.`,
         });
       }
     } catch (err) {
