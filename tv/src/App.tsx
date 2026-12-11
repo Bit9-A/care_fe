@@ -77,14 +77,6 @@ export function App() {
   const [recentCalls, setRecentCalls] = useState<
     Array<{ id: string; token: string; room: string; specialty: string; timeLabel: string }>
   >([]);
-  const [spotlightEnabled, setSpotlightEnabled] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("sigmed_tv_spotlight") !== "false";
-    } catch {
-      return true;
-    }
-  });
-  const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [changedSpecId, setChangedSpecId] = useState<string | null>(null);
 
   const etagRef = useRef<string | null>(null);
@@ -285,14 +277,13 @@ export function App() {
           let soundPlayed = false;
           const triggerCardZoom = (specId: string, idx: number, pCount: number) => {
             setPageIndex(Math.floor(idx / pCount));
-            setSpotlightIdx(idx % pCount);
             setChangedSpecId(specId);
             if (changeZoomTimerRef.current) {
               window.clearTimeout(changeZoomTimerRef.current);
             }
             changeZoomTimerRef.current = window.setTimeout(() => {
               setChangedSpecId(null);
-            }, 8000);
+            }, 10000);
           };
 
           const callId = res.data.priority?.call_id ?? null;
@@ -449,20 +440,6 @@ export function App() {
     return snapshot.specialties.slice(start, start + panelsCount);
   }, [snapshot, pageIndex, totalPages, panelsCount]);
 
-  // Secuencia de enfoque: agranda cada tarjeta una por una y luego muestra todas uniformemente
-  useEffect(() => {
-    if (!spotlightEnabled || !hasSnapshot || isPriority || visibleSpecialties.length <= 1) {
-      setSpotlightIdx(0);
-      return;
-    }
-    const totalSteps = visibleSpecialties.length + 1;
-    const stepMs = Math.max(4000, Math.round(rotationMs / totalSteps));
-    const timer = window.setInterval(() => {
-      setSpotlightIdx((prev) => (prev + 1) % totalSteps);
-    }, stepMs);
-    return () => window.clearInterval(timer);
-  }, [spotlightEnabled, hasSnapshot, isPriority, visibleSpecialties.length, rotationMs]);
-
   async function handleEnroll(e: React.FormEvent) {
     e.preventDefault();
     setEnrollError(null);
@@ -617,26 +594,6 @@ export function App() {
             </div>
           </div>
           <div className="tv-meta">
-            <button
-              type="button"
-              className="tv-sound-btn"
-              onClick={() => {
-                const next = !spotlightEnabled;
-                setSpotlightEnabled(next);
-                try {
-                  localStorage.setItem("sigmed_tv_spotlight", String(next));
-                } catch {
-                  // Ignorar si localStorage falla
-                }
-              }}
-              title={
-                spotlightEnabled
-                  ? "Desactivar secuencia de enfoque"
-                  : "Activar secuencia de enfoque"
-              }
-            >
-              {spotlightEnabled ? "✨ Enfoque" : "⊞ Parejo"}
-            </button>
             <button
               type="button"
               className={`tv-sound-btn ${!soundEnabled ? "tv-sound-btn--muted" : audioUnlocked ? "tv-sound-btn--active" : ""}`}
@@ -860,23 +817,14 @@ export function App() {
             );
           }
 
-          const isUniformStep =
-            changedSpecId === null &&
-            spotlightIdx >= visibleSpecialties.length;
           const useSpotlightStage =
-            (changedSpecId !== null || (spotlightEnabled && !isUniformStep)) &&
-            visibleSpecialties.length > 1;
+            changedSpecId !== null && visibleSpecialties.length > 1;
 
           if (useSpotlightStage) {
-            const focusedIdx =
-              changedSpecId !== null
-                ? Math.max(
-                    0,
-                    visibleSpecialties.findIndex(
-                      (s) => s.id === changedSpecId,
-                    ),
-                  )
-                : spotlightIdx;
+            const focusedIdx = Math.max(
+              0,
+              visibleSpecialties.findIndex((s) => s.id === changedSpecId),
+            );
             const featuredSpec = visibleSpecialties[focusedIdx];
             const sideSpecs = visibleSpecialties.filter(
               (_, idx) => idx !== focusedIdx,
