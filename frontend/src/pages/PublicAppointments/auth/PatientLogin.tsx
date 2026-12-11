@@ -1,257 +1,472 @@
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { navigate } from "raviger";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { useTranslation } from "react-i18next";
-import { isValidPhoneNumber } from "react-phone-number-input";
 import { toast } from "sonner";
-import { z } from "zod";
 
 import CareIcon from "@/CAREUI/icons/CareIcon";
 
 import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import {
   InputOTP,
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
-import { PhoneInput } from "@/components/ui/phone-input";
 
 import CircularProgress from "@/components/Common/CircularProgress";
 
 import { useAuthContext } from "@/hooks/useAuthUser";
 
-import { LoginByOtpResponse, TokenData } from "@/types/otp/otp";
-import otpApi from "@/types/otp/otpApi";
-import mutate from "@/Utils/request/mutate";
+import { TokenData } from "@/types/otp/otp";
 import { goBack } from "@/Utils/utils";
+import careConfig from "@careConfig";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 
-const FormSchema = z.object({
-  pin: z.string().min(5, {
-    message: "Your one-time password must be 5 characters.",
-  }),
-});
+type Mode = "password" | "pin" | "register";
 
 export default function PatientLogin({
   facilityId,
   staffId,
-  page,
 }: {
   facilityId: string;
   staffId: string;
-  page: string;
+  page?: string;
 }) {
-  const { t } = useTranslation();
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [mode, setMode] = useState<Mode>("password");
+  const [identifier, setIdentifier] = useState("");
+  const [email, setEmail] = useState("");
+  const [cedula, setCedula] = useState("");
+  const [phone, setPhone] = useState("+58");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pin, setPin] = useState("");
   const [error, setError] = useState("");
-  const OTPForm = useForm({
-    resolver: zodResolver(FormSchema),
-    defaultValues: {
-      pin: "",
-    },
-  });
-  const { patientLogin } = useAuthContext();
-  const { patientToken: tokenData } = useAuthContext();
+
+  const { patientLogin, patientToken: tokenData } = useAuthContext();
+
+  const targetUrl = `/facility/${facilityId}/appointments/${staffId}/book-appointment`;
 
   if (
     tokenData &&
     Object.keys(tokenData).length > 0 &&
     dayjs(tokenData.createdAt).isAfter(dayjs().subtract(14, "minutes"))
   ) {
-    navigate(
-      `/facility/${facilityId}/appointments/${staffId}/book-appointment`,
-    );
+    navigate(targetUrl);
   }
-  const { mutate: sendOTP, isPending: isSendOTPLoading } = useMutation({
-    mutationFn: mutate(otpApi.send),
-    onSuccess: () => {
-      toast.success(t("send_otp_success"));
-      if (page === "send") {
-        navigate(`/facility/${facilityId}/appointments/${staffId}/otp/verify`);
-      }
-    },
-  });
 
-  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!isValidPhoneNumber(phoneNumber)) {
-      setError(t("phone_number_validation_error"));
-      return;
-    }
-    sendOTP({ phone_number: phoneNumber });
+  const completeLogin = (access: string, phoneNumber: string) => {
+    const nextToken: TokenData = {
+      token: access,
+      phoneNumber,
+      createdAt: new Date().toISOString(),
+    };
+    patientLogin(nextToken, targetUrl);
   };
 
-  const { mutate: verifyOTP, isPending: isVerifyOTPLoading } = useMutation({
-    mutationFn: mutate(otpApi.login),
-    onSuccess: (response: LoginByOtpResponse) => {
-      if (response.access) {
-        const tokenData: TokenData = {
-          token: response.access,
-          phoneNumber: phoneNumber,
-          createdAt: new Date().toISOString(),
-        };
-        patientLogin(
-          tokenData,
-          `/facility/${facilityId}/appointments/${staffId}/book-appointment`,
+  const { mutate: loginPassword, isPending: passwordPending } = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`${careConfig.apiUrl}/api/patient_auth/login/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          password,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          body.detail || body.password || "Usuario o contraseña incorrectos",
         );
       }
+      return body as { access: string; phone_number?: string; email?: string };
+    },
+    onSuccess: (res) => {
+      completeLogin(res.access, res.phone_number || res.email || identifier);
+    },
+    onError: (err: Error) => {
+      setError(err.message);
+      toast.error(err.message);
     },
   });
 
-  const handleVerifySubmit = async (data: z.infer<typeof FormSchema>) => {
-    verifyOTP({ phone_number: phoneNumber, otp: data.pin });
-  };
+  const { mutate: loginPin, isPending: pinPending } = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(
+        `${careConfig.apiUrl}/api/patient_auth/kiosk-login/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cedula: cedula.trim(),
+            pin: pin.trim(),
+          }),
+        },
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          body.detail || body.pin || body.cedula || "Cédula o PIN incorrectos",
+        );
+      }
+      return body as { access: string; phone_number?: string; cedula?: string };
+    },
+    onSuccess: (res) => {
+      completeLogin(res.access, res.phone_number || res.cedula || cedula);
+    },
+    onError: (err: Error) => {
+      setError(err.message);
+      toast.error(err.message);
+    },
+  });
 
-  const renderPhoneNumberForm = () => {
-    return (
-      <div className="mt-4 flex flex-col gap-2">
-        <span className="text-xl font-semibold">
-          {t("enter_phone_number_to_login_register")}
-        </span>
-        <form
-          onSubmit={handleSubmit}
-          className="flex mt-2 flex-col gap-4 shadow-sm border border-gray-200 p-8 rounded-lg"
-        >
-          <div className="space-y-2">
-            <Label>{t("phone_number")}</Label>
-            <PhoneInput
-              value={phoneNumber}
-              onChange={(value) => {
-                setPhoneNumber(value || "");
-                setError("");
-              }}
-              placeholder={t("enter_phone_number")}
-              disabled={isSendOTPLoading}
-            />
-            {error && <p className="text-red-500 text-sm">{error}</p>}
-          </div>
-          <Button
-            variant="primary_gradient"
-            type="submit"
-            disabled={isSendOTPLoading}
-          >
-            <span className="bg-linear-to-b from-white/15 to-transparent"></span>
-            {isSendOTPLoading ? (
-              <CircularProgress className="text-white" />
-            ) : (
-              t("send_otp")
-            )}
-          </Button>
-        </form>
-      </div>
-    );
-  };
+  const { mutate: registerAccount, isPending: registerPending } = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(
+        `${careConfig.apiUrl}/api/patient_auth/register-account/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: email.trim().toLowerCase(),
+            phone_number: phone.trim(),
+            cedula: cedula.trim(),
+            password,
+            pin: pin.trim(),
+          }),
+        },
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg =
+          body.detail ||
+          body.email ||
+          body.cedula ||
+          body.phone_number ||
+          body.password ||
+          body.pin ||
+          "No se pudo completar el registro";
+        throw new Error(Array.isArray(msg) ? msg[0] : msg);
+      }
+      return body as { access: string; phone_number?: string; email?: string };
+    },
+    onSuccess: (res) => {
+      toast.success("Cuenta creada correctamente");
+      completeLogin(res.access, res.phone_number || res.email || email);
+    },
+    onError: (err: Error) => {
+      setError(err.message);
+      toast.error(err.message);
+    },
+  });
 
-  const renderVerifyForm = () => {
-    return (
-      <div className="mt-4 flex flex-col gap-1">
-        <span className="text-xl font-semibold">
-          {t("please_check_your_messages")}
-        </span>
-        <span className="text-sm">
-          {t("we_ve_sent_you_a_code_to")}{" "}
-          <span className="font-bold">{phoneNumber}</span>
-        </span>
-        <Form {...OTPForm}>
-          <form
-            onSubmit={OTPForm.handleSubmit(handleVerifySubmit)}
-            className="flex mt-2 flex-col gap-4 shadow-sm border border-gray-200 p-8 rounded-lg"
-          >
-            <FormField
-              control={OTPForm.control}
-              name="pin"
-              render={({ field }) => (
-                <FormItem className="flex flex-col items-center">
-                  <FormLabel className="text-base flex-wrap">
-                    {t("enter_the_verification_code")}
-                  </FormLabel>
-                  <FormControl>
-                    <InputOTP
-                      maxLength={5}
-                      {...field}
-                      className="focus:ring-0"
-                      autoFocus
-                    >
-                      <InputOTPGroup>
-                        <InputOTPSlot index={0} />
-                      </InputOTPGroup>
-                      <InputOTPGroup>
-                        <InputOTPSlot index={1} />
-                      </InputOTPGroup>
-                      <InputOTPGroup>
-                        <InputOTPSlot index={2} />
-                      </InputOTPGroup>
-                      <InputOTPGroup>
-                        <InputOTPSlot index={3} />
-                      </InputOTPGroup>
-                      <InputOTPGroup>
-                        <InputOTPSlot index={4} />
-                      </InputOTPGroup>
-                    </InputOTP>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+  const isLoading = passwordPending || pinPending || registerPending;
 
-            <Button
-              variant="primary_gradient"
-              type="submit"
-              className="w-full h-12 text-lg"
-              disabled={isVerifyOTPLoading}
-            >
-              {isVerifyOTPLoading ? (
-                <CircularProgress className="text-white" />
-              ) : (
-                t("verify_otp")
-              )}
-            </Button>
-            {isSendOTPLoading ? (
-              <div className="w-full flex justify-center">
-                <CircularProgress className="text-secondary-800" />
-              </div>
-            ) : (
-              <a
-                className="w-full text-sm underline text-center cursor-pointer text-secondary-800"
-                onClick={() => sendOTP({ phone_number: phoneNumber })}
-              >
-                {t("didnt_receive_a_message")} {t("resend_otp")}
-              </a>
-            )}
-          </form>
-        </Form>
-      </div>
-    );
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+
+    if (mode === "password") {
+      if (!identifier.trim() || !password) {
+        setError("Ingresa tu correo o cédula y tu contraseña");
+        return;
+      }
+      loginPassword();
+      return;
+    }
+
+    if (mode === "pin") {
+      if (!cedula.trim() || pin.length !== 4) {
+        setError("Ingresa tu cédula y tu PIN de 4 dígitos");
+        return;
+      }
+      loginPin();
+      return;
+    }
+
+    if (!email.includes("@")) {
+      setError("Ingresa un correo electrónico válido");
+      return;
+    }
+    if (phone.trim().length < 10) {
+      setError("Ingresa un número de teléfono válido (ej. +584141234567)");
+      return;
+    }
+    if (!cedula.trim()) {
+      setError("Ingresa tu cédula (ej. V-12345678)");
+      return;
+    }
+    if (password.length < 8) {
+      setError("La contraseña debe tener al menos 8 caracteres");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Las contraseñas no coinciden");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      setError("Configura un PIN numérico de 4 dígitos para el tótem");
+      return;
+    }
+    registerAccount();
   };
 
   return (
-    <div className="container max-w-3xl mx-auto p-10">
+    <div className="container max-w-md mx-auto p-6 md:p-10">
       <Button
         variant="outline"
         className="border border-secondary-400"
-        onClick={() =>
-          page === "send"
-            ? goBack(`/facility/${facilityId}`)
-            : navigate(
-                `/facility/${facilityId}/appointments/${staffId}/otp/send`,
-              )
-        }
+        onClick={() => goBack(`/facility/${facilityId}`)}
       >
         <CareIcon icon="l-arrow-left" className="size-4 mr-1" />
-        <span className="text-sm underline">{t("back")}</span>
+        <span className="text-sm underline">Volver</span>
       </Button>
-      {page === "send" ? renderPhoneNumberForm() : renderVerifyForm()}
+
+      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-xl font-bold text-slate-900">
+          {mode === "register"
+            ? "Crear cuenta de paciente"
+            : mode === "pin"
+              ? "Ingresar con PIN"
+              : "Ingresar para agendar"}
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          {mode === "register"
+            ? "Configura tu contraseña y un PIN de 4 dígitos para el tótem."
+            : "Accede con tu cuenta de SIGMED."}
+        </p>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {mode === "password" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="pub-identifier">Correo electrónico o cédula</Label>
+                <input
+                  id="pub-identifier"
+                  type="text"
+                  placeholder="correo@ejemplo.com o V-12345678"
+                  value={identifier}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    setError("");
+                  }}
+                  className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pub-password">Contraseña</Label>
+                <input
+                  id="pub-password"
+                  type="password"
+                  placeholder="Ingresa tu contraseña"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError("");
+                  }}
+                  className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
+                />
+              </div>
+            </>
+          )}
+
+          {mode === "pin" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="pub-cedula-pin">Cédula</Label>
+                <input
+                  id="pub-cedula-pin"
+                  type="text"
+                  placeholder="V-12345678"
+                  value={cedula}
+                  onChange={(e) => {
+                    setCedula(e.target.value);
+                    setError("");
+                  }}
+                  className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pub-pin">PIN de 4 dígitos</Label>
+                <div className="flex justify-center">
+                  <InputOTP
+                    id="pub-pin"
+                    value={pin}
+                    maxLength={4}
+                    pattern={REGEXP_ONLY_DIGITS}
+                    onChange={(v) => {
+                      setPin(v);
+                      setError("");
+                    }}
+                  >
+                    <InputOTPGroup>
+                      {[...Array(4)].map((_, i) => (
+                        <InputOTPSlot key={i} index={i} className="size-11" />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+              </div>
+            </>
+          )}
+
+          {mode === "register" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="pub-reg-email">Correo electrónico</Label>
+                <input
+                  id="pub-reg-email"
+                  type="email"
+                  placeholder="correo@ejemplo.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setError("");
+                  }}
+                  className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pub-reg-cedula">Cédula</Label>
+                  <input
+                    id="pub-reg-cedula"
+                    type="text"
+                    placeholder="V-12345678"
+                    value={cedula}
+                    onChange={(e) => {
+                      setCedula(e.target.value);
+                      setError("");
+                    }}
+                    className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pub-reg-phone">Teléfono</Label>
+                  <input
+                    id="pub-reg-phone"
+                    type="tel"
+                    placeholder="+584141234567"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      setError("");
+                    }}
+                    className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pub-reg-pw">Contraseña (8+ car.)</Label>
+                  <input
+                    id="pub-reg-pw"
+                    type="password"
+                    placeholder="Mín. 8 caracteres"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setError("");
+                    }}
+                    className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pub-reg-pw2">Confirmar</Label>
+                  <input
+                    id="pub-reg-pw2"
+                    type="password"
+                    placeholder="Repite contraseña"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      setError("");
+                    }}
+                    className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pub-reg-pin">PIN de 4 dígitos para el Tótem</Label>
+                <div className="flex justify-center">
+                  <InputOTP
+                    id="pub-reg-pin"
+                    value={pin}
+                    maxLength={4}
+                    pattern={REGEXP_ONLY_DIGITS}
+                    onChange={(v) => {
+                      setPin(v);
+                      setError("");
+                    }}
+                  >
+                    <InputOTPGroup>
+                      {[...Array(4)].map((_, i) => (
+                        <InputOTPSlot key={i} index={i} className="size-10" />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+              </div>
+            </>
+          )}
+
+          {error && <p className="text-xs text-red-500">{error}</p>}
+
+          <Button
+            type="submit"
+            disabled={isLoading}
+            className="w-full h-11 rounded-xl bg-[#00a3ff] hover:bg-[#008fe6] text-white font-semibold"
+          >
+            {isLoading ? (
+              <CircularProgress className="text-white" />
+            ) : mode === "register" ? (
+              "Crear cuenta y continuar"
+            ) : (
+              "Ingresar"
+            )}
+          </Button>
+        </form>
+
+        <div className="mt-4 flex flex-col items-center gap-1.5 text-center">
+          {mode !== "pin" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("pin");
+                setError("");
+              }}
+              className="text-xs text-[#008fe6] hover:underline"
+            >
+              Ingresar con PIN de 4 dígitos
+            </button>
+          )}
+          {mode !== "password" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("password");
+                setError("");
+              }}
+              className="text-xs text-[#008fe6] hover:underline"
+            >
+              Ingresar con correo/cédula y contraseña
+            </button>
+          )}
+          {mode !== "register" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("register");
+                setError("");
+              }}
+              className="text-xs text-slate-600 hover:underline"
+            >
+              ¿No tienes cuenta? Regístrate aquí
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
