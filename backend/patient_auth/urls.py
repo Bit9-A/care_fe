@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     AgendaFacilitiesView,
+    ConfirmAttendanceView,
     FacilitySpecialtiesView,
     KioskConfirmView,
     KioskLoginView,
@@ -30,4 +31,5 @@ urlpatterns = [
     path("kiosk-login/", KioskLoginView.as_view(), name="kiosk-login"),
     path("kiosk-qr/", KioskQRLoginView.as_view(), name="kiosk-qr"),
     path("kiosk-confirm/", KioskConfirmView.as_view(), name="kiosk-confirm"),
+    path("confirm-attendance/", ConfirmAttendanceView.as_view(), name="confirm-attendance"),
 ]

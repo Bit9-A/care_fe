@@ -382,6 +382,10 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
     .trim();
 
   const rawStatus = String(raw.status ?? "booked").toLowerCase();
+  const isCheckedInOnServer =
+    rawStatus === "checked_in" ||
+    rawStatus === "arrived" ||
+    rawStatus === "in_consultation";
   const status: Appointment["status"] =
     rawStatus === "cancelled" || rawStatus === "entered_in_error"
       ? "cancelled"
@@ -413,8 +417,12 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
     endsAt: String(slot.end_datetime ?? new Date().toISOString()),
     status,
     tokenNumber: tokenNum,
-    attendanceConfirmed: Boolean(confirmedMap[id]),
-    attendanceConfirmedAt: confirmedMap[id],
+    attendanceConfirmed: isCheckedInOnServer || Boolean(confirmedMap[id]),
+    attendanceConfirmedAt:
+      confirmedMap[id] ??
+      (isCheckedInOnServer && raw.modified_date
+        ? String(raw.modified_date)
+        : undefined),
   };
 }
 
@@ -978,6 +986,15 @@ const httpApi: ApiClient = {
   },
 
   async confirmAttendance(appointmentId: string) {
+    await httpRequest(
+      "/api/patient_auth/confirm-attendance/",
+      {
+        method: "POST",
+        body: JSON.stringify({ appointment_id: appointmentId }),
+      },
+      true,
+      API_ROOT,
+    );
     const map = getConfirmedMap();
     map[appointmentId] = new Date().toISOString();
     localStorage.setItem(CONFIRMED_STORAGE_KEY, JSON.stringify(map));

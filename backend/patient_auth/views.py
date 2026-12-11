@@ -25,6 +25,11 @@ from care.emr.models.scheduling import (
     TokenCategory,
     TokenQueue,
 )
+from care.emr.resources.scheduling.slot.spec import (
+    BookingStatusChoices,
+    CANCELLED_STATUS_CHOICES,
+    COMPLETED_STATUS_CHOICES,
+)
 from care.emr.resources.scheduling.token.spec import TokenStatusOptions
 from patient_auth.email_backend import send_patient_email
 from care.utils.lock import Lock
@@ -652,7 +657,15 @@ class KioskConfirmView(APIView):
                     patient=booking.patient,
                 )
                 booking.token = token
-                booking.save(update_fields=["token", "modified_date"])
+                update_fields = ["token", "modified_date"]
+                if booking.status == BookingStatusChoices.booked.value:
+                    booking.status = BookingStatusChoices.checked_in.value
+                    update_fields.append("status")
+                booking.save(update_fields=update_fields)
+
+        if booking.status == BookingStatusChoices.booked.value:
+            booking.status = BookingStatusChoices.checked_in.value
+            booking.save(update_fields=["status", "modified_date"])
 
         shorthand = token.category.shorthand if token.category else "TUR"
         token_code = f"{shorthand}-{token.number:03d}"
@@ -684,5 +697,47 @@ class KioskConfirmView(APIView):
                 "token_code": token_code,
                 "delivery": delivery,
                 "email_sent": email_sent,
+            }
+        )
+
+
+class ConfirmAttendanceView(APIView):
+    authentication_classes = [JWTTokenPatientAuthentication]
+    permission_classes = [OTPAuthenticatedPermission]
+
+    def post(self, request):
+        appointment_id = str(request.data.get("appointment_id") or "").strip()
+        try:
+            parsed_id = str(uuid.UUID(appointment_id))
+        except ValueError as e:
+            raise ValidationError({"appointment_id": "Cita inválida."}) from e
+
+        booking = (
+            TokenBooking.objects.filter(
+                external_id=parsed_id,
+                patient__phone_number=request.user.phone_number,
+            )
+            .first()
+        )
+        if not booking:
+            raise ValidationError({"detail": "No encontramos esa cita."})
+
+        if (
+            booking.status in CANCELLED_STATUS_CHOICES
+            or booking.status in COMPLETED_STATUS_CHOICES
+        ):
+            raise ValidationError(
+                {"detail": "No se puede confirmar una cita cancelada o finalizada."}
+            )
+
+        if booking.status == BookingStatusChoices.booked.value:
+            booking.status = BookingStatusChoices.checked_in.value
+            booking.save(update_fields=["status", "modified_date"])
+
+        return Response(
+            {
+                "appointment_id": str(booking.external_id),
+                "status": booking.status,
+                "confirmed_at": booking.modified_date.isoformat(),
             }
         )

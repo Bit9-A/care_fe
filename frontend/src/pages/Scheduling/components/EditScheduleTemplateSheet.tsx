@@ -505,9 +505,8 @@ const AvailabilityEditor = ({
           <div className="mt-2 space-y-1 pl-2">
             {Object.entries(availabilitiesByDay).map(([day, times]) => (
               <p key={day} className="flex items-center gap-2 text-sm">
-                <span className="font-medium w-24 text-gray-600">
-                  {DayOfWeek[parseInt(day)].charAt(0) +
-                    DayOfWeek[parseInt(day)].slice(1).toLowerCase()}
+                <span className="font-medium w-24 text-gray-600 capitalize">
+                  {t(`DAYS_OF_WEEK__${day}`)}
                 </span>
                 <span className="text-gray-500">
                   {times
