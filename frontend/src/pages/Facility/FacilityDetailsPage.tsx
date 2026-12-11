@@ -195,7 +195,7 @@ export function FacilityDetailsPage({ id }: Props) {
                 ¿Qué tipo de cita necesitás?
               </h2>
               <p className="text-sm text-slate-600">
-                Elegí el tema o servicio primero. El sistema asignará
+                Elige el tema o servicio primero. El sistema asignará
                 automáticamente un profesional disponible al confirmar tu turno.
               </p>
             </div>
