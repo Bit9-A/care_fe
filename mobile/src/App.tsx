@@ -4156,7 +4156,9 @@ function KioskCheckIn({
   const [todayAppt, setTodayAppt] = useState<Appointment | null>(
     initialAppointment,
   );
-  const [choosingDelivery, setChoosingDelivery] = useState(false);
+  const [choosingDelivery, setChoosingDelivery] = useState(
+    Boolean(initialAppointment?.attendanceConfirmed),
+  );
   const [confirming, setConfirming] = useState(false);
   const [ticket, setTicket] = useState<KioskConfirmResult | null>(null);
   const [error, setError] = useState("");
@@ -4173,6 +4175,9 @@ function KioskCheckIn({
           list.find((a) => a.status === "booked" && isToday(a.startsAt)) ??
           null;
         setTodayAppt(found);
+        if (found?.attendanceConfirmed) {
+          setChoosingDelivery(true);
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -4337,6 +4342,15 @@ function KioskCheckIn({
               </header>
 
               <div className="card detail-card">
+                {todayAppt.attendanceConfirmed && (
+                  <span
+                    className="badge badge--accent"
+                    style={{ marginBottom: 8, display: "inline-flex" }}
+                  >
+                    Asistencia confirmada desde la app
+                    {todayAppt.tokenCode ? ` · ${todayAppt.tokenCode}` : ""}
+                  </span>
+                )}
                 <p className="detail-date">{longDate(todayAppt.startsAt)}</p>
                 <strong className="detail-time">{time(todayAppt.startsAt)}</strong>
                 <div className="detail-rows">
