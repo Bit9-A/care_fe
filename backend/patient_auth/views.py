@@ -601,6 +601,34 @@ class KioskConfirmView(APIView):
         if not booking:
             raise ValidationError({"detail": "No encontramos esa cita."})
 
+        if (
+            booking.status in CANCELLED_STATUS_CHOICES
+            or booking.status in COMPLETED_STATUS_CHOICES
+        ):
+            raise ValidationError(
+                {"detail": "Esta cita fue cancelada o ya finalizó."}
+            )
+
+        appt_date = timezone.localdate(booking.token_slot.start_datetime)
+        today_date = timezone.localdate()
+        if appt_date > today_date:
+            raise ValidationError(
+                {
+                    "detail": (
+                        f"Esta cita es para el {appt_date.strftime('%d/%m/%Y')}. "
+                        "Solo puede generar su turno el mismo día de la cita."
+                    )
+                }
+            )
+        if appt_date < today_date:
+            raise ValidationError(
+                {
+                    "detail": (
+                        f"Esta cita era para el {appt_date.strftime('%d/%m/%Y')} y ya venció."
+                    )
+                }
+            )
+
         if booking.token:
             token = booking.token
         else:

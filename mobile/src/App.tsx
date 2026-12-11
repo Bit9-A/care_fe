@@ -4156,8 +4156,14 @@ function KioskCheckIn({
   const [todayAppt, setTodayAppt] = useState<Appointment | null>(
     initialAppointment,
   );
+  const [nextFutureAppt, setNextFutureAppt] = useState<Appointment | null>(null);
+  const isTodayAppt = todayAppt ? isToday(todayAppt.startsAt) : false;
+  const isFutureAppt =
+    todayAppt != null &&
+    !isTodayAppt &&
+    new Date(todayAppt.startsAt).getTime() > Date.now();
   const [choosingDelivery, setChoosingDelivery] = useState(
-    Boolean(initialAppointment?.attendanceConfirmed),
+    Boolean(initialAppointment?.attendanceConfirmed && isToday(initialAppointment.startsAt)),
   );
   const [confirming, setConfirming] = useState(false);
   const [ticket, setTicket] = useState<KioskConfirmResult | null>(null);
@@ -4175,6 +4181,17 @@ function KioskCheckIn({
           list.find((a) => a.status === "booked" && isToday(a.startsAt)) ??
           null;
         setTodayAppt(found);
+        if (!found) {
+          const upcoming = list
+            .filter(
+              (a) =>
+                a.status === "booked" &&
+                !isToday(a.startsAt) &&
+                new Date(a.startsAt).getTime() > Date.now(),
+            )
+            .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+          setNextFutureAppt(upcoming ?? null);
+        }
         if (found?.attendanceConfirmed) {
           setChoosingDelivery(true);
         }
@@ -4220,7 +4237,7 @@ function KioskCheckIn({
   );
 
   const handleDelivery = async (delivery: "print" | "digital") => {
-    if (!todayAppt || confirming) return;
+    if (!todayAppt || !isTodayAppt || confirming) return;
     setError("");
     setConfirming(true);
     try {
@@ -4338,7 +4355,11 @@ function KioskCheckIn({
             <>
               <header className="login-header">
                 <h1>Hola, {patient.name.split(" ")[0]}</h1>
-                <p>Tiene una cita programada para hoy:</p>
+                <p>
+                  {isTodayAppt
+                    ? "Tiene una cita programada para hoy:"
+                    : "Esta cita no corresponde al día de hoy:"}
+                </p>
               </header>
 
               <div className="card detail-card">
@@ -4375,7 +4396,22 @@ function KioskCheckIn({
                 </p>
               )}
 
-              {!choosingDelivery ? (
+              {!isTodayAppt ? (
+                <>
+                  <p className="error" role="alert">
+                    {isFutureAppt
+                      ? `Esta cita es para el ${longDate(todayAppt.startsAt)}. Solo puede generar su turno el mismo día de la cita.`
+                      : `Esta cita era para el ${longDate(todayAppt.startsAt)} y ya venció.`}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={onLogout}
+                  >
+                    Finalizar
+                  </button>
+                </>
+              ) : !choosingDelivery ? (
                 <button
                   type="button"
                   className="welcome-btn welcome-btn--primary"
@@ -4433,6 +4469,13 @@ function KioskCheckIn({
               {error ? (
                 <p className="error" role="alert">
                   {error}
+                </p>
+              ) : nextFutureAppt ? (
+                <p className="field-hint">
+                  Su próxima cita es el{" "}
+                  <strong>{longDate(nextFutureAppt.startsAt)}</strong> a las{" "}
+                  <strong>{time(nextFutureAppt.startsAt)}</strong>. Solo puede
+                  generar su turno en el tótem el mismo día de la cita.
                 </p>
               ) : (
                 <p className="field-hint">
