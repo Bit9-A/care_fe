@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+import unicodedata
 from dataclasses import dataclass
 from datetime import timedelta
 from zoneinfo import ZoneInfo
@@ -33,9 +34,45 @@ GRID_SINGLE_COUNT = 1
 GRID_DOUBLE_COUNT = 2
 
 
+def _specialty_shorthand(specialty_name: str) -> str:
+    """Genera un prefijo de 3 letras sin acentos a partir de la especialidad."""
+    normalized = unicodedata.normalize("NFKD", specialty_name or "")
+    ascii_text = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    letters = "".join(ch for ch in ascii_text.upper() if ch.isalpha())
+    return (letters[:3] or "TUR")
+
+
+def _resource_specialty_name(resource: SchedulableResource | None) -> str:
+    if resource is None:
+        return ""
+    if resource.healthcare_service_id and resource.healthcare_service:
+        return (resource.healthcare_service.name or "").strip()
+    if resource.user_id and resource.user:
+        qual = (getattr(resource.user, "qualification", "") or "").strip()
+        if qual:
+            return qual
+    return (
+        Schedule.objects.filter(resource_id=resource.id, deleted=False)
+        .values_list("name", flat=True)
+        .first()
+        or ""
+    ).strip()
+
+
 def render_token_display(token: Token | None, fallback_booking: TokenBooking | None = None) -> str:
     if token is not None and token.category_id:
         shorthand = (token.category.shorthand or "").strip() or "TUR"
+        if token.queue_id and token.queue and token.queue.resource_id:
+            spec_name = _resource_specialty_name(token.queue.resource)
+            if spec_name:
+                spec_prefix = _specialty_shorthand(spec_name)
+                cat_name = (token.category.name or "").strip().lower()
+                if (
+                    token.category.default
+                    and spec_prefix != shorthand.upper()
+                    and spec_name.lower() not in cat_name
+                ):
+                    shorthand = spec_prefix
         return f"{shorthand}-{token.number:03d}"
     if fallback_booking is not None:
         local_dt = fallback_booking.token_slot.start_datetime.astimezone(CARACAS_TZ)
@@ -61,6 +98,57 @@ def _resolve_specialty_info(facility_id, resource: SchedulableResource, token: T
     return "Consulta General", "Consultorio"
 
 
+def resolve_category_for_resource(
+    facility, resource: SchedulableResource, default_shorthand: str = "GEN"
+) -> TokenCategory:
+    """Busca o crea la TokenCategory correspondiente a la especialidad del recurso."""
+    spec_name = _resource_specialty_name(resource)
+    category = None
+    if spec_name:
+        shorthand = _specialty_shorthand(spec_name)
+        category = (
+            TokenCategory.objects.filter(
+                facility=facility,
+                resource_type=resource.resource_type,
+                name__iexact=spec_name,
+                deleted=False,
+            ).first()
+            or TokenCategory.objects.filter(
+                facility=facility,
+                resource_type=resource.resource_type,
+                shorthand__iexact=shorthand,
+                deleted=False,
+            ).first()
+        )
+        if category is None:
+            category = TokenCategory.objects.create(
+                facility=facility,
+                resource_type=resource.resource_type,
+                name=spec_name,
+                shorthand=shorthand,
+                default=False,
+            )
+    if category is None:
+        category = (
+            TokenCategory.objects.filter(
+                facility=facility,
+                resource_type=resource.resource_type,
+                deleted=False,
+            )
+            .order_by("-default", "id")
+            .first()
+        )
+    if category is None:
+        category = TokenCategory.objects.create(
+            facility=facility,
+            resource_type=resource.resource_type,
+            name="General",
+            shorthand=default_shorthand,
+            default=True,
+        )
+    return category
+
+
 def ensure_token_for_checked_in_booking(booking: TokenBooking) -> Token | None:
     """D-52: si el check-in no tiene token asociado, lo genera y asocia en transacción."""
     if booking.token_id is not None:
@@ -79,23 +167,7 @@ def ensure_token_for_checked_in_booking(booking: TokenBooking) -> Token | None:
         if locked_booking.token_id is not None:
             return locked_booking.token
 
-        category = (
-            TokenCategory.objects.filter(
-                facility=facility,
-                resource_type=resource.resource_type,
-                deleted=False,
-            )
-            .order_by("-default", "id")
-            .first()
-        )
-        if category is None:
-            category = TokenCategory.objects.create(
-                facility=facility,
-                resource_type=resource.resource_type,
-                name="General",
-                shorthand="GEN",
-                default=True,
-            )
+        category = resolve_category_for_resource(facility, resource, default_shorthand="GEN")
 
         queue, _ = TokenQueue.objects.get_or_create(
             facility=facility,

@@ -652,25 +652,11 @@ class KioskConfirmView(APIView):
                     **filters,
                 )
 
-            category = (
-                TokenCategory.objects.filter(
-                    facility=facility,
-                    resource_type=resource.resource_type,
-                    default=True,
-                ).first()
-                or TokenCategory.objects.filter(
-                    facility=facility,
-                    resource_type=resource.resource_type,
-                ).first()
+            from tv_signage.services.queue_flow import resolve_category_for_resource
+
+            category = resolve_category_for_resource(
+                facility, resource, default_shorthand="TUR"
             )
-            if not category:
-                category = TokenCategory.objects.create(
-                    facility=facility,
-                    resource_type=resource.resource_type,
-                    name="General",
-                    shorthand="TUR",
-                    default=True,
-                )
 
             with Lock(f"booking:token:{queue.id}"), transaction.atomic():
                 number = Token.get_next_number(queue, category)
