@@ -684,28 +684,6 @@ export function App() {
                   ? "🔊 Sonido"
                   : "🔔 Activar audio"}
             </button>
-            {import.meta.env.DEV && (
-              <button
-                type="button"
-                className="tv-sound-btn"
-                onClick={async () => {
-                  const ok = await unlockAudio();
-                  setAudioUnlocked(ok);
-                  setSoundEnabled(true);
-                  const sample = visibleSpecialties[0];
-                  announceTurnVoice({
-                    token: sample?.now_calling?.token || "MED-001",
-                    specialty: sample?.name || "Medicina General",
-                    room: sample?.room || "Consultorio 1",
-                    nextToken: sample?.next?.[0]?.token || "MED-002",
-                    withChime: true,
-                  });
-                }}
-                title="Probar timbre y voz de llamado en local"
-              >
-                🗣️ Probar voz
-              </button>
-            )}
             {totalPages > 1 && (
               <div className="tv-dots" aria-hidden="true">
                 {Array.from({ length: totalPages }).map((_, idx) => (
