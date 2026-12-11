@@ -84,10 +84,30 @@ def _on_encounter_saved(sender, instance: Encounter, created: bool, **kwargs):
         transaction.on_commit(lambda: handle_encounter_completed(encounter_id))
 
 
+@receiver(pre_save, sender=TokenSubQueue)
+def _capture_previous_subqueue_token(sender, instance: TokenSubQueue, **kwargs):
+    if instance.pk:
+        previous = (
+            TokenSubQueue.objects.filter(pk=instance.pk)
+            .values_list("current_token_id", flat=True)
+            .first()
+        )
+        instance._tv_previous_token_id = previous  # noqa: SLF001
+    else:
+        instance._tv_previous_token_id = None  # noqa: SLF001
+
+
 @receiver(post_save, sender=TokenSubQueue)
 def _on_subqueue_saved(sender, instance: TokenSubQueue, **kwargs):
     facility_id = instance.facility_id
-    transaction.on_commit(lambda: _invalidate_facility_snapshot_cache(facility_id))
+    prev_token_id = getattr(instance, "_tv_previous_token_id", None)
+    new_token_id = instance.current_token_id
+    if new_token_id and new_token_id != prev_token_id:
+        transaction.on_commit(
+            lambda: handle_walkin_token_change(new_token_id, "IN_PROGRESS")
+        )
+    else:
+        transaction.on_commit(lambda: _invalidate_facility_snapshot_cache(facility_id))
 
 
 @receiver(m2m_changed, sender=TvScreen.specialties.through)

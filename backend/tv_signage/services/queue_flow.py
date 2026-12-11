@@ -340,6 +340,8 @@ def handle_walkin_token_change(token_id, new_status: str) -> None:
     now = timezone.now()
 
     if token.deleted or new_status in {
+        TokenStatusOptions.CREATED.value,
+        TokenStatusOptions.UNFULFILLED.value,
         TokenStatusOptions.FULFILLED.value,
         TokenStatusOptions.CANCELLED.value,
         TokenStatusOptions.ENTERED_IN_ERROR.value,
@@ -587,10 +589,6 @@ def _build_specialty_descriptors(screen: TvScreen, local_today) -> list[_Special
             .filter(facility_id=facility_id, deleted=False)
             .filter(filter_q)
         )
-        if assigned:
-            hs_ids = [s.healthcare_service_id for s in assigned if s.healthcare_service_id]
-            if hs_ids:
-                resources_qs = resources_qs.filter(healthcare_service_id__in=hs_ids)
 
         grouped_custom: dict[str, _SpecialtyDescriptor] = {}
         for res in resources_qs.order_by("id"):
@@ -717,6 +715,13 @@ def _resolve_now_calling(
     current_event = (
         TvCallEvent.objects.select_related("booking__patient", "token__patient")
         .filter(event_filter)
+        .filter(
+            Q(token__isnull=True)
+            | Q(
+                token__deleted=False,
+                token__status=TokenStatusOptions.IN_PROGRESS.value,
+            )
+        )
         .order_by("-called_at")
         .first()
     )
