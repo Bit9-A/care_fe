@@ -1102,7 +1102,8 @@ def build_screen_snapshot(screen: TvScreen) -> tuple[dict, str]:
             latest_priority = ev
             priority_specialty_id = prio_spec_id
             priority_id_display = prio_disp
-        specialties_payload.append(item)
+        if item["queue_state"] == "ACTIVE":
+            specialties_payload.append(item)
 
     grid, panels, pages = _compute_adaptive_layout(screen, len(specialties_payload))
 
