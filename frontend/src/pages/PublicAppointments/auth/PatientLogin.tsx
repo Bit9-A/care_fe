@@ -36,7 +36,8 @@ export default function PatientLogin({
   const [mode, setMode] = useState<Mode>("password");
   const [identifier, setIdentifier] = useState("");
   const [email, setEmail] = useState("");
-  const [cedula, setCedula] = useState("");
+  const [cedulaType, setCedulaType] = useState<"V" | "E">("V");
+  const [cedulaDigits, setCedulaDigits] = useState("");
   const [phone, setPhone] = useState("+58");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -99,7 +100,7 @@ export default function PatientLogin({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            cedula: cedula.trim(),
+            cedula: `${cedulaType}-${cedulaDigits}`,
             pin: pin.trim(),
           }),
         },
@@ -113,7 +114,10 @@ export default function PatientLogin({
       return body as { access: string; phone_number?: string; cedula?: string };
     },
     onSuccess: (res) => {
-      completeLogin(res.access, res.phone_number || res.cedula || cedula);
+      completeLogin(
+        res.access,
+        res.phone_number || res.cedula || `${cedulaType}-${cedulaDigits}`,
+      );
     },
     onError: (err: Error) => {
       setError(err.message);
@@ -130,8 +134,8 @@ export default function PatientLogin({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             email: email.trim().toLowerCase(),
-            phone_number: phone.trim(),
-            cedula: cedula.trim(),
+            phone_number: phone.replace(/[\s-]/g, ""),
+            cedula: `${cedulaType}-${cedulaDigits}`,
             password,
             pin: pin.trim(),
           }),
@@ -177,8 +181,12 @@ export default function PatientLogin({
     }
 
     if (mode === "pin") {
-      if (!cedula.trim() || pin.length !== 4) {
-        setError("Ingresa tu cédula y tu PIN de 4 dígitos");
+      if (!/^\d{6,9}$/.test(cedulaDigits)) {
+        setError("Ingresa un número de cédula válido (6 a 9 dígitos)");
+        return;
+      }
+      if (pin.length !== 4) {
+        setError("Ingresa tu PIN de 4 dígitos");
         return;
       }
       loginPin();
@@ -189,12 +197,12 @@ export default function PatientLogin({
       setError("Ingresa un correo electrónico válido");
       return;
     }
-    if (phone.trim().length < 10) {
-      setError("Ingresa un número de teléfono válido (ej. +584141234567)");
+    if (!/^\d{6,9}$/.test(cedulaDigits)) {
+      setError("Ingresa un número de cédula válido (6 a 9 dígitos)");
       return;
     }
-    if (!cedula.trim()) {
-      setError("Ingresa tu cédula (ej. V-12345678)");
+    if (!/^\+?\d{10,15}$/.test(phone.replace(/[\s-]/g, ""))) {
+      setError("Ingresa un número de teléfono válido (ej. +584141234567)");
       return;
     }
     if (password.length < 8) {
@@ -275,17 +283,32 @@ export default function PatientLogin({
             <>
               <div className="space-y-1.5">
                 <Label htmlFor="pub-cedula-pin">Cédula</Label>
-                <input
-                  id="pub-cedula-pin"
-                  type="text"
-                  placeholder="V-12345678"
-                  value={cedula}
-                  onChange={(e) => {
-                    setCedula(e.target.value);
-                    setError("");
-                  }}
-                  className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
-                />
+                <div className="flex items-center rounded-xl border border-slate-200 px-2 h-10 gap-1 focus-within:border-[#00a3ff]">
+                  <select
+                    aria-label="Tipo de cédula"
+                    value={cedulaType}
+                    onChange={(e) => setCedulaType(e.target.value as "V" | "E")}
+                    className="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none pr-1 border-r border-slate-200"
+                  >
+                    <option value="V">V-</option>
+                    <option value="E">E-</option>
+                  </select>
+                  <input
+                    id="pub-cedula-pin"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={9}
+                    placeholder="12345678"
+                    value={cedulaDigits}
+                    onChange={(e) => {
+                      setCedulaDigits(
+                        e.target.value.replace(/\D/g, "").slice(0, 9),
+                      );
+                      setError("");
+                    }}
+                    className="w-full bg-transparent text-sm focus:outline-none pl-1"
+                  />
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="pub-pin">PIN de 4 dígitos</Label>
@@ -330,17 +353,34 @@ export default function PatientLogin({
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1.5">
                   <Label htmlFor="pub-reg-cedula">Cédula</Label>
-                  <input
-                    id="pub-reg-cedula"
-                    type="text"
-                    placeholder="V-12345678"
-                    value={cedula}
-                    onChange={(e) => {
-                      setCedula(e.target.value);
-                      setError("");
-                    }}
-                    className="w-full rounded-xl border border-slate-200 px-3 h-10 text-sm focus:border-[#00a3ff] focus:outline-none"
-                  />
+                  <div className="flex items-center rounded-xl border border-slate-200 px-2 h-10 gap-1 focus-within:border-[#00a3ff]">
+                    <select
+                      aria-label="Tipo de cédula"
+                      value={cedulaType}
+                      onChange={(e) =>
+                        setCedulaType(e.target.value as "V" | "E")
+                      }
+                      className="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none pr-1 border-r border-slate-200"
+                    >
+                      <option value="V">V-</option>
+                      <option value="E">E-</option>
+                    </select>
+                    <input
+                      id="pub-reg-cedula"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={9}
+                      placeholder="12345678"
+                      value={cedulaDigits}
+                      onChange={(e) => {
+                        setCedulaDigits(
+                          e.target.value.replace(/\D/g, "").slice(0, 9),
+                        );
+                        setError("");
+                      }}
+                      className="w-full bg-transparent text-sm focus:outline-none pl-1"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="pub-reg-phone">Teléfono</Label>

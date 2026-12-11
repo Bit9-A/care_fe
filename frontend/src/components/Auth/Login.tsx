@@ -115,7 +115,8 @@ const Login = (props: LoginProps) => {
     "password" | "pin" | "register"
   >("password");
   const [patientEmail, setPatientEmail] = useState("");
-  const [patientCedula, setPatientCedula] = useState("");
+  const [patientCedulaType, setPatientCedulaType] = useState<"V" | "E">("V");
+  const [patientCedulaDigits, setPatientCedulaDigits] = useState("");
   const [patientPhone, setPatientPhone] = useState("+58");
   const [patientPassword, setPatientPassword] = useState("");
   const [patientPasswordConfirm, setPatientPasswordConfirm] = useState("");
@@ -172,7 +173,10 @@ const Login = (props: LoginProps) => {
         setOtpError("");
         const tokenData: TokenData = {
           token: response.access,
-          phoneNumber: response.phone_number || response.cedula || patientCedula,
+          phoneNumber:
+            response.phone_number ||
+            response.cedula ||
+            `${patientCedulaType}-${patientCedulaDigits}`,
           createdAt: new Date().toISOString(),
         };
         patientLogin(tokenData, `/patient/home`);
@@ -417,15 +421,18 @@ const Login = (props: LoginProps) => {
     }
 
     if (patientAuthMode === "pin") {
-      if (!patientCedula.trim()) {
-        setOtpError("Ingresa tu cédula (ej. V-12345678)");
+      if (!/^\d{6,9}$/.test(patientCedulaDigits)) {
+        setOtpError("Ingresa un número de cédula válido (6 a 9 dígitos)");
         return;
       }
       if (patientPin.length !== 4) {
         setOtpValidationError("Ingresa tu PIN de 4 dígitos");
         return;
       }
-      loginPatientPin({ cedula: patientCedula, pin: patientPin });
+      loginPatientPin({
+        cedula: `${patientCedulaType}-${patientCedulaDigits}`,
+        pin: patientPin,
+      });
       return;
     }
 
@@ -434,12 +441,12 @@ const Login = (props: LoginProps) => {
       setOtpError("Ingresa un correo electrónico válido");
       return;
     }
-    if (patientPhone.trim().length < 10) {
-      setOtpError("Ingresa un número de teléfono válido (ej. +584141234567)");
+    if (!/^\d{6,9}$/.test(patientCedulaDigits)) {
+      setOtpError("Ingresa un número de cédula válido (6 a 9 dígitos)");
       return;
     }
-    if (!patientCedula.trim()) {
-      setOtpError("Ingresa tu cédula (ej. V-12345678)");
+    if (!/^\+?\d{10,15}$/.test(patientPhone.replace(/[\s-]/g, ""))) {
+      setOtpError("Ingresa un número de teléfono válido (ej. +584141234567)");
       return;
     }
     if (patientPassword.length < 8) {
@@ -456,8 +463,8 @@ const Login = (props: LoginProps) => {
     }
     registerPatientAccount({
       email: emailClean,
-      phone_number: patientPhone.trim(),
-      cedula: patientCedula.trim(),
+      phone_number: patientPhone.replace(/[\s-]/g, ""),
+      cedula: `${patientCedulaType}-${patientCedulaDigits}`,
       password: patientPassword,
       pin: patientPin,
     });
@@ -465,7 +472,8 @@ const Login = (props: LoginProps) => {
 
   const resetPatientLogin = () => {
     setPatientEmail("");
-    setPatientCedula("");
+    setPatientCedulaType("V");
+    setPatientCedulaDigits("");
     setPatientPhone("+58");
     setPatientPassword("");
     setPatientPasswordConfirm("");
@@ -976,20 +984,38 @@ const Login = (props: LoginProps) => {
                                       >
                                         Cédula
                                       </Label>
-                                      <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-3 gap-2">
-                                        <User className="size-4 text-slate-400 shrink-0" />
+                                      <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-2 gap-1.5">
+                                        <select
+                                          aria-label="Tipo de cédula"
+                                          value={patientCedulaType}
+                                          onChange={(e) =>
+                                            setPatientCedulaType(
+                                              e.target.value as "V" | "E",
+                                            )
+                                          }
+                                          className="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none pr-1 border-r border-slate-200"
+                                        >
+                                          <option value="V">V-</option>
+                                          <option value="E">E-</option>
+                                        </select>
                                         <input
                                           id="patient-cedula-pin"
                                           type="text"
+                                          inputMode="numeric"
+                                          maxLength={9}
                                           required
-                                          placeholder="V-12345678"
-                                          value={patientCedula}
+                                          placeholder="12345678"
+                                          value={patientCedulaDigits}
                                           onChange={(e) => {
-                                            setPatientCedula(e.target.value);
+                                            setPatientCedulaDigits(
+                                              e.target.value
+                                                .replace(/\D/g, "")
+                                                .slice(0, 9),
+                                            );
                                             setOtpError("");
                                             setOtpValidationError("");
                                           }}
-                                          className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                                          className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none pl-1"
                                         />
                                       </div>
                                     </div>
@@ -1070,18 +1096,39 @@ const Login = (props: LoginProps) => {
                                         >
                                           Cédula
                                         </Label>
-                                        <input
-                                          id="reg-cedula"
-                                          type="text"
-                                          required
-                                          placeholder="V-12345678"
-                                          value={patientCedula}
-                                          onChange={(e) => {
-                                            setPatientCedula(e.target.value);
-                                            setOtpError("");
-                                          }}
-                                          className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:border-[#3a9bd0] focus:bg-white transition-colors h-10 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                                        />
+                                        <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-2 gap-1">
+                                          <select
+                                            aria-label="Tipo de cédula"
+                                            value={patientCedulaType}
+                                            onChange={(e) =>
+                                              setPatientCedulaType(
+                                                e.target.value as "V" | "E",
+                                              )
+                                            }
+                                            className="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none pr-1 border-r border-slate-200"
+                                          >
+                                            <option value="V">V-</option>
+                                            <option value="E">E-</option>
+                                          </select>
+                                          <input
+                                            id="reg-cedula"
+                                            type="text"
+                                            inputMode="numeric"
+                                            maxLength={9}
+                                            required
+                                            placeholder="12345678"
+                                            value={patientCedulaDigits}
+                                            onChange={(e) => {
+                                              setPatientCedulaDigits(
+                                                e.target.value
+                                                  .replace(/\D/g, "")
+                                                  .slice(0, 9),
+                                              );
+                                              setOtpError("");
+                                            }}
+                                            className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none pl-1"
+                                          />
+                                        </div>
                                       </div>
                                       <div className="space-y-1.5">
                                         <Label

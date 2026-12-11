@@ -1026,7 +1026,8 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   const [email, setEmail] = useState(
     () => localStorage.getItem(LAST_EMAIL_KEY) ?? "",
   );
-  const [cedula, setCedula] = useState("");
+  const [cedulaType, setCedulaType] = useState<"V" | "E">("V");
+  const [cedulaDigits, setCedulaDigits] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [phone, setPhone] = useState("");
@@ -1096,14 +1097,18 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
   const handlePinLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     if (loading) return;
-    if (!cedula.trim() || !/^\d{4}$/.test(pin.trim())) {
-      setError("Ingrese su cédula y su PIN de 4 dígitos.");
+    if (!/^\d{6,9}$/.test(cedulaDigits)) {
+      setError("Ingrese un número de cédula válido (6 a 9 dígitos).");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin.trim())) {
+      setError("Ingrese su PIN de 4 dígitos.");
       return;
     }
     setError("");
     setLoading(true);
     try {
-      const list = await api.kioskLogin(cedula.trim(), pin.trim());
+      const list = await api.kioskLogin(`${cedulaType}-${cedulaDigits}`, pin.trim());
       finishAuthWithPatients(list);
     } catch (err) {
       setError(
@@ -1147,11 +1152,11 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
       setError("Ingrese su nombre completo.");
       return;
     }
-    if (!cedula.trim()) {
-      setError("Ingrese su cédula (ej. V-12345678).");
+    if (!/^\d{6,9}$/.test(cedulaDigits)) {
+      setError("Ingrese un número de cédula válido (6 a 9 dígitos).");
       return;
     }
-    if (phone.trim().length < 10) {
+    if (!/^\+?\d{10,15}$/.test(phone.replace(/[\s-]/g, ""))) {
       setError("Ingrese un número de teléfono válido (ej. 04141234567).");
       return;
     }
@@ -1181,8 +1186,8 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
         dateOfBirth: birthDate,
         address,
         email: emailClean,
-        phoneNumber: phone,
-        cedula: cedula.trim(),
+        phoneNumber: phone.replace(/[\s-]/g, ""),
+        cedula: `${cedulaType}-${cedulaDigits}`,
         password,
         pin: pin.trim(),
       });
@@ -1445,17 +1450,35 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
 
             <label className="field">
               <span>Cédula</span>
-              <input
-                className="text-input"
-                type="text"
-                placeholder="V-12345678"
-                value={cedula}
-                disabled={loading}
-                onChange={(e) => {
-                  setCedula(e.target.value);
-                  if (error) setError("");
-                }}
-              />
+              <div className="kiosk-cedula-row">
+                <select
+                  aria-label="Tipo de cédula"
+                  className="text-input kiosk-letter"
+                  value={cedulaType}
+                  disabled={loading}
+                  onChange={(e) =>
+                    setCedulaType(e.target.value as "V" | "E")
+                  }
+                >
+                  <option value="V">V-</option>
+                  <option value="E">E-</option>
+                </select>
+                <input
+                  className="text-input"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={9}
+                  placeholder="12345678"
+                  value={cedulaDigits}
+                  disabled={loading}
+                  onChange={(e) => {
+                    setCedulaDigits(
+                      e.target.value.replace(/\D/g, "").slice(0, 9),
+                    );
+                    if (error) setError("");
+                  }}
+                />
+              </div>
             </label>
 
             <label className="field">
@@ -1539,16 +1562,35 @@ function LiveLogin({ onLogin }: { onLogin: (patient: Patient) => void }) {
             <div className="field-row">
               <label className="field">
                 <span>Cédula</span>
-                <input
-                  className="text-input"
-                  placeholder="V-12345678"
-                  value={cedula}
-                  disabled={loading}
-                  onChange={(e) => {
-                    setCedula(e.target.value);
-                    if (error) setError("");
-                  }}
-                />
+                <div className="kiosk-cedula-row">
+                  <select
+                    aria-label="Tipo de cédula"
+                    className="text-input kiosk-letter"
+                    value={cedulaType}
+                    disabled={loading}
+                    onChange={(e) =>
+                      setCedulaType(e.target.value as "V" | "E")
+                    }
+                  >
+                    <option value="V">V-</option>
+                    <option value="E">E-</option>
+                  </select>
+                  <input
+                    className="text-input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={9}
+                    placeholder="12345678"
+                    value={cedulaDigits}
+                    disabled={loading}
+                    onChange={(e) => {
+                      setCedulaDigits(
+                        e.target.value.replace(/\D/g, "").slice(0, 9),
+                      );
+                      if (error) setError("");
+                    }}
+                  />
+                </div>
               </label>
 
               <label className="field">
