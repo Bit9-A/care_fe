@@ -12,12 +12,13 @@ from django.utils import timezone
 
 from care.emr.models.healthcare_service import HealthcareService
 from care.emr.models.scheduling.booking import TokenBooking
-from care.emr.models.scheduling.schedule import SchedulableResource
+from care.emr.models.scheduling.schedule import SchedulableResource, Schedule
 from care.emr.models.scheduling.token import Token, TokenCategory, TokenQueue
 from care.emr.resources.scheduling.slot.spec import BookingStatusChoices
 from care.emr.resources.scheduling.token.spec import TokenStatusOptions
 from tv_signage.models import DisplaySpecialty, TvAuditLog, TvCallEvent, TvScreen
 from tv_signage.services.masking import (
+    format_patient_short_name,
     get_patient_cedula,
     get_patient_masked_cedula,
     get_patients_cedulas_map,
@@ -543,6 +544,13 @@ def _resource_display_label(
                 .first()
                 or ""
             ).strip()
+        if not specialty_label:
+            specialty_label = (
+                Schedule.objects.filter(resource_id=res.id, deleted=False)
+                .values_list("name", flat=True)
+                .first()
+                or ""
+            ).strip()
         if specialty_label and specialty_label.lower() not in room.lower():
             room = f"{specialty_label} · {room}"
     elif res.location_id and res.location:
@@ -719,15 +727,20 @@ def _resolve_now_calling(
             if current_event.booking_id and current_event.booking
             else (current_event.token.patient if current_event.token_id and current_event.token else None)
         )
-        id_display = (
+        base_cedula = (
             current_event.id_masked
             if current_event.id_masked and current_event.id_masked != "---"
             else get_patient_masked_cedula(patient, facility_id=facility_id)
         )
+        short_name = format_patient_short_name(getattr(patient, "name", None)) if patient else ""
+        if short_name and base_cedula and base_cedula != "---":
+            id_display = f"{short_name} · {base_cedula}"
+        else:
+            id_display = short_name or base_cedula
 
         now_calling = {
             "token": current_event.token_display,
-            "id_masked": id_display,
+            "id_masked": base_cedula,
             "id_display": id_display,
             "status": current_event.status,
         }
@@ -769,10 +782,18 @@ def _resolve_now_calling(
         else desc.room_label
     )
     id_masked = get_patient_masked_cedula(in_prog_token.patient, facility_id=facility_id)
+    short_name = format_patient_short_name(
+        getattr(in_prog_token.patient, "name", None) if in_prog_token.patient else None
+    )
+    id_display = (
+        f"{short_name} · {id_masked}"
+        if short_name and id_masked and id_masked != "---"
+        else (short_name or id_masked)
+    )
     now_calling = {
         "token": render_token_display(in_prog_token),
         "id_masked": id_masked,
-        "id_display": id_masked,
+        "id_display": id_display,
         "status": TvCallEvent.STATUS_EN_CONSULTA,
     }
     return now_calling, room, None

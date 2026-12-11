@@ -877,3 +877,30 @@ body,
   font-weight: 500;
   white-space: nowrap;
 }
+
+.tv-card--zoom {
+  animation: tv-zoom-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-card--zoom .tv-card__specialty {
+  font-size: clamp(1.5rem, 3.2vh, 2.3rem);
+}
+
+.tv-card--zoom .tv-card__token {
+  font-size: clamp(3.4rem, 9vh, 6rem);
+}
+
+.tv-card--zoom .tv-card__cedula {
+  font-size: clamp(1.6rem, 3.6vh, 2.6rem);
+}
+
+@keyframes tv-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

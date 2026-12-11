@@ -77,6 +77,13 @@ export function App() {
   const [recentCalls, setRecentCalls] = useState<
     Array<{ id: string; token: string; room: string; specialty: string; timeLabel: string }>
   >([]);
+  const [zoomMode, setZoomMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sigmed_tv_zoom_mode") !== "false";
+    } catch {
+      return true;
+    }
+  });
 
   const etagRef = useRef<string | null>(null);
   const lastCallIdRef = useRef<string | null>(null);
@@ -220,7 +227,7 @@ export function App() {
   }, [showAdminPanel, creds?.screen.has_pin]);
 
   // Polling 2s con ETag + Heartbeat 30s
-  const panelsCount = snapshot?.layout.panels ?? 4;
+  const panelsCount = zoomMode ? 1 : (snapshot?.layout.panels ?? 4);
   const totalPages = Math.max(
     1,
     Math.ceil((snapshot?.specialties.length ?? 0) / panelsCount),
@@ -293,7 +300,7 @@ export function App() {
             if (prioSpecId) {
               const idx = res.data.specialties.findIndex((s) => s.id === prioSpecId);
               if (idx >= 0) {
-                const pCount = res.data.layout.panels || 4;
+                const pCount = zoomMode ? 1 : (res.data.layout.panels || 4);
                 setPageIndex(Math.floor(idx / pCount));
               }
             }
@@ -532,6 +539,27 @@ export function App() {
           <div className="tv-meta">
             <button
               type="button"
+              className="tv-sound-btn"
+              onClick={() => {
+                const next = !zoomMode;
+                setZoomMode(next);
+                setPageIndex(0);
+                try {
+                  localStorage.setItem("sigmed_tv_zoom_mode", String(next));
+                } catch {
+                  // Ignorar si localStorage falla
+                }
+              }}
+              title={
+                zoomMode
+                  ? "Cambiar a vista de grilla"
+                  : "Cambiar a zoom uno por uno"
+              }
+            >
+              {zoomMode ? "🔍 Zoom 1×1" : "⊞ Grilla"}
+            </button>
+            <button
+              type="button"
               className={`tv-sound-btn ${!soundEnabled ? "tv-sound-btn--muted" : audioUnlocked ? "tv-sound-btn--active" : ""}`}
               onClick={async () => {
                 const nextEnabled = audioUnlocked ? !soundEnabled : true;
@@ -579,12 +607,13 @@ export function App() {
         </header>
 
         <main
-          className={`tv-grid ${snapshot?.layout.grid === "1x1"
+          className={`tv-grid ${
+            zoomMode || snapshot?.layout.grid === "1x1"
               ? "tv-grid--1x1"
               : snapshot?.layout.grid === "2x1"
                 ? "tv-grid--2x1"
                 : "tv-grid--2x2"
-            }`}
+          }`}
         >
           {visibleSpecialties.length === 0 ? (
             <section className="tv-card" style={{ gridColumn: "1 / -1", gridRow: "1 / -1", justifyContent: "center", alignItems: "center" }}>
@@ -606,7 +635,7 @@ export function App() {
               return (
                 <section
                   key={spec.id}
-                  className={`tv-card ${isPriorityCard ? "tv-card--priority" : ""}`}
+                  className={`tv-card ${zoomMode ? "tv-card--zoom" : ""} ${isPriorityCard ? "tv-card--priority" : ""}`}
                 >
                   <div className="tv-card__top">
                     <div>

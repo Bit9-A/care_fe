@@ -33,6 +33,20 @@ def mask_cedula(raw_value: str | None, tail_digits: int = 4) -> str:
     return f"***-{tail}"
 
 
+def format_patient_short_name(raw_name: str | None) -> str:
+    """Devuelve inicial del primer nombre + primer apellido (ej. 'C. Mendoza')."""
+    if not raw_name:
+        return ""
+    parts = [p for p in raw_name.strip().split() if p]
+    if not parts:
+        return ""
+    if len(parts) == 1:
+        return parts[0][:14]
+    first_initial = parts[0][0].upper()
+    last_name = parts[-1] if len(parts) == 2 else parts[-2]
+    return f"{first_initial}. {last_name}"
+
+
 def format_cedula_full(raw_value: str | None) -> str:
     """Normaliza una cédula completa para tablero de sala (ej. V-18000137)."""
     if not raw_value:
