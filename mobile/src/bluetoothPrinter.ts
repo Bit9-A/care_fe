@@ -1,6 +1,7 @@
 export interface BtPrinterDevice {
   name: string;
   address: string;
+  type?: string;
 }
 
 export interface BtTicketPayload {
@@ -20,6 +21,11 @@ interface NativeBtPrinterBridge {
   requestPermission?: () => void;
   listBondedDevices?: () => string;
   printEscPosBase64?: (address: string, base64Payload: string) => string;
+  printEscPosBase64Async?: (
+    requestId: string,
+    address: string,
+    base64Payload: string,
+  ) => void;
 }
 
 function getBridge(): NativeBtPrinterBridge | null {
@@ -168,4 +174,63 @@ export function printEscPosViaBluetooth(
   if (res && res.startsWith("ERROR:")) {
     throw new Error(res.slice(6));
   }
+}
+
+export function printEscPosViaBluetoothAsync(
+  address: string,
+  ticket: BtTicketPayload,
+): Promise<void> {
+  const bridge = getBridge();
+  if (!bridge) {
+    return Promise.reject(
+      new Error("Impresión Bluetooth no disponible en este dispositivo."),
+    );
+  }
+  if (!bridge.printEscPosBase64Async) {
+    try {
+      printEscPosViaBluetooth(address, ticket);
+      return Promise.resolve();
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  const requestId = `bt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const payload = buildEscPosTicketBase64(ticket);
+
+  return new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      window.removeEventListener("sigmed-bt-print-result", onResult);
+      reject(
+        new Error(
+          "Tiempo agotado al conectar con la impresora Bluetooth. Verifique que esté encendida y vinculada.",
+        ),
+      );
+    }, 30000);
+
+    const onResult = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          requestId?: string;
+          ok?: boolean;
+          error?: string;
+        }>
+      ).detail;
+      if (!detail || detail.requestId !== requestId) return;
+      window.clearTimeout(timer);
+      window.removeEventListener("sigmed-bt-print-result", onResult);
+      if (detail.ok) {
+        resolve();
+      } else {
+        reject(
+          new Error(
+            detail.error || "No se pudo imprimir en la impresora Bluetooth.",
+          ),
+        );
+      }
+    };
+
+    window.addEventListener("sigmed-bt-print-result", onResult);
+    bridge.printEscPosBase64Async!(requestId, address, payload);
+  });
 }

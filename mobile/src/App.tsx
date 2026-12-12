@@ -23,7 +23,7 @@ import {
   isBtPrinterSupported,
   listPairedBtPrinters,
   loadSavedBtPrinter,
-  printEscPosViaBluetooth,
+  printEscPosViaBluetoothAsync,
   requestBtPrinterPermission,
   saveBtPrinter,
 } from "./bluetoothPrinter";
@@ -119,13 +119,13 @@ function BtPrinterConfigModal({
     setStatus(`Impresora configurada: ${dev.name}`);
   };
 
-  const handleTest = () => {
-    if (!saved) return;
+  const handleTest = async () => {
+    if (!saved || busy) return;
     setBusy(true);
     setError("");
-    setStatus("");
+    setStatus("Conectando con la impresora...");
     try {
-      printEscPosViaBluetooth(saved.address, {
+      await printEscPosViaBluetoothAsync(saved.address, {
         facility: "SIGMED Táchira · Prueba",
         date: longDate(new Date().toISOString()),
         turnCode: "PRB-001",
@@ -134,6 +134,7 @@ function BtPrinterConfigModal({
       });
       setStatus("Ticket de prueba enviado a la impresora.");
     } catch (err) {
+      setStatus("");
       setError(
         err instanceof Error
           ? err.message
@@ -200,9 +201,9 @@ function BtPrinterConfigModal({
                 type="button"
                 className="btn"
                 disabled={busy}
-                onClick={handleTest}
+                onClick={() => void handleTest()}
               >
-                Probar impresión
+                {busy ? "Imprimiendo..." : "Probar impresión"}
               </button>
               <button
                 type="button"
@@ -238,6 +239,7 @@ function BtPrinterConfigModal({
                 <span>{dev.name}</span>
                 <small>
                   {dev.address}
+                  {dev.type === "LE" ? " · BLE (no compatible)" : ""}
                   {saved?.address === dev.address ? " · Activa" : ""}
                 </small>
               </button>
@@ -589,9 +591,31 @@ function KioskLogin({
     [loading, onQrLogin],
   );
 
-  // Escucha continua del lector físico QR/código de barras en la portada
+  // Escucha nativa de lector 2D USB en Android (dispatchKeyEvent -> sigmed-usb-scan)
   useEffect(() => {
-    if (step !== "welcome") return;
+    if (step !== "welcome" && step !== "qr") return;
+    const onUsbScan = (event: Event) => {
+      if (loading) return;
+      const code = (event as CustomEvent<{ code?: string }>).detail?.code?.trim();
+      if (code && code.length >= 4) {
+        void submitQr(code);
+      }
+    };
+    window.addEventListener("sigmed-usb-scan", onUsbScan);
+    return () => window.removeEventListener("sigmed-usb-scan", onUsbScan);
+  }, [step, loading, submitQr]);
+
+  // Escucha continua del lector físico QR/código de barras en navegador/web
+  useEffect(() => {
+    if (step !== "welcome" && step !== "qr") return;
+    let idleTimer: number | null = null;
+    const flushBuffer = () => {
+      const payload = scanBufferRef.current.trim();
+      scanBufferRef.current = "";
+      if (payload.length >= 4) {
+        void submitQr(payload);
+      }
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (loading) return;
       const target = event.target as HTMLElement | null;
@@ -603,24 +627,31 @@ function KioskLogin({
         scanBufferRef.current = "";
       }
       scanLastAtRef.current = now;
+      if (idleTimer) window.clearTimeout(idleTimer);
 
       if (event.key === "Enter" || event.key === "Tab") {
-        const payload = scanBufferRef.current.trim();
-        scanBufferRef.current = "";
-        if (payload.length >= 4) {
+        if (scanBufferRef.current.trim().length >= 4) {
           event.preventDefault();
-          void submitQr(payload);
+          flushBuffer();
+        } else {
+          scanBufferRef.current = "";
         }
         return;
       }
 
       if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
         scanBufferRef.current += event.key;
+        if (scanBufferRef.current.length >= 6) {
+          idleTimer = window.setTimeout(flushBuffer, 180);
+        }
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      if (idleTimer) window.clearTimeout(idleTimer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [step, loading, submitQr]);
 
   useEffect(() => {
@@ -4447,7 +4478,7 @@ function KioskCheckIn({
       if (!todayAppt) return;
       const savedBt = loadSavedBtPrinter();
       if (savedBt && isBtPrinterSupported()) {
-        printEscPosViaBluetooth(savedBt.address, {
+        await printEscPosViaBluetoothAsync(savedBt.address, {
           facility: todayAppt.facilityName ?? "Centro de Salud",
           date: longDate(todayAppt.startsAt),
           turnCode: res.tokenCode,
