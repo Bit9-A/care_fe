@@ -300,6 +300,19 @@ body,
   letter-spacing: 0.02em;
 }
 
+.tv-card__spec-pill {
+  display: inline-block;
+  margin-bottom: 0.35vh;
+  padding: 0.2vh 0.6vw;
+  border-radius: 999px;
+  background: rgba(0, 118, 190, 0.12);
+  color: var(--accent-strong);
+  font-size: clamp(0.72rem, 0.9vw, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
 .tv-card__room {
   font-size: clamp(0.8rem, 1vw, 1.05rem);
   color: var(--accent-strong);
@@ -1001,7 +1014,20 @@ body,
   font-size: clamp(0.88rem, 1.15vw, 1.2rem);
 }
 
-.tv-card--compact .tv-card__room {
+.tv-card--compact .tv-card__spec-pill {
+  display: inline-block;
+  margin-bottom: 0.35vh;
+  padding: 0.2vh 0.6vw;
+  border-radius: 999px;
+  background: rgba(0, 118, 190, 0.12);
+  color: var(--accent-strong);
+  font-size: clamp(0.72rem, 0.9vw, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.tv-card__room {
   font-size: clamp(0.72rem, 0.9vw, 0.9rem);
 }
 

@@ -769,6 +769,11 @@ export function App() {
               ? nextUp.id_display || nextUp.id_masked
               : null;
 
+            const roomParts = (spec.room || "").split(" · ");
+            const cardSpecialty = roomParts.length > 1 ? roomParts[0] : "";
+            const cardRoom =
+              roomParts.length > 1 ? roomParts.slice(1).join(" · ") : spec.room;
+
             return (
               <section
                 key={spec.id}
@@ -782,9 +787,12 @@ export function App() {
               >
                 <div className="tv-card__top">
                   <div>
+                    {cardSpecialty && (
+                      <div className="tv-card__spec-pill">{cardSpecialty}</div>
+                    )}
                     <div className="tv-card__specialty">{spec.name}</div>
                     <div className="tv-card__room">
-                      {spec.room} ·{" "}
+                      {cardRoom} ·{" "}
                       {spec.wait.ahead === 0
                         ? spec.queue_state === "NO_QUEUE"
                           ? "Sin consulta activa"
