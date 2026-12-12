@@ -3014,15 +3014,7 @@ function Home({
 
             <div className="turn-modal-qr">
               <QRCodeSVG
-                value={JSON.stringify({
-                  cita: token.appointmentId,
-                  turno: token.number,
-                  codigo: token.code,
-                  paciente: patient.name,
-                  centro: token.facilityId,
-                  especialidad: token.specialty,
-                  inicio: token.startsAt,
-                })}
+                value={token.appointmentId ?? token.code}
                 size={180}
                 level="M"
                 bgColor="#ffffff"
@@ -4183,19 +4175,7 @@ function Detail({
     }
   };
 
-  const qrPayload = useMemo(
-    () =>
-      JSON.stringify({
-        cita: appointment.id,
-        paciente: patient.name,
-        centro: appointment.facilityId,
-        especialidad: specialty,
-        inicio: appointment.startsAt,
-        turno: appointment.tokenNumber,
-        codigo: appointment.tokenCode ?? undefined,
-      }),
-    [appointment, patient.name, specialty],
-  );
+  const qrPayload = appointment.id;
 
   const starts = new Date(appointment.startsAt);
   const isPast = starts.getTime() < Date.now();
