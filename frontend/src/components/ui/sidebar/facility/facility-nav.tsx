@@ -52,7 +52,7 @@ function generateFacilityLinks(
 ) {
   if (!selectedFacility) return [];
 
-  const encounterClasses = careConfig.encounterClasses;
+  const _encounterClasses = careConfig.encounterClasses;
 
   const baseUrl = `/facility/${selectedFacility.id}`;
 

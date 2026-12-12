@@ -429,7 +429,7 @@ export function ScheduleAppointment(props: AppointmentsProps) {
               )}
 
               {selectedSlot && (
-                <div className="mt-5 rounded-xl border border-[#c2e3f4] bg-[#e8f6ff] p-3.5 text-sm">
+                <div className="mt-5 rounded-xl border border-[#bae6fd] bg-[#e8f6ff] p-3.5 text-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[#0068a8]">
                     Horario elegido
                   </p>
@@ -508,7 +508,7 @@ export function ScheduleAppointment(props: AppointmentsProps) {
                   <div className="flex items-center gap-2">
                     <CalendarDays className="size-5 text-[#0079c2]" />
                     <h3 className="text-base font-bold text-slate-900">
-                      Paso 1 · Elige el día de tu cita
+                      Paso 1 · Elegí el día de tu cita
                     </h3>
                   </div>
                   {monthAvailabilityQuery.isLoading && (
@@ -550,7 +550,7 @@ export function ScheduleAppointment(props: AppointmentsProps) {
                       <div className="flex items-center gap-2">
                         <Clock className="size-5 text-[#0079c2]" />
                         <h3 className="text-base font-bold text-slate-900">
-                          Paso 2 · Elige el horario disponible
+                          Paso 2 · Elegí el horario disponible
                         </h3>
                       </div>
                       <p className="mt-0.5 text-sm font-medium capitalize text-[#0068a8]">

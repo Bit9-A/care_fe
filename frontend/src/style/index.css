@@ -174,7 +174,6 @@
   body {
     font-family: var(--font-sans);
     color: #1e293b;
-    background-color: #f5fafd;
     @apply size-full font-sans text-slate-800 antialiased;
   }
 
@@ -693,30 +692,6 @@
     }
   }
 
-  /* App shell canvas + content frame (matches the mobile app) */
-  .app-canvas {
-    background-color: #eef5fc;
-    background-image:
-      radial-gradient(rgba(0, 163, 255, 0.08) 1px, transparent 1px),
-      linear-gradient(180deg, #e9f4fe 0%, #f8fbff 55%, #e9f3fc 100%);
-    background-size:
-      18px 18px,
-      100% 100%;
-    background-repeat: repeat, no-repeat;
-  }
-
-  .app-frame {
-    width: min(100%, 72rem);
-    margin-left: auto;
-    margin-right: auto;
-    border-radius: 18px;
-    background: linear-gradient(180deg, #eaf6ff 0%, #dff0fd 100%);
-    border: 1px solid rgba(186, 230, 253, 0.95);
-    box-shadow:
-      0 24px 60px -40px rgba(3, 37, 76, 0.3),
-      inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  }
-
   /* clears the ‘X’ from Internet Explorer for input:search */
   input[type="search"]::-ms-clear {
     display: none;
@@ -776,14 +751,14 @@
 @layer base {
   :root {
     --radius: 0.5rem;
-    /* SPNS brand: pastel sky sidebar (softened institutional blue) */
-    --sidebar-background: 205 100% 98%;
-    --sidebar-foreground: 210 30% 25%;
-    --sidebar-primary: 205 70% 55%;
+    /* SPNS brand: the sidebar follows the login (institutional blue #00a3ff). */
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 215 25% 27%;
+    --sidebar-primary: 199 100% 50%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 205 85% 95%;
-    --sidebar-accent-foreground: 205 65% 34%;
-    --sidebar-border: 205 40% 90%;
-    --sidebar-ring: 205 70% 55%;
+    --sidebar-accent: 199 100% 96%;
+    --sidebar-accent-foreground: 200 100% 32%;
+    --sidebar-border: 214 32% 91%;
+    --sidebar-ring: 199 100% 50%;
   }
 }

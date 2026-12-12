@@ -260,7 +260,7 @@ function PatientPortalIndex() {
                     ? "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"
                     : days <= 1
                       ? "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
-                      : "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#c2e3f4] bg-[#e8f6ff] p-4"
+                      : "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bae6fd] bg-[#e8f6ff] p-4"
                 }
               >
                 <div className="flex items-start gap-3">
@@ -287,7 +287,7 @@ function PatientPortalIndex() {
                       {confirmed
                         ? `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Tu lugar está asegurado.`
                         : days <= 1
-                          ? `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Confirma tu asistencia o se cancelará automáticamente.`
+                          ? `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Confirmá tu asistencia o se cancelará automáticamente.`
                           : `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Recordá confirmar asistencia 1 día antes.`}
                     </p>
                   </div>

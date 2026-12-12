@@ -97,7 +97,7 @@ export function AppointmentSuccess(props: { appointmentId: string }) {
           />
         </div>
         <p className="mt-3 text-xs text-slate-500">
-          Presenta este código QR al llegar al centro de salud.
+          Presentá este código QR al llegar al centro de salud.
         </p>
       </div>
 

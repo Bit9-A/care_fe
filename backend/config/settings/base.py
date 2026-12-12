@@ -135,7 +135,6 @@ LOCAL_APPS = [
     "care.users",
     "care.audit_log",
     "care.emr",
-    "patient_auth",
 ]
 
 PLUGIN_APPS = manager.get_apps()
@@ -286,13 +285,6 @@ CSRF_TRUSTED_ORIGINS = env.json("CSRF_TRUSTED_ORIGINS", default=[])
 
 # https://github.com/adamchainz/django-cors-headers#cors_allowed_origin_regexes-sequencestr--patternstr
 # CORS_URLS_REGEX = r"^/api/.*$"
-from corsheaders.defaults import default_headers
-
-CORS_ALLOW_HEADERS = [
-    *default_headers,
-    "x-poll-secret",
-    "if-none-match",
-]
 
 # EMAIL
 # ------------------------------------------------------------------------------
