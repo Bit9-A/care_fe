@@ -32,6 +32,66 @@ public class MainActivity extends BridgeActivity {
         return BluetoothAdapter.getDefaultAdapter();
     }
 
+    private void closeQuietly(BluetoothSocket s) {
+        if (s != null) {
+            try {
+                s.close();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private BluetoothSocket connectPrinterSocket(BluetoothDevice device) throws Exception {
+        Exception lastError = null;
+        BluetoothSocket s = null;
+
+        // 1. Standard secure SPP
+        try {
+            s = device.createRfcommSocketToServiceRecord(SPP_UUID);
+            s.connect();
+            return s;
+        } catch (Exception e) {
+            closeQuietly(s);
+            lastError = e;
+        }
+
+        // 2. Insecure SPP (common on POS-58 / Xprinter / generic thermal printers)
+        try {
+            s = device.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
+            s.connect();
+            return s;
+        } catch (Exception e) {
+            closeQuietly(s);
+            lastError = e;
+        }
+
+        // 3. Reflection RFCOMM channel 1 fallback
+        try {
+            s = (BluetoothSocket) device.getClass()
+                .getMethod("createRfcommSocket", int.class)
+                .invoke(device, 1);
+            s.connect();
+            return s;
+        } catch (Exception e) {
+            closeQuietly(s);
+            lastError = e;
+        }
+
+        // 4. Reflection insecure RFCOMM channel 1 fallback
+        try {
+            s = (BluetoothSocket) device.getClass()
+                .getMethod("createInsecureRfcommSocket", int.class)
+                .invoke(device, 1);
+            s.connect();
+            return s;
+        } catch (Exception e) {
+            closeQuietly(s);
+            lastError = e;
+        }
+
+        throw lastError != null ? lastError : new Exception("No se pudo conectar con la impresora.");
+    }
+
     private boolean hasBtConnectPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
@@ -111,13 +171,12 @@ public class MainActivity extends BridgeActivity {
                             return "ERROR:Impresora Bluetooth no encontrada.";
                         }
                         adapter.cancelDiscovery();
-                        socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
-                        socket.connect();
+                        socket = connectPrinterSocket(device);
                         byte[] bytes = Base64.decode(base64Payload, Base64.DEFAULT);
                         OutputStream os = socket.getOutputStream();
                         os.write(bytes);
                         os.flush();
-                        Thread.sleep(250);
+                        Thread.sleep(450);
                         return "OK";
                     } catch (Exception e) {
                         String msg = e.getMessage();
