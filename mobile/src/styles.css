@@ -2496,6 +2496,13 @@ select:focus-visible {
   place-items: center;
 }
 
+/* Always rendered so no sibling node appears around the focused input;
+   only its visibility toggles (avoids layout shift on Android). */
+.search-clear--hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .filter-chips {
   display: flex;
   gap: 8px;

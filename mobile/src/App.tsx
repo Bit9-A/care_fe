@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 import ParticleField from "./components/ParticleField";
@@ -2474,7 +2481,9 @@ const initialsOf = (name: string) =>
 const dedupeFacilities = (list: Facility[]) => {
   const seen = new Set<string>();
   return list.filter((item) => {
-    const key = `${normalizeText(item.name)}|${normalizeText(item.address)}`;
+    // Key by id; fall back to name|address when the API row has no id so
+    // id-less rows don't all collapse into a single "" entry.
+    const key = item.id || `${normalizeText(item.name)}|${normalizeText(item.address)}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -2516,10 +2525,16 @@ function Book({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [facilityQuery, setFacilityQuery] = useState("");
+  // Local immediate value for the search input. Keeps React from rewriting the
+  // DOM value while an Android IME composition session is open.
+  const [draftFacilityQuery, setDraftFacilityQuery] = useState("");
+  const composingRef = useRef(false);
   const [municipality, setMunicipality] = useState("");
   const [visibleFacilities, setVisibleFacilities] = useState(24);
   const [agendaIds, setAgendaIds] = useState<Set<string>>(() => new Set());
   const [onlyAgenda, setOnlyAgenda] = useState(false);
+
+  const deferredFacilityQuery = useDeferredValue(facilityQuery);
 
   const municipalities = useMemo(() => {
     const counts = new Map<string, number>();
@@ -2533,21 +2548,33 @@ function Book({
       .map(([name, count]) => ({ name, count }));
   }, [facilities]);
 
+  // Normalized search text per facility, computed once per list change so
+  // per-keystroke filtering is a plain includes().
+  const facilityIndex = useMemo(
+    () =>
+      facilities.map((item) => ({
+        item,
+        haystack: normalizeText(`${item.name} ${item.address}`),
+        municipality: municipalityOf(item.address),
+      })),
+    [facilities],
+  );
+
   const filteredFacilities = useMemo(() => {
-    const needle = normalizeText(facilityQuery.trim());
-    return facilities.filter((item) => {
-      if (onlyAgenda && !agendaIds.has(item.id)) return false;
-      if (municipality && municipalityOf(item.address) !== municipality) {
-        return false;
-      }
-      if (!needle) return true;
-      return normalizeText(`${item.name} ${item.address}`).includes(needle);
-    });
-  }, [facilities, facilityQuery, municipality, onlyAgenda, agendaIds]);
+    const needle = normalizeText(deferredFacilityQuery.trim());
+    return facilityIndex
+      .filter((entry) => {
+        if (onlyAgenda && !agendaIds.has(entry.item.id)) return false;
+        if (municipality && entry.municipality !== municipality) return false;
+        if (!needle) return true;
+        return entry.haystack.includes(needle);
+      })
+      .map((entry) => entry.item);
+  }, [facilityIndex, deferredFacilityQuery, municipality, onlyAgenda, agendaIds]);
 
   useEffect(() => {
     setVisibleFacilities(24);
-  }, [facilityQuery, municipality, facilities]);
+  }, [deferredFacilityQuery, municipality, facilities]);
 
   useEffect(() => {
     let active = true;
@@ -2784,21 +2811,49 @@ function Book({
                 </svg>
                 <input
                   type="search"
-                  value={facilityQuery}
-                  onChange={(event) => setFacilityQuery(event.target.value)}
+                  value={draftFacilityQuery}
+                  onChange={(event) => {
+                    // Mirror keystrokes locally; only propagate to the filter
+                    // state once the IME composition session is closed.
+                    setDraftFacilityQuery(event.target.value);
+                    if (!composingRef.current) {
+                      setFacilityQuery(event.target.value);
+                    }
+                  }}
+                  onCompositionStart={() => {
+                    composingRef.current = true;
+                  }}
+                  onCompositionEnd={(event) => {
+                    composingRef.current = false;
+                    const value = event.currentTarget.value;
+                    setDraftFacilityQuery(value);
+                    setFacilityQuery(value);
+                  }}
+                  onBlur={(event) => {
+                    // Fallback: if compositionend never fired (keyboard dismissed
+                    // mid-word on some Android WebViews), flush the pending value
+                    // so draft and filter state can't stay desynced.
+                    composingRef.current = false;
+                    setFacilityQuery(event.currentTarget.value);
+                  }}
                   placeholder="Buscar por centro o municipio"
                   aria-label="Buscar centro de salud"
                 />
-                {facilityQuery && (
-                  <button
-                    type="button"
-                    className="search-clear"
-                    onClick={() => setFacilityQuery("")}
-                    aria-label="Limpiar búsqueda"
-                  >
-                    ×
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={`search-clear ${
+                    draftFacilityQuery ? "" : "search-clear--hidden"
+                  }`}
+                  onClick={() => {
+                    setDraftFacilityQuery("");
+                    setFacilityQuery("");
+                  }}
+                  aria-label="Limpiar búsqueda"
+                  aria-hidden={!draftFacilityQuery}
+                  tabIndex={draftFacilityQuery ? 0 : -1}
+                >
+                  ×
+                </button>
               </div>
 
               <div
@@ -2881,6 +2936,7 @@ function Book({
                 type="button"
                 className="btn btn--soft"
                 onClick={() => {
+                  setDraftFacilityQuery("");
                   setFacilityQuery("");
                   setMunicipality("");
                   setOnlyAgenda(false);
