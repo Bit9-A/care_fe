@@ -76,7 +76,14 @@ export function App() {
   });
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() => isAudioUnlocked());
   const [recentCalls, setRecentCalls] = useState<
-    Array<{ id: string; token: string; room: string; specialty: string; timeLabel: string }>
+    Array<{
+      id: string;
+      specId: string;
+      token: string;
+      room: string;
+      specialty: string;
+      timeLabel: string;
+    }>
   >([]);
   const [changedSpecId, setChangedSpecId] = useState<string | null>(null);
   const [videoIdx, setVideoIdx] = useState(0);
@@ -296,15 +303,22 @@ export function App() {
             setIsIdleVideo(false);
             if (res.data.priority) {
               const p = res.data.priority;
+              const matchedSpec = res.data.specialties.find(
+                (s) => s.id === p.specialty_id || s.name === p.specialty,
+              );
+              const specKey = matchedSpec?.id || p.specialty_id || p.specialty;
               setRecentCalls((prev) => [
                 {
                   id: p.call_id,
+                  specId: specKey,
                   token: p.token,
                   room: p.room,
                   specialty: p.specialty,
                   timeLabel: formatClock(new Date()),
                 },
-                ...prev.filter((item) => item.id !== p.call_id && item.token !== p.token),
+                ...prev.filter(
+                  (item) => item.specId !== specKey && item.id !== p.call_id,
+                ),
               ].slice(0, 4));
             }
             const prioSpecId = res.data.priority?.specialty_id;
@@ -335,6 +349,7 @@ export function App() {
           // Detectar cambios en todas las colas actualizadas (en orden, sin superponer voz)
           const nextMap: Record<string, string> = {};
           const prevMap = prevSpecCallsRef.current;
+          const activeSpecIds = new Set<string>();
           const changedCards: Array<{
             idx: number;
             spec: (typeof res.data.specialties)[number];
@@ -344,6 +359,7 @@ export function App() {
               ? `${s.now_calling.token}:${s.now_calling.status}`
               : "";
             nextMap[s.id] = sig;
+            if (sig) activeSpecIds.add(s.id);
             if (prevMap !== null && sig && prevMap[s.id] !== sig) {
               const prevToken = (prevMap[s.id] || "").split(":")[0];
               if (
@@ -356,6 +372,28 @@ export function App() {
             }
           });
           prevSpecCallsRef.current = nextMap;
+
+          // Sincronizar "Últimos llamados" con el estado vivo del backend (elimina caché obsoleta)
+          if (activeSpecIds.size === 0) {
+            setRecentCalls([]);
+          } else if (prevMap === null) {
+            const seeded = res.data.specialties
+              .filter((s) => Boolean(s.now_calling?.token))
+              .slice(0, 4)
+              .map((s) => ({
+                id: `${s.id}-${s.now_calling!.token}`,
+                specId: s.id,
+                token: s.now_calling!.token,
+                room: s.room,
+                specialty: s.name,
+                timeLabel: formatClock(new Date()),
+              }));
+            setRecentCalls(seeded);
+          } else {
+            setRecentCalls((prev) =>
+              prev.filter((item) => activeSpecIds.has(item.specId)),
+            );
+          }
 
           for (const { idx, spec } of changedCards) {
             if (!spec.now_calling) continue;
@@ -370,12 +408,13 @@ export function App() {
             setRecentCalls((prev) => [
               {
                 id: `${spec.id}-${tok}-${Date.now()}`,
+                specId: spec.id,
                 token: tok,
                 room: spec.room,
                 specialty: spec.name,
                 timeLabel: formatClock(new Date()),
               },
-              ...prev.filter((item) => item.token !== tok),
+              ...prev.filter((item) => item.specId !== spec.id),
             ].slice(0, 4));
             if (soundEnabled) {
               announceTurnVoice({
@@ -393,6 +432,8 @@ export function App() {
         if (err instanceof UnauthorizedDeviceError) {
           clearStoredCredentials();
           etagRef.current = null;
+          prevSpecCallsRef.current = null;
+          setRecentCalls([]);
           setSnapshot(null);
           setCreds(null);
         } else {
@@ -994,11 +1035,24 @@ export function App() {
         ) : (
           <footer className="tv-footer-bar">
             <div className="tv-footer-bar__calls">
-              <span className="tv-footer-bar__label">Últimos llamados:</span>
+              <span className="tv-footer-bar__label">Últimos llamados</span>
               {recentCalls.length > 0 ? (
-                recentCalls.map((c) => (
-                  <span key={c.id} className="tv-footer-call-chip">
-                    <strong>{c.token}</strong> · {c.room} ({c.timeLabel})
+                recentCalls.map((c, idx) => (
+                  <span
+                    key={c.id}
+                    className={`tv-footer-call-chip ${
+                      idx === 0 ? "tv-footer-call-chip--latest" : ""
+                    }`}
+                  >
+                    <strong className="tv-footer-call-chip__token">
+                      {c.token}
+                    </strong>
+                    <span className="tv-footer-call-chip__meta">
+                      {c.specialty} · {c.room.split(" · ")[0]}
+                    </span>
+                    <span className="tv-footer-call-chip__time">
+                      {c.timeLabel}
+                    </span>
                   </span>
                 ))
               ) : (
