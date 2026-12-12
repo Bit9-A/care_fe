@@ -49,21 +49,24 @@ echo "==> 6. Cargando datos base del SPNS (roles, ASIC, sedes, personal, identif
 docker compose exec -T backend python manage.py load_fixtures --path care/fixtures/scripts/spns_seed.py
 
 if [ "$WITH_MOBILE" = true ]; then
-  echo "==> 7. Compilando Frontend Web y App TV (/tv/)..."
+  echo "==> 7. Empaquetando bundles OTA (mobile, totem, tv)..."
+
+  docker compose "${COMPOSE_PROFILES_ARGS[@]}" run --rm --no-deps mobile bash -lc \
+    "([ -f node_modules/.package-lock.json ] || npm install --no-audit --no-fund) && npm run build"
+  bash "$ROOT_DIR/scripts/ota-pack.sh" mobile "$ROOT_DIR/mobile/dist"
+
+  docker compose "${COMPOSE_PROFILES_ARGS[@]}" run --rm --no-deps mobile bash -lc \
+    "([ -f node_modules/.package-lock.json ] || npm install --no-audit --no-fund) && npm run build:kiosk"
+  bash "$ROOT_DIR/scripts/ota-pack.sh" totem "$ROOT_DIR/mobile/dist-kiosk"
+
+  docker compose "${COMPOSE_PROFILES_ARGS[@]}" run --rm --no-deps tv bash -lc \
+    "([ -d node_modules/@capacitor/core ] || npm install --workspaces=false --no-audit --no-fund) && VITE_BASE_PATH=/ npm run build"
+  bash "$ROOT_DIR/scripts/ota-pack.sh" tv "$ROOT_DIR/tv/dist"
+
+  echo "==> 8. Compilando el Frontend Web (publica los bundles OTA)..."
   docker compose exec -T frontend npm run build
-  if command -v npm >/dev/null 2>&1; then
-    (
-      cd "$ROOT_DIR/tv"
-      if [ ! -d node_modules/@capacitor/core ]; then
-        npm install --workspaces=false --no-audit --no-fund
-      fi
-      VITE_BASE_PATH=/ npx vite build
-    )
-  else
-    docker run --rm -v "$ROOT_DIR:/repo" -w /repo/tv node:22-bookworm-slim \
-      bash -lc "([ -d node_modules/@capacitor/core ] || npm install --workspaces=false --no-audit --no-fund) && VITE_BASE_PATH=/ npx vite build"
-  fi
-  echo "==> 8. Reiniciando backend y celery para aplicar cambios..."
+
+  echo "==> 9. Reiniciando backend y celery para aplicar cambios..."
   docker compose restart backend celery
 fi
 
