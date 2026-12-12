@@ -3608,6 +3608,8 @@
   "no_observation_definitions_found": "No se encontraron definiciones de observación",
   "no_observations": "Sin observaciones",
   "no_observations_entered": "No se ingresaron observaciones",
+  "observations_readonly_title": "Solo consulta",
+  "observations_readonly_notice": "Estos datos se muestran únicamente para lectura y se llenan automáticamente desde los formularios clínicos o resultados de estudios. Para escribir comentarios libres, utiliza la pestaña Notas.",
   "no_occurrence_set": "Sin conjunto de ocurrencias",
   "no_orders_found": "No se encontraron órdenes",
   "no_orders_found_description": "No se encontraron órdenes según los filtros seleccionados",

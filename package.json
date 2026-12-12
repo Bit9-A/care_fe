@@ -5,7 +5,8 @@
   "description": "Monorepo SPNS (backend Django CARE, frontend web React, app móvil Capacitor)",
   "workspaces": [
     "frontend",
-    "mobile"
+    "mobile",
+    "tv"
   ],
   "scripts": {
     "deploy:all": "bash scripts/setup.sh --all",
@@ -21,7 +22,9 @@
     "frontend:dev": "npm run dev --workspace=frontend",
     "mobile:dev": "npm run dev --workspace=mobile",
     "mobile:build": "npm run build --workspace=mobile",
-    "typecheck": "npm run typecheck --workspace=frontend && npx --prefix mobile tsc --noEmit",
+    "tv:dev": "npm run dev --workspace=tv",
+    "tv:build": "npm run build --workspace=tv",
+    "typecheck": "npm run typecheck --workspace=frontend && npx --prefix mobile tsc --noEmit && npx --prefix tv tsc --noEmit",
     "seed:all": "docker compose exec backend python manage.py load_fixtures --path care/fixtures/scripts/spns_seed.py"
   }
 }

@@ -48,8 +48,8 @@ export const EncounterOverviewTab = () => {
   return (
     <div className="flex gap-3 @max-md:w-full">
       {canReadClinicalData ? (
-        <div className="flex-1 xl:pr-3 overflow-y-auto xl:h-[calc(100vh-14rem-var(--encounter-header-offset))]">
-          <div className="flex flex-col gap-5">
+        <div className="flex-1 xl:pr-3 overflow-y-auto xl:h-[calc(100vh-11.5rem-var(--encounter-header-offset))]">
+          <div className="flex flex-col gap-3">
             {canWrite && <QuickActions />}
             {canWrite && isEncounterTabEnabled("responses") && (
               <FavoriteFormsQuickActions />
@@ -69,7 +69,7 @@ export const EncounterOverviewTab = () => {
             </div>
 
             {
-              <div className="flex flex-col gap-6 overflow-x-auto">
+              <div className="flex flex-col gap-3 overflow-x-auto">
                 {/* Show preview of devices associated with the encounter */}
                 {encounter && isEncounterTabEnabled("devices") && (
                   <EncounterOverviewDevices encounter={encounter} />

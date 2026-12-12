@@ -1873,8 +1873,8 @@ select:focus-visible {
 .stepper-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 8px;
+  gap: 4px;
+  padding: 10px 6px;
   border-radius: 14px;
   background: #fff;
   border: 1px solid var(--line);
@@ -1897,10 +1897,10 @@ select:focus-visible {
 }
 
 .stepper-item strong {
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 1.1;
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .stepper-item--on {
@@ -2606,7 +2606,7 @@ select:focus-visible {
 }
 
 .step-section {
-  padding-bottom: 84px;
+  padding-bottom: 120px;
 }
 
 /* History ------------------------------------------------------------------ */
@@ -2780,4 +2780,129 @@ select:focus-visible {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Tótem ---------------------------------------------------------------- */
+/* En una pantalla de tótem (vertical u horizontal grande) la tarjeta de
+   acceso mantiene el tamaño de móvil y queda perdida. Se escala el bloque
+   completo, que es Chromium en todos los targets (navegador y Capacitor). */
+@media (min-width: 700px), (min-height: 1100px) {
+  .login-shell {
+    zoom: 1.5;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 1400px) {
+  .login-shell {
+    zoom: 2;
+  }
+}
+
+.slot-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(3, 37, 76, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.slot-modal-card {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 1.35rem;
+  box-shadow: 0 24px 48px rgba(3, 37, 76, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.slot-modal-card h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #03254c;
+}
+
+.slot-modal-details {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+  color: #334155;
+}
+
+.slot-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.slot-modal-card {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+@media (max-width: 420px) {
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+  .login-card {
+    padding: 1.25rem 1rem;
+  }
+}
+
+.icon-btn--accent {
+  background: rgba(0, 163, 255, 0.14);
+  color: #0076be;
+  border-color: rgba(0, 163, 255, 0.45);
+}
+
+.token-card--btn {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  padding: 14px 16px;
+  font: inherit;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.token-card--btn:active {
+  transform: scale(0.99);
+}
+
+.token-card--btn strong {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.turn-modal-card {
+  text-align: center;
+}
+
+.turn-modal-code {
+  margin: 4px 0 6px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--brand-solid);
+}
+
+.turn-modal-qr {
+  display: inline-flex;
+  padding: 12px;
+  margin: 10px auto 14px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 24px -18px rgba(3, 37, 76, 0.35);
 }

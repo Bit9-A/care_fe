@@ -29,6 +29,7 @@ import DiagnosticReportView from "@/pages/Facility/services/diagnosticReports/Di
 import { MultipleDiagnosticReportsPrint } from "@/pages/Facility/services/diagnosticReports/MultipleDiagnosticReportsPrint";
 import ServiceRequestShow from "@/pages/Facility/services/serviceRequests/ServiceRequestShow";
 import { SettingsLayout } from "@/pages/Facility/settings/layout";
+import { TvCitasSettings } from "@/pages/Facility/settings/tvCitas/TvCitasSettings";
 
 const FacilityRoutes: AppRoutes = {
   "/facility": () => <Redirect to="/" />,
@@ -46,6 +47,9 @@ const FacilityRoutes: AppRoutes = {
   ),
   "/facility/:facilityId/settings*": ({ facilityId }) => (
     <SettingsLayout facilityId={facilityId} />
+  ),
+  "/facility/:facilityId/tv_citas": ({ facilityId }) => (
+    <TvCitasSettings facilityId={facilityId} />
   ),
   "/facility/:facilityId/locations/:locationId*": ({
     facilityId,

@@ -69,7 +69,7 @@ export function SymptomsList({
     });
 
   if (isLoading) {
-    return <TableSkeleton count={5} />;
+    return showTimeline ? <TableSkeleton count={5} /> : null;
   }
 
   const symptoms = data?.pages.flatMap((page) => page.results) ?? [];

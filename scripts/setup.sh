@@ -48,6 +48,25 @@ echo "==> 6. Cargando datos base del SPNS (roles, ASIC, sedes, personal, identif
 # inicializada no duplica nada.
 docker compose exec -T backend python manage.py load_fixtures --path care/fixtures/scripts/spns_seed.py
 
+if [ "$WITH_MOBILE" = true ]; then
+  echo "==> 7. Compilando Frontend Web y App TV (/tv/)..."
+  docker compose exec -T frontend npm run build
+  if command -v npm >/dev/null 2>&1; then
+    (
+      cd "$ROOT_DIR/tv"
+      if [ ! -d node_modules/@capacitor/core ]; then
+        npm install --workspaces=false --no-audit --no-fund
+      fi
+      VITE_BASE_PATH=/ npx vite build
+    )
+  else
+    docker run --rm -v "$ROOT_DIR:/repo" -w /repo/tv node:22-bookworm-slim \
+      bash -lc "([ -d node_modules/@capacitor/core ] || npm install --workspaces=false --no-audit --no-fund) && VITE_BASE_PATH=/ npx vite build"
+  fi
+  echo "==> 8. Reiniciando backend y celery para aplicar cambios..."
+  docker compose restart backend celery
+fi
+
 echo ""
 echo "Sistema SPNS listo:"
 echo "  Frontend Web : http://localhost:4000"

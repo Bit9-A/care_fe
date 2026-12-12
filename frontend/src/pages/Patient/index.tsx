@@ -287,7 +287,7 @@ function PatientPortalIndex() {
                       {confirmed
                         ? `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Tu lugar está asegurado.`
                         : days <= 1
-                          ? `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Confirmá tu asistencia o se cancelará automáticamente.`
+                          ? `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Confirma tu asistencia o se cancelará automáticamente.`
                           : `${dayjs(appt.token_slot.start_datetime).format("DD/MM/YYYY hh:mm a")} · Recordá confirmar asistencia 1 día antes.`}
                     </p>
                   </div>

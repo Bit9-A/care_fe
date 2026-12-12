@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { Info } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useInView } from "react-intersection-observer";
@@ -129,6 +130,18 @@ export const EncounterObservationsTab = () => {
 
   return (
     <div className="flex flex-col mt-4 w-full max-h-[85vh] gap-4 px-3">
+      <div
+        role="note"
+        className="flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900"
+      >
+        <Info className="mt-0.5 size-4 shrink-0 text-sky-600" />
+        <div>
+          <span className="font-semibold">
+            {t("observations_readonly_title")}:{" "}
+          </span>
+          <span>{t("observations_readonly_notice")}</span>
+        </div>
+      </div>
       {dates.map((date, index) => (
         <div key={date}>
           <div className="mb-3 text-base font-semibold text-gray-700">

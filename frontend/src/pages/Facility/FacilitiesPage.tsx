@@ -61,7 +61,6 @@ export function FacilitiesPage() {
         offset: ((qParams.page || 1) - 1) * RESULTS_PER_PAGE_LIMIT,
       },
     }),
-    enabled: !!organizationId,
   });
 
   return (
@@ -76,13 +75,17 @@ export function FacilitiesPage() {
         </Link>
         <LoginHeader />
       </div>
-      <div className="flex flex-col items-start justify-between gap-5 mt-4 xl:flex-row">
-        <OrganizationFilter
-          skipLevels={[]}
-          selected={organizationId}
-          onChange={(filter) => updateQuery(filter)}
-          className="flex flex-row w-full"
-        />
+
+      <div className="mt-6">
+        <h1 className="text-2xl font-bold text-slate-900">
+          Elige tu centro de salud
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Busca directamente por nombre o filtra por ubicación y especialidad.
+        </p>
+      </div>
+
+      <div className="flex flex-col items-start justify-between gap-4 mt-4 xl:flex-row">
         <SearchInput
           id="facility-search"
           options={[
@@ -94,8 +97,14 @@ export function FacilitiesPage() {
               display: t("name"),
             },
           ]}
-          className="w-[calc(100vw-2rem)] sm:max-w-min sm:min-w-64"
+          className="w-full xl:max-w-sm"
           onSearch={(key, value) => updateQuery({ name: value })}
+        />
+        <OrganizationFilter
+          skipLevels={[]}
+          selected={organizationId}
+          onChange={(filter) => updateQuery(filter)}
+          className="flex flex-row w-full"
         />
       </div>
 
@@ -122,12 +131,6 @@ export function FacilitiesPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
             <CardGridSkeleton count={6} />
           </div>
-        ) : !organizationId ? (
-          <Card className="p-6">
-            <div className="text-lg font-medium text-gray-500">
-              {t("select_location_first")}
-            </div>
-          </Card>
         ) : !facilitiesResponse?.results.length ? (
           <Card className="p-6">
             <div className="text-lg font-medium text-gray-500">

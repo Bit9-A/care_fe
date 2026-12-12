@@ -8,9 +8,9 @@ export default function PageHeadTitle({ title }: IPageTitleProps) {
   useEffect(() => {
     const prevTitle = document.title;
     if (title) {
-      document.title = title + " | Care";
+      document.title = title + " | SIGMED";
     } else {
-      document.title = "Care";
+      document.title = "SIGMED";
     }
     return () => {
       document.title = prevTitle;

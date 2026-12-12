@@ -42,6 +42,10 @@ export function MarkEncounterAsCompletedDialog({
           <AlertDialogTitle>{t("mark_as_complete")}</AlertDialogTitle>
           <AlertDialogDescription className="flex flex-col gap-2">
             <span>{t("mark_encounter_as_complete_confirmation")}</span>
+            <span className="text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded-md px-2.5 py-1.5">
+              Al finalizar la consulta, se cerrará el turno actual y se llamará
+              automáticamente al siguiente paciente en espera.
+            </span>
             {completeEverythingToMark && (
               <div className="bg-yellow-50 flex gap-2 items-center justify-start rounded-md p-1">
                 <AlertTriangleIcon className="text-yellow-500 size-4" />

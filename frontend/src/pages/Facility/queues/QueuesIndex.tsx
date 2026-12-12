@@ -8,7 +8,7 @@ import {
   Plus,
   Settings,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
@@ -312,6 +312,90 @@ export default function QueuesIndex({
   const queues = queuesResponse?.results || [];
   const subQueues = subQueuesResponse?.results || [];
   const isPast = dayjs(qParams.date).isBefore(dayjs(), "day");
+
+  const autoCreatedQueueKeysRef = useRef<Set<string>>(new Set());
+  const autoCreatedSubQueueKeysRef = useRef<Set<string>>(new Set());
+
+  const { mutate: autoCreateQueue } = useMutation({
+    mutationFn: mutate(tokenQueueApi.create, {
+      pathParams: { facility_id: facilityId },
+      silent: true,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tokenQueues", facilityId] });
+    },
+  });
+
+  const { mutate: autoCreateSubQueue } = useMutation({
+    mutationFn: mutate(tokenSubQueueApi.create, {
+      pathParams: { facility_id: facilityId },
+      silent: true,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["tokenSubQueues", facilityId],
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (
+      !effectiveResourceId ||
+      isPast ||
+      queuesLoading ||
+      !queuesResponse ||
+      queues.length > 0
+    ) {
+      return;
+    }
+    const key = `${facilityId}:${resourceType}:${effectiveResourceId}:${qParams.date}`;
+    if (autoCreatedQueueKeysRef.current.has(key)) return;
+    autoCreatedQueueKeysRef.current.add(key);
+    autoCreateQueue({
+      name: "Cola del día",
+      date: qParams.date,
+      resource_type: resourceType,
+      resource_id: effectiveResourceId,
+    });
+  }, [
+    effectiveResourceId,
+    isPast,
+    queuesLoading,
+    queuesResponse,
+    queues.length,
+    facilityId,
+    resourceType,
+    qParams.date,
+    autoCreateQueue,
+  ]);
+
+  useEffect(() => {
+    if (
+      !effectiveResourceId ||
+      subQueuesLoading ||
+      !subQueuesResponse ||
+      subQueues.length > 0
+    ) {
+      return;
+    }
+    const key = `${facilityId}:${resourceType}:${effectiveResourceId}`;
+    if (autoCreatedSubQueueKeysRef.current.has(key)) return;
+    autoCreatedSubQueueKeysRef.current.add(key);
+    autoCreateSubQueue({
+      name: "Consultorio 1",
+      status: TokenSubQueueStatus.ACTIVE,
+      resource_type: resourceType,
+      resource_id: effectiveResourceId,
+    });
+  }, [
+    effectiveResourceId,
+    subQueuesLoading,
+    subQueuesResponse,
+    subQueues.length,
+    facilityId,
+    resourceType,
+    autoCreateSubQueue,
+  ]);
 
   return (
     <Page title={t("token_queues")} hideTitleOnPage>

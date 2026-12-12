@@ -45,18 +45,16 @@ const HEADER_BUTTON =
   "border-white/25 bg-white/10 text-white shadow-none backdrop-blur hover:bg-white/20 hover:text-white focus-visible:ring-white/60";
 
 const TILE =
-  "group h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-0 shadow-[0_2px_12px_-6px_rgba(3,37,76,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#3a9bd0]/40 hover:shadow-[0_18px_40px_-18px_rgba(58, 155, 208,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3a9bd0]/50";
+  "group h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-0 shadow-[0_2px_12px_-6px_rgba(3,37,76,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#00a3ff]/45 hover:shadow-[0_18px_40px_-18px_rgba(0,163,255,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a3ff]/50";
 
 const TILE_CHEVRON =
-  "flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors duration-200 group-hover:bg-[#3a9bd0] group-hover:text-white";
+  "flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors duration-200 group-hover:bg-[#00a3ff] group-hover:text-white";
 
 const ACCENTS = [
-  { ring: "ring-sky-300/70", bar: "bg-sky-400" },
-  { ring: "ring-violet-300/70", bar: "bg-violet-400" },
-  { ring: "ring-emerald-300/70", bar: "bg-emerald-400" },
-  { ring: "ring-amber-300/70", bar: "bg-amber-400" },
-  { ring: "ring-rose-300/70", bar: "bg-rose-400" },
-  { ring: "ring-teal-300/70", bar: "bg-teal-400" },
+  { ring: "ring-[#00a3ff]/40", bar: "bg-[#00a3ff]" },
+  { ring: "ring-[#008fe6]/40", bar: "bg-[#008fe6]" },
+  { ring: "ring-sky-400/50", bar: "bg-sky-500" },
+  { ring: "ring-[#03254c]/25", bar: "bg-[#03254c]" },
 ] as const;
 
 const accentFor = (name: string) => {
@@ -120,9 +118,9 @@ export default function UserDashboard() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 md:space-y-7 md:p-8">
       {/* Welcome Section */}
-      <div className="relative overflow-hidden rounded-2xl bg-[linear-gradient(155deg,#123a55_0%,#2f7fb0_50%,#5fb0d8_100%)] p-5 shadow-[0_24px_60px_-20px_rgba(3,37,76,0.55)] md:p-7">
+      <div className="relative overflow-hidden rounded-2xl bg-[linear-gradient(155deg,#03254c_0%,#008fe6_55%,#00a3ff_100%)] p-5 shadow-[0_24px_60px_-20px_rgba(3,37,76,0.55)] md:p-7">
         <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-white/10 blur-3xl animate-float motion-reduce:animate-none" />
-        <div className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-[#3a9bd0]/30 blur-3xl animate-float-slow motion-reduce:animate-none" />
+        <div className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-[#00a3ff]/30 blur-3xl animate-float-slow motion-reduce:animate-none" />
         <div className="relative flex flex-col sm:flex-row gap-4 items-center w-full justify-between">
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <Avatar
@@ -242,9 +240,9 @@ export default function UserDashboard() {
                 id={`${tab.toLowerCase()}-tab`}
                 aria-selected={activeTab === tab}
                 aria-controls={`${tab.toLowerCase()}-panel`}
-                className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3a9bd0]/60 ${
+                className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a3ff]/60 ${
                   activeTab === tab
-                    ? "bg-[linear-gradient(135deg,#3a9bd0,#246a92)] text-white shadow-[0_8px_20px_-8px_rgba(58, 155, 208,0.8)]"
+                    ? "bg-[#00a3ff] text-white shadow-[0_8px_20px_-8px_rgba(0,163,255,0.65)]"
                     : "text-slate-600 hover:bg-white hover:text-slate-900"
                 }`}
               >
@@ -441,7 +439,7 @@ const TabContent = ({
               setSearch(e.target.value);
               setPage(0);
             }}
-            className="h-10 rounded-xl border-slate-200 bg-white pl-9 shadow-xs focus-visible:ring-2 focus-visible:ring-[#3a9bd0]/40"
+            className="h-10 rounded-xl border-slate-200 bg-white pl-9 shadow-xs focus-visible:ring-2 focus-visible:ring-[#00a3ff]/40"
           />
         </div>
       )}
@@ -484,7 +482,7 @@ const TabContent = ({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-full"
+                  className="rounded-full hover:border-[#00a3ff]/50 hover:text-[#008fe6]"
                   aria-label={t("move_to_previous_page")}
                   disabled={currentPage === 0}
                   onClick={() => goToPage(currentPage - 1)}
@@ -498,7 +496,7 @@ const TabContent = ({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-full"
+                  className="rounded-full hover:border-[#00a3ff]/50 hover:text-[#008fe6]"
                   aria-label={t("move_to_next_page")}
                   disabled={currentPage >= totalPages - 1}
                   onClick={() => goToPage(currentPage + 1)}

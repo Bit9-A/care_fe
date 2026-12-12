@@ -18,6 +18,11 @@ export interface Practitioner {
   room?: string;
 }
 
+export interface SpecialtyGroup {
+  name: string;
+  practitioners: { id: string; name: string }[];
+}
+
 export interface Facility {
   id: string;
   name: string;
@@ -51,12 +56,20 @@ export interface Appointment {
   endsAt: string;
   status: "booked" | "cancelled" | "fulfilled";
   tokenNumber: number | null;
+  tokenCode?: string | null;
   attendanceConfirmed?: boolean;
   attendanceConfirmedAt?: string;
 }
 
 export interface Token {
   number: number;
+  code: string;
+  specialty?: string;
+  appointmentId?: string;
+  facilityId?: string;
+  facilityName?: string;
+  practitionerName?: string;
+  startsAt?: string;
   status: "waiting" | "called";
   ahead: number;
 }
@@ -86,6 +99,14 @@ export interface KioskConfirmResult {
   emailSent: boolean;
 }
 
+export interface RegisterAccountInput extends RegisterPatientInput {
+  email: string;
+  phoneNumber: string;
+  cedula: string;
+  password: string;
+  pin: string;
+}
+
 export interface ApiClient {
   sendEmailOtp: (email: string, phone?: string) => Promise<{ hasPassword: boolean }>;
   verifyEmailOtp: (
@@ -101,7 +122,8 @@ export interface ApiClient {
     appointmentId: string,
     delivery: "print" | "digital",
   ) => Promise<KioskConfirmResult>;
-  loginWithPassword: (email: string, password: string) => Promise<Patient[]>;
+  loginWithPassword: (identifier: string, password: string) => Promise<Patient[]>;
+  registerAccount: (input: RegisterAccountInput) => Promise<Patient>;
   sendOtp: (phone: string) => Promise<void>;
   verifyOtp: (phone: string, otp: string) => Promise<Patient[]>;
   registerPatient: (input: RegisterPatientInput) => Promise<Patient>;
@@ -112,9 +134,17 @@ export interface ApiClient {
   patientByCedula: (cedula: string) => Promise<Patient | null>;
   specialties: () => Promise<string[]>;
   facilities: () => Promise<Facility[]>;
+  facilitiesPage: (params?: {
+    page?: number;
+    limit?: number;
+    name?: string;
+    organization?: string;
+  }) => Promise<{ results: Facility[]; count: number; hasMore: boolean }>;
+  municipalities: () => Promise<{ id: string; name: string }[]>;
   agendaFacilityIds: () => Promise<string[]>;
   facilitiesForService: (specialty: string) => Promise<Facility[]>;
   practitioners: (facilityId?: string) => Promise<Practitioner[]>;
+  facilitySpecialties: (facilityId: string) => Promise<SpecialtyGroup[]>;
   slots: (
     facilityId: string,
     practitionerId: string,
@@ -360,6 +390,10 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
     .trim();
 
   const rawStatus = String(raw.status ?? "booked").toLowerCase();
+  const isCheckedInOnServer =
+    rawStatus === "checked_in" ||
+    rawStatus === "arrived" ||
+    rawStatus === "in_consultation";
   const status: Appointment["status"] =
     rawStatus === "cancelled" || rawStatus === "entered_in_error"
       ? "cancelled"
@@ -373,6 +407,18 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
       : token?.number != null && !Number.isNaN(Number(token.number))
         ? Number(token.number)
         : null;
+  const tokenCategory = (token?.category ?? null) as Record<
+    string,
+    unknown
+  > | null;
+  const tokenShorthand =
+    typeof tokenCategory?.shorthand === "string"
+      ? tokenCategory.shorthand.trim()
+      : "";
+  const tokenCode =
+    tokenNum != null
+      ? `${tokenShorthand || "TUR"}-${String(tokenNum).padStart(3, "0")}`
+      : null;
 
   return {
     id,
@@ -382,6 +428,7 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
       practitionerName || String(resource.username ?? "Profesional asignado"),
     practitionerSpecialty:
       (typeof resource.qualification === "string" && resource.qualification) ||
+      (typeof tokenCategory?.name === "string" && tokenCategory.name) ||
       "Consulta médica",
     facilityId: String(facility.id ?? ""),
     facilityName: String(facility.name ?? "Establecimiento"),
@@ -391,8 +438,13 @@ function mapAppointment(raw: Record<string, unknown>): Appointment {
     endsAt: String(slot.end_datetime ?? new Date().toISOString()),
     status,
     tokenNumber: tokenNum,
-    attendanceConfirmed: Boolean(confirmedMap[id]),
-    attendanceConfirmedAt: confirmedMap[id],
+    tokenCode,
+    attendanceConfirmed: isCheckedInOnServer || Boolean(confirmedMap[id]),
+    attendanceConfirmedAt:
+      confirmedMap[id] ??
+      (isCheckedInOnServer && raw.modified_date
+        ? String(raw.modified_date)
+        : undefined),
   };
 }
 
@@ -523,13 +575,13 @@ const httpApi: ApiClient = {
     };
   },
 
-  async loginWithPassword(email: string, password: string) {
+  async loginWithPassword(identifier: string, password: string) {
     const res = await httpRequest<{ access: string }>(
       "/api/patient_auth/login/",
       {
         method: "POST",
         body: JSON.stringify({
-          email: email.trim().toLowerCase(),
+          identifier: identifier.trim(),
           password,
         }),
       },
@@ -541,6 +593,31 @@ const httpApi: ApiClient = {
       results?: Record<string, unknown>[];
     }>("/otp/patient/");
     return (patientsRes.results ?? []).map(mapPatient);
+  },
+
+  async registerAccount(input: RegisterAccountInput) {
+    const res = await httpRequest<{ access: string }>(
+      "/api/patient_auth/register-account/",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          email: input.email.trim().toLowerCase(),
+          phone_number: normalizePhone(input.phoneNumber),
+          cedula: input.cedula.trim(),
+          password: input.password,
+          pin: input.pin.trim(),
+        }),
+      },
+      false,
+      API_ROOT,
+    );
+    setToken(res.access);
+    return this.registerPatient({
+      name: input.name,
+      gender: input.gender,
+      dateOfBirth: input.dateOfBirth,
+      address: input.address,
+    });
   },
 
   async sendOtp(phone: string) {
@@ -570,9 +647,13 @@ const httpApi: ApiClient = {
 
   async registerPatient(input: RegisterPatientInput) {
     const orgsRes = await httpRequest<{
-      results?: Record<string, unknown>[];
-    }>("/govt/organization/?limit=1", {}, false);
-    const orgId = orgsRes.results?.[0]?.id;
+      results?: { id: string; name?: string }[];
+    }>("/govt/organization/?org_type=govt&limit=10", {}, false);
+    const tachira = orgsRes.results?.find((o) =>
+      (o.name ?? "").toLowerCase().includes("táchira") ||
+      (o.name ?? "").toLowerCase().includes("tachira"),
+    );
+    const orgId = tachira?.id ?? orgsRes.results?.[0]?.id;
     if (!orgId) {
       throw new Error(
         "No hay organizaciones geográficas configuradas en el servidor.",
@@ -639,41 +720,183 @@ const httpApi: ApiClient = {
   },
 
   async facilities() {
-    const pageSize = 100;
-    const collected: Record<string, unknown>[] = [];
-    let offset = 0;
-    let total = Number.POSITIVE_INFINITY;
-
-    while (offset < total && offset < 2000) {
-      const res: {
-        count?: number;
-        results?: Record<string, unknown>[];
-      } = await httpRequest(
-        `/getallfacilities/?limit=${pageSize}&offset=${offset}`,
-        {},
-        false,
-      );
-
-      const page: Record<string, unknown>[] = res.results ?? [];
-      collected.push(...page);
-
-      if (typeof res.count === "number") total = res.count;
-      if (page.length === 0) break;
-
-      offset += pageSize;
+    const CACHE_KEY = "sigmed_mobile_facilities_cache_v1";
+    const CACHE_TTL_MS = 10 * 60_000;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { ts: number; data: Facility[] };
+        if (
+          parsed?.data?.length &&
+          Date.now() - parsed.ts < CACHE_TTL_MS
+        ) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignorar caché corrupta
     }
 
-    return collected.map(mapFacility);
+    const pageSize = 100;
+    const firstRes: {
+      count?: number;
+      results?: Record<string, unknown>[];
+    } = await httpRequest(
+      `/getallfacilities/?limit=${pageSize}&offset=0`,
+      {},
+      false,
+    );
+
+    const collected: Record<string, unknown>[] = [...(firstRes.results ?? [])];
+    const total =
+      typeof firstRes.count === "number"
+        ? Math.min(firstRes.count, 2000)
+        : collected.length;
+
+    const offsets: number[] = [];
+    for (let off = pageSize; off < total; off += pageSize) {
+      offsets.push(off);
+    }
+
+    if (offsets.length > 0) {
+      const restPages = await Promise.all(
+        offsets.map((off) =>
+          httpRequest<{ results?: Record<string, unknown>[] }>(
+            `/getallfacilities/?limit=${pageSize}&offset=${off}`,
+            {},
+            false,
+          ),
+        ),
+      );
+      for (const page of restPages) {
+        if (page.results?.length) {
+          collected.push(...page.results);
+        }
+      }
+    }
+
+    const mapped = collected.map(mapFacility);
+    try {
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ ts: Date.now(), data: mapped }),
+      );
+    } catch {
+      // Ignorar si excede cuota de almacenamiento
+    }
+    return mapped;
+  },
+
+  async facilitiesPage(params?: {
+    page?: number;
+    limit?: number;
+    name?: string;
+    organization?: string;
+  }) {
+    const page = Math.max(1, params?.page ?? 1);
+    const limit = Math.max(1, Math.min(100, params?.limit ?? 24));
+    const offset = (page - 1) * limit;
+    const qs = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
+    const query = params?.name?.trim();
+    if (query) {
+      qs.set("name", query);
+    }
+    if (params?.organization) {
+      qs.set("organization", params.organization);
+    }
+
+    const res: {
+      count?: number;
+      results?: Record<string, unknown>[];
+      next?: string | null;
+    } = await httpRequest(`/getallfacilities/?${qs.toString()}`, {}, false);
+
+    const results = (res.results ?? []).map(mapFacility);
+    const count = typeof res.count === "number" ? res.count : results.length;
+    const hasMore = Boolean(res.next) || offset + results.length < count;
+    return { results, count, hasMore };
+  },
+
+  async municipalities() {
+    const CACHE_KEY = "sigmed_mobile_municipalities_v1";
+    const CACHE_TTL_MS = 30 * 60_000;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          ts: number;
+          data: { id: string; name: string }[];
+        };
+        if (parsed?.data?.length && Date.now() - parsed.ts < CACHE_TTL_MS) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignorar caché corrupta
+    }
+
+    const res: {
+      results?: { id?: string; name?: string; description?: string }[];
+    } = await httpRequest(
+      "/govt/organization/?org_type=govt&level_cache=2&limit=50",
+      {},
+      false,
+    );
+    const list = (res.results ?? [])
+      .filter((o) => o.id && (o.description || o.name))
+      .map((o) => ({
+        id: String(o.id),
+        name: String(o.description || o.name)
+          .replace(/^Municipio\s+/i, "")
+          .trim(),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+
+    try {
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ ts: Date.now(), data: list }),
+      );
+    } catch {
+      // Ignorar
+    }
+    return list;
   },
 
   async agendaFacilityIds() {
+    const CACHE_KEY = "sigmed_mobile_agenda_ids_v1";
+    const CACHE_TTL_MS = 5 * 60_000;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { ts: number; data: string[] };
+        if (parsed?.data && Date.now() - parsed.ts < CACHE_TTL_MS) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignorar caché corrupta
+    }
+
     const res: { results?: string[] } = await httpRequest(
       "/api/patient_auth/agenda-facilities/",
       {},
       false,
       API_ROOT,
     );
-    return (res.results ?? []).map(String);
+    const ids = (res.results ?? []).map(String);
+    try {
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ ts: Date.now(), data: ids }),
+      );
+    } catch {
+      // Ignorar
+    }
+    return ids;
   },
 
   async facilitiesForService() {
@@ -688,6 +911,27 @@ const httpApi: ApiClient = {
       false,
     );
     return (res.results ?? []).map((u) => mapPractitioner(u, facilityId));
+  },
+
+  async facilitySpecialties(facilityId: string) {
+    const res: {
+      results?: {
+        name?: string;
+        practitioners?: { id?: string; name?: string }[];
+      }[];
+    } = await httpRequest(
+      `/api/patient_auth/facility/${facilityId}/specialties/`,
+      {},
+      false,
+      API_ROOT,
+    );
+    return (res.results ?? []).map((group) => ({
+      name: String(group.name ?? "Consulta médica"),
+      practitioners: (group.practitioners ?? []).map((doc) => ({
+        id: String(doc.id ?? ""),
+        name: String(doc.name ?? "Profesional"),
+      })),
+    }));
   },
 
   async slots(facilityId: string, practitionerId: string, day: Date) {
@@ -764,6 +1008,15 @@ const httpApi: ApiClient = {
   },
 
   async confirmAttendance(appointmentId: string) {
+    await httpRequest(
+      "/api/patient_auth/confirm-attendance/",
+      {
+        method: "POST",
+        body: JSON.stringify({ appointment_id: appointmentId }),
+      },
+      true,
+      API_ROOT,
+    );
     const map = getConfirmedMap();
     map[appointmentId] = new Date().toISOString();
     localStorage.setItem(CONFIRMED_STORAGE_KEY, JSON.stringify(map));
@@ -784,6 +1037,15 @@ const httpApi: ApiClient = {
     if (!todayAppt?.tokenNumber) return null;
     return {
       number: todayAppt.tokenNumber,
+      code:
+        todayAppt.tokenCode ??
+        `TUR-${String(todayAppt.tokenNumber).padStart(3, "0")}`,
+      specialty: todayAppt.practitionerSpecialty,
+      appointmentId: todayAppt.id,
+      facilityId: todayAppt.facilityId,
+      facilityName: todayAppt.facilityName,
+      practitionerName: todayAppt.practitionerName,
+      startsAt: todayAppt.startsAt,
       status: "waiting",
       ahead: 0,
     };
@@ -819,6 +1081,9 @@ const demoApi: ApiClient = {
   async loginWithPassword() {
     return demo.patients();
   },
+  async registerAccount(input) {
+    return this.registerPatient(input);
+  },
   async sendOtp() {},
   async verifyOtp() {
     return demo.patients();
@@ -850,8 +1115,50 @@ const demoApi: ApiClient = {
   async facilities() {
     return demo.facilities();
   },
+  async facilitiesPage(params) {
+    const all = demo.facilities();
+    const q = (params?.name ?? "").trim().toLowerCase();
+    const filtered = q
+      ? all.filter(
+          (f) =>
+            f.name.toLowerCase().includes(q) ||
+            f.address.toLowerCase().includes(q),
+        )
+      : all;
+    const page = Math.max(1, params?.page ?? 1);
+    const limit = Math.max(1, params?.limit ?? 24);
+    const start = (page - 1) * limit;
+    const results = filtered.slice(start, start + limit);
+    return {
+      results,
+      count: filtered.length,
+      hasMore: start + results.length < filtered.length,
+    };
+  },
+  async municipalities() {
+    return [
+      { id: "demo-sc", name: "San Cristóbal" },
+      { id: "demo-cardenas", name: "Cárdenas" },
+    ];
+  },
   async agendaFacilityIds() {
     return demo.facilities().map((item) => item.id);
+  },
+  async facilitySpecialties(facilityId: string) {
+    const docs = demo
+      .practitioners()
+      .filter((doc) => !facilityId || doc.facilityId === facilityId);
+    const grouped = new Map<string, { id: string; name: string }[]>();
+    for (const doc of docs) {
+      const key = doc.specialty || "Consulta médica";
+      grouped.set(key, [
+        ...(grouped.get(key) ?? []),
+        { id: doc.id, name: doc.name },
+      ]);
+    }
+    return [...grouped.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "es"))
+      .map(([name, practitioners]) => ({ name, practitioners }));
   },
   async facilitiesForService(specialty: string) {
     return demo.facilitiesForService(specialty);

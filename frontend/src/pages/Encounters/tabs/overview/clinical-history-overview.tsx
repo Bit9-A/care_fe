@@ -42,7 +42,7 @@ export const ClinicalHistoryOverview = (props: React.ComponentProps<"div">) => {
     <div
       {...props}
       className={cn(
-        "bg-white rounded-lg p-4 border border-gray-200",
+        "bg-white rounded-lg px-3.5 py-2.5 border border-gray-200",
         props.className,
       )}
     >
@@ -69,10 +69,8 @@ export const ClinicalHistoryOverview = (props: React.ComponentProps<"div">) => {
                   <AllergyIcon className="size-4" />
                 </div>
                 <span>
-                  {formatTruncatedList(
-                    allergies?.results || [],
-                    2,
-                    (allergy) => translateAllergyDisplay(allergy.code.display),
+                  {formatTruncatedList(allergies?.results || [], 2, (allergy) =>
+                    translateAllergyDisplay(allergy.code.display),
                   )}
                 </span>
               </Badge>

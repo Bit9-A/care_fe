@@ -8,15 +8,16 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
-from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
+from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from care.facility.models import Facility
 from care.emr.models.scheduling import (
     Schedule,
     Token,
@@ -24,7 +25,13 @@ from care.emr.models.scheduling import (
     TokenCategory,
     TokenQueue,
 )
+from care.emr.resources.scheduling.slot.spec import (
+    BookingStatusChoices,
+    CANCELLED_STATUS_CHOICES,
+    COMPLETED_STATUS_CHOICES,
+)
 from care.emr.resources.scheduling.token.spec import TokenStatusOptions
+from patient_auth.email_backend import send_patient_email
 from care.utils.lock import Lock
 from care.utils.models.validators import mobile_validator
 from config.patient_otp_authentication import (
@@ -88,13 +95,24 @@ def _extract_appointment_uuid(raw_qr: str) -> str:
         try:
             parsed = json.loads(text)
             candidate = str(parsed.get("cita") or parsed.get("id") or "")
-        except json.JSONDecodeError as e:
-            raise ValidationError({"qr_data": "Formato de QR inválido."}) from e
+        except json.JSONDecodeError:
+            candidate = text
 
     try:
         return str(uuid.UUID(candidate))
-    except ValueError as e:
-        raise ValidationError({"qr_data": "El QR no contiene una cita válida."}) from e
+    except ValueError:
+        match = re.search(
+            r"[0-9a-f]{8}[-'/_ ][0-9a-f]{4}[-'/_ ][0-9a-f]{4}[-'/_ ][0-9a-f]{4}[-'/_ ][0-9a-f]{12}",
+            text,
+            re.IGNORECASE,
+        )
+        if match:
+            normalized = re.sub(r"['/_ ]", "-", match.group(0)).lower()
+            try:
+                return str(uuid.UUID(normalized))
+            except ValueError:
+                pass
+        raise ValidationError({"qr_data": "El QR no contiene una cita válida."})
 
 
 def _failure_count(email: str) -> int:
@@ -144,13 +162,12 @@ class SendEmailOTPView(APIView):
         EmailOTP.objects.filter(email=email, is_used=False).update(is_used=True)
         EmailOTP.objects.create(email=email, code=code)
 
-        send_mail(
-            subject="Código de acceso - SPNS Citas",
+        send_patient_email(
+            subject="Código de acceso - SIGMED Citas",
             message=(
-                f"Su código de verificación para SPNS Citas es: {code}\n\n"
+                f"Su código de verificación para SIGMED Citas es: {code}\n\n"
                 f"Válido por {OTP_EXPIRY_MINUTES} minutos. No comparta este código."
             ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[email],
             fail_silently=False,
         )
@@ -271,31 +288,165 @@ class AgendaFacilitiesView(APIView):
         return Response({"results": [str(fid) for fid in facility_ids if fid]})
 
 
-class PasswordLoginView(APIView):
+class FacilitySpecialtiesView(APIView):
+    """Public specialties (grouped practitioners) with open agenda at a facility."""
+
+    authentication_classes = []
+    permission_classes = []
+
+    @staticmethod
+    def _label(name: str) -> str:
+        cleaned = (name or "").strip()
+        for prefix in ("Consulta de ", "Consulta ", "Consultas de "):
+            if cleaned.lower().startswith(prefix.lower()):
+                cleaned = cleaned[len(prefix):].strip()
+                break
+        lowered = cleaned.lower()
+        if lowered in {"medica", "médica", "medicina", "medicina general"}:
+            return "Medicina General"
+        if not cleaned:
+            return "Consulta médica"
+        return cleaned[:1].upper() + cleaned[1:]
+
+    def get(self, request, facility_external_id):
+        facility = get_object_or_404(Facility, external_id=facility_external_id)
+        today = timezone.localdate()
+        schedules = (
+            Schedule.objects.filter(
+                resource__facility=facility,
+                is_public=True,
+                valid_to__date__gte=today,
+                availability__slot_type="appointment",
+            )
+            .select_related("resource__user")
+            .distinct()
+        )
+
+        grouped: dict[str, list[dict]] = {}
+        seen: set[tuple[str, str]] = set()
+        for schedule in schedules:
+            user = schedule.resource.user if schedule.resource else None
+            if not user:
+                continue
+            label = self._label(schedule.name)
+            user_key = str(user.external_id)
+            if (label, user_key) in seen:
+                continue
+            seen.add((label, user_key))
+            full_name = " ".join(
+                part
+                for part in [user.prefix, user.first_name, user.last_name]
+                if part
+            ).strip()
+            grouped.setdefault(label, []).append(
+                {"id": user_key, "name": full_name or user.username}
+            )
+
+        return Response(
+            {
+                "results": [
+                    {"name": label, "practitioners": docs}
+                    for label, docs in sorted(grouped.items())
+                ]
+            }
+        )
+
+
+class RegisterAccountView(APIView):
+    """Registro directo estilo banco: correo + teléfono + cédula + contraseña + PIN (4 dígitos)."""
+
     authentication_classes = []
     permission_classes = []
 
     def post(self, request):
         email = _normalize_email(request.data.get("email", ""))
+        phone_number = _normalize_phone(request.data.get("phone_number", ""))
+        cedula = _normalize_cedula(request.data.get("cedula", ""))
         password = str(request.data.get("password", ""))
-        if not password:
-            raise ValidationError({"password": "Ingrese su contraseña."})
+        pin = str(request.data.get("pin", "")).strip()
 
-        account = PatientAccount.objects.filter(email=email).first()
-        if not account or not account.password_hash:
+        if len(password) < MIN_PASSWORD_LENGTH:
             raise ValidationError(
-                {"detail": "Correo o contraseña incorrectos, o aún no configuró una contraseña."}
+                {
+                    "password": f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres."
+                }
+            )
+        if not re.fullmatch(rf"\d{{{PIN_LENGTH}}}", pin):
+            raise ValidationError(
+                {"pin": f"El PIN del tótem debe ser de exactamente {PIN_LENGTH} dígitos."}
             )
 
-        if not check_password(password, account.password_hash):
-            raise ValidationError({"detail": "Correo o contraseña incorrectos."})
+        if PatientAccount.objects.filter(email=email).exists():
+            raise ValidationError(
+                {"email": "Este correo ya está registrado. Inicie sesión con su contraseña."}
+            )
+        if PatientAccount.objects.filter(cedula=cedula).exists():
+            raise ValidationError(
+                {"cedula": "Esta cédula ya tiene una cuenta registrada. Inicie sesión."}
+            )
+
+        account = PatientAccount.objects.create(
+            email=email,
+            phone_number=phone_number,
+            cedula=cedula,
+            password_hash=make_password(password),
+            pin_hash=make_password(pin),
+            is_email_verified=False,
+        )
 
         return Response(
             {
                 "access": _issue_token(account.phone_number),
                 "email": account.email,
                 "phone_number": account.phone_number,
+                "cedula": account.cedula,
                 "has_password": True,
+                "has_pin": True,
+            },
+            status=201,
+        )
+
+
+class PasswordLoginView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request):
+        raw_identifier = str(
+            request.data.get("identifier")
+            or request.data.get("email")
+            or request.data.get("cedula")
+            or ""
+        ).strip()
+        password = str(request.data.get("password", ""))
+        if not raw_identifier:
+            raise ValidationError({"identifier": "Ingrese su correo o cédula."})
+        if not password:
+            raise ValidationError({"password": "Ingrese su contraseña."})
+
+        if "@" in raw_identifier:
+            email = _normalize_email(raw_identifier)
+            account = PatientAccount.objects.filter(email=email).first()
+        else:
+            cedula = _normalize_cedula(raw_identifier)
+            account = PatientAccount.objects.filter(cedula=cedula).first()
+
+        if not account or not account.password_hash:
+            raise ValidationError(
+                {"detail": "Usuario o contraseña incorrectos, o aún no configuró una contraseña."}
+            )
+
+        if not check_password(password, account.password_hash):
+            raise ValidationError({"detail": "Usuario o contraseña incorrectos."})
+
+        return Response(
+            {
+                "access": _issue_token(account.phone_number),
+                "email": account.email,
+                "phone_number": account.phone_number,
+                "cedula": account.cedula,
+                "has_password": True,
+                "has_pin": bool(account.pin_hash),
             }
         )
 
@@ -450,6 +601,34 @@ class KioskConfirmView(APIView):
         if not booking:
             raise ValidationError({"detail": "No encontramos esa cita."})
 
+        if (
+            booking.status in CANCELLED_STATUS_CHOICES
+            or booking.status in COMPLETED_STATUS_CHOICES
+        ):
+            raise ValidationError(
+                {"detail": "Esta cita fue cancelada o ya finalizó."}
+            )
+
+        appt_date = timezone.localdate(booking.token_slot.start_datetime)
+        today_date = timezone.localdate()
+        if appt_date > today_date:
+            raise ValidationError(
+                {
+                    "detail": (
+                        f"Esta cita es para el {appt_date.strftime('%d/%m/%Y')}. "
+                        "Solo puede generar su turno el mismo día de la cita."
+                    )
+                }
+            )
+        if appt_date < today_date:
+            raise ValidationError(
+                {
+                    "detail": (
+                        f"Esta cita era para el {appt_date.strftime('%d/%m/%Y')} y ya venció."
+                    )
+                }
+            )
+
         if booking.token:
             token = booking.token
         else:
@@ -473,25 +652,11 @@ class KioskConfirmView(APIView):
                     **filters,
                 )
 
-            category = (
-                TokenCategory.objects.filter(
-                    facility=facility,
-                    resource_type=resource.resource_type,
-                    default=True,
-                ).first()
-                or TokenCategory.objects.filter(
-                    facility=facility,
-                    resource_type=resource.resource_type,
-                ).first()
+            from tv_signage.services.queue_flow import resolve_category_for_resource
+
+            category = resolve_category_for_resource(
+                facility, resource, default_shorthand="TUR"
             )
-            if not category:
-                category = TokenCategory.objects.create(
-                    facility=facility,
-                    resource_type=resource.resource_type,
-                    name="General",
-                    shorthand="TUR",
-                    default=True,
-                )
 
             with Lock(f"booking:token:{queue.id}"), transaction.atomic():
                 number = Token.get_next_number(queue, category)
@@ -506,7 +671,15 @@ class KioskConfirmView(APIView):
                     patient=booking.patient,
                 )
                 booking.token = token
-                booking.save(update_fields=["token", "modified_date"])
+                update_fields = ["token", "modified_date"]
+                if booking.status == BookingStatusChoices.booked.value:
+                    booking.status = BookingStatusChoices.checked_in.value
+                    update_fields.append("status")
+                booking.save(update_fields=update_fields)
+
+        if booking.status == BookingStatusChoices.booked.value:
+            booking.status = BookingStatusChoices.checked_in.value
+            booking.save(update_fields=["status", "modified_date"])
 
         shorthand = token.category.shorthand if token.category else "TUR"
         token_code = f"{shorthand}-{token.number:03d}"
@@ -518,7 +691,7 @@ class KioskConfirmView(APIView):
             ).first()
             if account and account.email:
                 facility_name = booking.token_slot.resource.facility.name
-                send_mail(
+                email_sent = send_patient_email(
                     subject=f"Su turno {token_code} - {facility_name}",
                     message=(
                         f"Hola {booking.patient.name},\n\n"
@@ -527,11 +700,9 @@ class KioskConfirmView(APIView):
                         f"Turno asignado: {token_code}\n\n"
                         f"Por favor esté atento al llamado en sala."
                     ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[account.email],
                     fail_silently=True,
                 )
-                email_sent = True
 
         return Response(
             {
@@ -540,5 +711,47 @@ class KioskConfirmView(APIView):
                 "token_code": token_code,
                 "delivery": delivery,
                 "email_sent": email_sent,
+            }
+        )
+
+
+class ConfirmAttendanceView(APIView):
+    authentication_classes = [JWTTokenPatientAuthentication]
+    permission_classes = [OTPAuthenticatedPermission]
+
+    def post(self, request):
+        appointment_id = str(request.data.get("appointment_id") or "").strip()
+        try:
+            parsed_id = str(uuid.UUID(appointment_id))
+        except ValueError as e:
+            raise ValidationError({"appointment_id": "Cita inválida."}) from e
+
+        booking = (
+            TokenBooking.objects.filter(
+                external_id=parsed_id,
+                patient__phone_number=request.user.phone_number,
+            )
+            .first()
+        )
+        if not booking:
+            raise ValidationError({"detail": "No encontramos esa cita."})
+
+        if (
+            booking.status in CANCELLED_STATUS_CHOICES
+            or booking.status in COMPLETED_STATUS_CHOICES
+        ):
+            raise ValidationError(
+                {"detail": "No se puede confirmar una cita cancelada o finalizada."}
+            )
+
+        if booking.status == BookingStatusChoices.booked.value:
+            booking.status = BookingStatusChoices.checked_in.value
+            booking.save(update_fields=["status", "modified_date"])
+
+        return Response(
+            {
+                "appointment_id": str(booking.external_id),
+                "status": booking.status,
+                "confirmed_at": booking.modified_date.isoformat(),
             }
         )

@@ -1,0 +1,171 @@
+export interface BtPrinterDevice {
+  name: string;
+  address: string;
+}
+
+export interface BtTicketPayload {
+  facility: string;
+  date: string;
+  turnCode: string;
+  patientName: string;
+  practitionerName: string;
+  appointmentCode?: string;
+}
+
+const BT_PRINTER_STORAGE_KEY = "sigmed_kiosk_bt_printer_v1";
+
+interface NativeBtPrinterBridge {
+  isSupported?: () => boolean;
+  hasPermission?: () => boolean;
+  requestPermission?: () => void;
+  listBondedDevices?: () => string;
+  printEscPosBase64?: (address: string, base64Payload: string) => string;
+}
+
+function getBridge(): NativeBtPrinterBridge | null {
+  if (typeof window === "undefined") return null;
+  return (
+    (window as unknown as { SigmedBtPrinter?: NativeBtPrinterBridge })
+      .SigmedBtPrinter ?? null
+  );
+}
+
+export function isBtPrinterSupported(): boolean {
+  try {
+    return Boolean(getBridge()?.isSupported?.());
+  } catch {
+    return false;
+  }
+}
+
+export function hasBtPrinterPermission(): boolean {
+  try {
+    return Boolean(getBridge()?.hasPermission?.());
+  } catch {
+    return false;
+  }
+}
+
+export function requestBtPrinterPermission(): void {
+  try {
+    getBridge()?.requestPermission?.();
+  } catch {
+    // ignore
+  }
+}
+
+export function listPairedBtPrinters(): BtPrinterDevice[] {
+  try {
+    const raw = getBridge()?.listBondedDevices?.();
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as BtPrinterDevice[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function loadSavedBtPrinter(): BtPrinterDevice | null {
+  try {
+    const raw = localStorage.getItem(BT_PRINTER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BtPrinterDevice>;
+    if (!parsed.address) return null;
+    return {
+      name: parsed.name || parsed.address,
+      address: parsed.address,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveBtPrinter(device: BtPrinterDevice | null): void {
+  try {
+    if (device) {
+      localStorage.setItem(BT_PRINTER_STORAGE_KEY, JSON.stringify(device));
+    } else {
+      localStorage.removeItem(BT_PRINTER_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function toAsciiClean(text: string): string {
+  return (text || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7E]/g, " ")
+    .trim();
+}
+
+export function buildEscPosTicketBase64(ticket: BtTicketPayload): string {
+  const bytes: number[] = [];
+  const pushText = (txt: string) => {
+    const clean = toAsciiClean(txt);
+    for (let i = 0; i < clean.length; i += 1) {
+      bytes.push(clean.charCodeAt(i));
+    }
+    bytes.push(0x0a);
+  };
+
+  // ESC @ (Reset)
+  bytes.push(0x1b, 0x40);
+
+  // Align center
+  bytes.push(0x1b, 0x61, 0x01);
+  // Bold on
+  bytes.push(0x1b, 0x45, 0x01);
+  pushText("SIGMED TACHIRA");
+  bytes.push(0x1b, 0x45, 0x00);
+  pushText(ticket.facility || "Centro de Salud");
+  pushText(ticket.date);
+  pushText("--------------------------------");
+
+  // Double height & double width + bold for turn code
+  bytes.push(0x1b, 0x45, 0x01);
+  bytes.push(0x1d, 0x21, 0x11);
+  pushText(ticket.turnCode);
+  bytes.push(0x1d, 0x21, 0x00);
+  bytes.push(0x1b, 0x45, 0x00);
+  pushText("--------------------------------");
+
+  // Align left
+  bytes.push(0x1b, 0x61, 0x00);
+  pushText(`Paciente: ${ticket.patientName}`);
+  pushText(`Especialista: ${ticket.practitionerName}`);
+  if (ticket.appointmentCode) {
+    pushText(`Ref: ${ticket.appointmentCode}`);
+  }
+  pushText("");
+
+  // Align center footer
+  bytes.push(0x1b, 0x61, 0x01);
+  pushText("Espere su llamado en pantalla");
+  bytes.push(0x0a, 0x0a, 0x0a, 0x0a);
+
+  // Partial cut (safe no-op on printers without cutter)
+  bytes.push(0x1d, 0x56, 0x42, 0x00);
+
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+export function printEscPosViaBluetooth(
+  address: string,
+  ticket: BtTicketPayload,
+): void {
+  const bridge = getBridge();
+  if (!bridge?.printEscPosBase64) {
+    throw new Error("Impresión Bluetooth no disponible en este dispositivo.");
+  }
+  const payload = buildEscPosTicketBase64(ticket);
+  const res = bridge.printEscPosBase64(address, payload);
+  if (res && res.startsWith("ERROR:")) {
+    throw new Error(res.slice(6));
+  }
+}

@@ -2,6 +2,9 @@ import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { PushNotifications } from "@capacitor/push-notifications";
+import { NativeBiometric } from "@capgo/capacitor-native-biometric";
+
+const BIOMETRIC_SERVER = "ve.gob.tachira.salud.movil";
 
 export interface GeoCoords {
   lat: number;
@@ -163,5 +166,76 @@ export async function registerPushIfAvailable(): Promise<string | null> {
     });
   } catch {
     return null;
+  }
+}
+
+export async function isBiometricReady(): Promise<{
+  available: boolean;
+  hasSavedCredentials: boolean;
+}> {
+  if (!Capacitor.isNativePlatform()) {
+    return { available: false, hasSavedCredentials: false };
+  }
+  try {
+    const avail = await NativeBiometric.isAvailable({ useFallback: true });
+    if (!avail.isAvailable) {
+      return { available: false, hasSavedCredentials: false };
+    }
+    const saved = await NativeBiometric.isCredentialsSaved({
+      server: BIOMETRIC_SERVER,
+    });
+    return { available: true, hasSavedCredentials: Boolean(saved.isSaved) };
+  } catch {
+    return { available: false, hasSavedCredentials: false };
+  }
+}
+
+export async function saveBiometricCredentials(
+  username: string,
+  password: string,
+): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const avail = await NativeBiometric.isAvailable({ useFallback: true });
+    if (!avail.isAvailable) return false;
+    await NativeBiometric.setCredentials({
+      server: BIOMETRIC_SERVER,
+      username,
+      password,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loginWithBiometricPrompt(): Promise<{
+  username: string;
+  password: string;
+} | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    await NativeBiometric.verifyIdentity({
+      title: "Ingresar a SIGMED",
+      subtitle: "Confirma tu identidad con huella o biometría",
+      negativeButtonText: "Usar contraseña",
+      useFallback: true,
+    });
+    const creds = await NativeBiometric.getCredentials({
+      server: BIOMETRIC_SERVER,
+    });
+    if (!creds.username || !creds.password) return null;
+    return { username: creds.username, password: creds.password };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearBiometricCredentials(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await NativeBiometric.deleteCredentials({ server: BIOMETRIC_SERVER });
+  } catch {
+    // Ignore if nothing was saved
   }
 }

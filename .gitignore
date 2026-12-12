@@ -42,3 +42,4 @@ mobile/android/capacitor-cordova-android-plugins/build/
 # OS / editor
 .DS_Store
 *.swp
+apptv.md
