@@ -18,6 +18,16 @@ import {
 import { useQueuePosition, type QueueNotice } from "./hooks/useQueuePosition";
 import { IS_KIOSK, KIOSK_IDLE_MS, KIOSK_PRINT_URL } from "./config";
 import {
+  type BtPrinterDevice,
+  hasBtPrinterPermission,
+  isBtPrinterSupported,
+  listPairedBtPrinters,
+  loadSavedBtPrinter,
+  printEscPosViaBluetooth,
+  requestBtPrinterPermission,
+  saveBtPrinter,
+} from "./bluetoothPrinter";
+import {
   clearBiometricCredentials,
   getCurrentLocation,
   haversineKm,
@@ -29,6 +39,215 @@ import {
 } from "./native";
 
 type Screen = "login" | "home" | "book" | "detail" | "history";
+
+function useSecretTap(onUnlock: () => void, tapsRequired = 5) {
+  const countRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+  return useCallback(() => {
+    countRef.current += 1;
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    if (countRef.current >= tapsRequired) {
+      countRef.current = 0;
+      onUnlock();
+      return;
+    }
+    timerRef.current = window.setTimeout(() => {
+      countRef.current = 0;
+    }, 1800);
+  }, [onUnlock, tapsRequired]);
+}
+
+function BtPrinterConfigModal({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [saved, setSaved] = useState<BtPrinterDevice | null>(() =>
+    loadSavedBtPrinter(),
+  );
+  const [devices, setDevices] = useState<BtPrinterDevice[]>([]);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setSaved(loadSavedBtPrinter());
+    setStatus("");
+    setError("");
+  }, [open]);
+
+  if (!open) return null;
+
+  const supported = isBtPrinterSupported();
+
+  const handleScan = () => {
+    setError("");
+    setStatus("");
+    if (!supported) {
+      setError("La impresión Bluetooth directa solo está disponible en la app Android.");
+      return;
+    }
+    if (!hasBtPrinterPermission()) {
+      requestBtPrinterPermission();
+      setStatus("Autorice el permiso de Bluetooth y toque Buscar nuevamente.");
+      return;
+    }
+    try {
+      const list = listPairedBtPrinters();
+      setDevices(list);
+      if (list.length === 0) {
+        setStatus(
+          "No se encontraron dispositivos Bluetooth vinculados. Vincule la impresora primero en Ajustes de Android.",
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudieron listar los dispositivos Bluetooth.",
+      );
+    }
+  };
+
+  const handleSelect = (dev: BtPrinterDevice) => {
+    saveBtPrinter(dev);
+    setSaved(dev);
+    setError("");
+    setStatus(`Impresora configurada: ${dev.name}`);
+  };
+
+  const handleTest = () => {
+    if (!saved) return;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      printEscPosViaBluetooth(saved.address, {
+        facility: "SIGMED Táchira · Prueba",
+        date: longDate(new Date().toISOString()),
+        turnCode: "PRB-001",
+        patientName: "Paciente de Prueba",
+        practitionerName: "Impresión Directa Bluetooth",
+      });
+      setStatus("Ticket de prueba enviado a la impresora.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo imprimir en la impresora Bluetooth.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClear = () => {
+    saveBtPrinter(null);
+    setSaved(null);
+    setStatus("Impresora desvinculada. Se usará la impresión estándar.");
+  };
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Configurar impresora Bluetooth"
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 9999,
+        background: "rgba(3, 37, 76, 0.55)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 16,
+      }}
+    >
+      <div
+        className="login-card"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: 440, width: "100%", maxHeight: "88vh", overflowY: "auto" }}
+      >
+        <div className="login-top" style={{ marginBottom: 12 }}>
+          <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Impresora térmica Bluetooth</h2>
+          <button type="button" className="back-pill" onClick={onClose}>
+            Cerrar
+          </button>
+        </div>
+
+        <p className="field-hint" style={{ marginTop: 0 }}>
+          {saved
+            ? `Activa: ${saved.name} (${saved.address})`
+            : "Ninguna impresora configurada."}
+        </p>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={handleScan}
+          >
+            Buscar impresoras Bluetooth
+          </button>
+          {saved && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={handleTest}
+              >
+                Probar impresión
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={handleClear}
+              >
+                Quitar impresora
+              </button>
+            </>
+          )}
+        </div>
+
+        {status && (
+          <p className="field-hint" style={{ color: "#0369a1", fontWeight: 600 }}>
+            {status}
+          </p>
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {devices.length > 0 && (
+          <div className="demo" style={{ marginTop: 10 }}>
+            {devices.map((dev) => (
+              <button
+                key={dev.address}
+                type="button"
+                className="demo-patient"
+                onClick={() => handleSelect(dev)}
+              >
+                <span>{dev.name}</span>
+                <small>
+                  {dev.address}
+                  {saved?.address === dev.address ? " · Activa" : ""}
+                </small>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const dayLabel = (date: Date) => {
   const now = new Date();
@@ -341,6 +560,8 @@ function KioskLogin({
   const [patients, setPatients] = useState<Patient[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [printerConfigOpen, setPrinterConfigOpen] = useState(false);
+  const onSecretLogoTap = useSecretTap(() => setPrinterConfigOpen(true));
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scanBufferRef = useRef("");
   const scanLastAtRef = useRef(0);
@@ -501,7 +722,12 @@ function KioskLogin({
         {step === "welcome" && (
           <section key="kiosk-welcome" className="login-card login-card--animate">
             <header className="login-header">
-              <img src="/logo.png" alt="SIGMED Táchira" className="login-logo" />
+              <img
+                src="/logo.png"
+                alt="SIGMED Táchira"
+                className="login-logo"
+                onClick={onSecretLogoTap}
+              />
               <h1>¡Bienvenido!</h1>
             </header>
 
@@ -875,6 +1101,10 @@ function KioskLogin({
 
         <p className="login-footer">MPPS · IVSS · Dirección de Salud Regional</p>
       </div>
+      <BtPrinterConfigModal
+        open={printerConfigOpen}
+        onClose={() => setPrinterConfigOpen(false)}
+      />
     </main>
   );
 }
@@ -4168,6 +4398,8 @@ function KioskCheckIn({
   const [confirming, setConfirming] = useState(false);
   const [ticket, setTicket] = useState<KioskConfirmResult | null>(null);
   const [error, setError] = useState("");
+  const [printerConfigOpen, setPrinterConfigOpen] = useState(false);
+  const onSecretLogoTap = useSecretTap(() => setPrinterConfigOpen(true));
 
   useEffect(() => {
     if (initialAppointment) return;
@@ -4213,6 +4445,18 @@ function KioskCheckIn({
   const printTicketDirect = useCallback(
     async (res: KioskConfirmResult) => {
       if (!todayAppt) return;
+      const savedBt = loadSavedBtPrinter();
+      if (savedBt && isBtPrinterSupported()) {
+        printEscPosViaBluetooth(savedBt.address, {
+          facility: todayAppt.facilityName ?? "Centro de Salud",
+          date: longDate(todayAppt.startsAt),
+          turnCode: res.tokenCode,
+          patientName: patient.name,
+          practitionerName: todayAppt.practitionerName ?? "Por asignar",
+          appointmentCode: todayAppt.id,
+        });
+        return;
+      }
       if (KIOSK_PRINT_URL) {
         const response = await fetch(KIOSK_PRINT_URL, {
           method: "POST",
@@ -4267,7 +4511,9 @@ function KioskCheckIn({
       <div className="login-shell">
         <section className="login-card login-card--animate">
           <div className="login-top">
-            <Logo />
+            <div onClick={onSecretLogoTap} style={{ display: "inline-flex" }}>
+              <Logo />
+            </div>
             <button type="button" className="back-pill" onClick={onLogout}>
               Salir
             </button>
@@ -4495,6 +4741,10 @@ function KioskCheckIn({
           )}
         </section>
       </div>
+      <BtPrinterConfigModal
+        open={printerConfigOpen}
+        onClose={() => setPrinterConfigOpen(false)}
+      />
     </main>
   );
 }
