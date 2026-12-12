@@ -42,6 +42,24 @@ GRID_SINGLE_COUNT = 1
 GRID_DOUBLE_COUNT = 2
 
 
+_GENERIC_SCHEDULE_NAMES = (
+    "consulta",
+    "consultorio",
+    "horario",
+    "agenda",
+    "turno",
+    "disponibilidad",
+    "system generated",
+)
+
+
+def _is_generic_label(label: str) -> bool:
+    low = (label or "").strip().lower()
+    if not low:
+        return True
+    return any(low == g or low.startswith(f"{g} ") for g in _GENERIC_SCHEDULE_NAMES)
+
+
 def _specialty_shorthand(specialty_name: str) -> str:
     """Genera un prefijo de 3 letras sin acentos a partir de la especialidad."""
     normalized = unicodedata.normalize("NFKD", specialty_name or "")
@@ -57,30 +75,22 @@ def _resource_specialty_name(resource: SchedulableResource | None) -> str:
         return (resource.healthcare_service.name or "").strip()
     if resource.user_id and resource.user:
         qual = (getattr(resource.user, "qualification", "") or "").strip()
-        if qual:
+        if qual and not _is_generic_label(qual):
             return qual
-    return (
+    sched_name = (
         Schedule.objects.filter(resource_id=resource.id, deleted=False)
         .values_list("name", flat=True)
         .first()
         or ""
     ).strip()
+    if sched_name and not _is_generic_label(sched_name):
+        return sched_name
+    return ""
 
 
 def render_token_display(token: Token | None, fallback_booking: TokenBooking | None = None) -> str:
     if token is not None and token.category_id:
         shorthand = (token.category.shorthand or "").strip() or "TUR"
-        if token.queue_id and token.queue and token.queue.resource_id:
-            spec_name = _resource_specialty_name(token.queue.resource)
-            if spec_name:
-                spec_prefix = _specialty_shorthand(spec_name)
-                cat_name = (token.category.name or "").strip().lower()
-                if (
-                    token.category.default
-                    and spec_prefix != shorthand.upper()
-                    and spec_name.lower() not in cat_name
-                ):
-                    shorthand = spec_prefix
         return f"{shorthand}-{token.number:03d}"
     if fallback_booking is not None:
         local_dt = fallback_booking.token_slot.start_datetime.astimezone(CARACAS_TZ)
@@ -640,9 +650,9 @@ def _resource_display_label(
     if res.user_id and res.user:
         full = f"{res.user.first_name} {res.user.last_name}".strip()
         name = full or res.user.username
-        specialty_label = (getattr(res.user, "qualification", "") or "").strip()
+        specialty_label = _resource_specialty_name(res)
         if not specialty_label and local_today is not None:
-            specialty_label = (
+            cat_name = (
                 Token.objects.filter(
                     queue__resource_id=res.id,
                     queue__date=local_today,
@@ -653,13 +663,8 @@ def _resource_display_label(
                 .first()
                 or ""
             ).strip()
-        if not specialty_label:
-            specialty_label = (
-                Schedule.objects.filter(resource_id=res.id, deleted=False)
-                .values_list("name", flat=True)
-                .first()
-                or ""
-            ).strip()
+            if not _is_generic_label(cat_name):
+                specialty_label = cat_name
         if specialty_label and specialty_label.lower() not in room.lower():
             room = f"{specialty_label} · {room}"
     elif res.location_id and res.location:
