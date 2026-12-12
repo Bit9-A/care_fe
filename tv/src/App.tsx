@@ -504,6 +504,58 @@ export function App() {
     }
   }
 
+  const priority = snapshot?.priority;
+  const playlist = snapshot?.video.playlist ?? [];
+  const currentPlaylistItem =
+    playlist.length > 0 ? playlist[videoIdx % playlist.length] : null;
+  const apiOrigin = (
+    (import.meta.env.VITE_API_BASE_URL as string | undefined) || ""
+  ).replace(/\/$/, "");
+  const toAbsoluteVideoUrl = (rawUrl?: string) => {
+    if (!rawUrl) return "";
+    if (rawUrl.startsWith("http")) return rawUrl;
+    return `${apiOrigin}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
+  };
+  const playlistUrls = (snapshot?.video.playlist ?? [])
+    .map((item) => toAbsoluteVideoUrl(item.url))
+    .filter(Boolean);
+  const playlistUrlsKey = playlistUrls.join("|");
+
+  useEffect(() => {
+    if (playlistUrls.length === 0) return;
+    void syncPlaylistVideoCache(playlistUrls);
+  }, [playlistUrlsKey]);
+
+  const resolvedVideoUrl = currentPlaylistItem?.url
+    ? toAbsoluteVideoUrl(currentPlaylistItem.url)
+    : VIDEO_URL ||
+      (snapshot?.video.fallback
+        ? `/${snapshot.video.fallback.replace(/^\//, "")}`
+        : "");
+
+  useEffect(() => {
+    let active = true;
+    let createdObjectUrl: string | null = null;
+    if (!resolvedVideoUrl) {
+      setCachedVideoSrc(null);
+      return;
+    }
+    void getCachedVideoObjectUrl(resolvedVideoUrl).then((objUrl) => {
+      if (!active) {
+        if (objUrl) URL.revokeObjectURL(objUrl);
+        return;
+      }
+      createdObjectUrl = objUrl;
+      setCachedVideoSrc(objUrl);
+    });
+    return () => {
+      active = false;
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+    };
+  }, [resolvedVideoUrl]);
+
   if (!creds) {
     return (
       <main className="enroll-screen">
@@ -565,57 +617,6 @@ export function App() {
     );
   }
 
-  const priority = snapshot?.priority;
-  const playlist = snapshot?.video.playlist ?? [];
-  const currentPlaylistItem =
-    playlist.length > 0 ? playlist[videoIdx % playlist.length] : null;
-  const apiOrigin = (
-    (import.meta.env.VITE_API_BASE_URL as string | undefined) || ""
-  ).replace(/\/$/, "");
-  const toAbsoluteVideoUrl = (rawUrl?: string) => {
-    if (!rawUrl) return "";
-    if (rawUrl.startsWith("http")) return rawUrl;
-    return `${apiOrigin}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
-  };
-  const playlistUrls = (snapshot?.video.playlist ?? [])
-    .map((item) => toAbsoluteVideoUrl(item.url))
-    .filter(Boolean);
-  const playlistUrlsKey = playlistUrls.join("|");
-
-  useEffect(() => {
-    if (playlistUrls.length === 0) return;
-    void syncPlaylistVideoCache(playlistUrls);
-  }, [playlistUrlsKey]);
-
-  const resolvedVideoUrl = currentPlaylistItem?.url
-    ? toAbsoluteVideoUrl(currentPlaylistItem.url)
-    : VIDEO_URL ||
-      (snapshot?.video.fallback
-        ? `/${snapshot.video.fallback.replace(/^\//, "")}`
-        : "");
-
-  useEffect(() => {
-    let active = true;
-    let createdObjectUrl: string | null = null;
-    if (!resolvedVideoUrl) {
-      setCachedVideoSrc(null);
-      return;
-    }
-    void getCachedVideoObjectUrl(resolvedVideoUrl).then((objUrl) => {
-      if (!active) {
-        if (objUrl) URL.revokeObjectURL(objUrl);
-        return;
-      }
-      createdObjectUrl = objUrl;
-      setCachedVideoSrc(objUrl);
-    });
-    return () => {
-      active = false;
-      if (createdObjectUrl) {
-        URL.revokeObjectURL(createdObjectUrl);
-      }
-    };
-  }, [resolvedVideoUrl]);
   const showProgramOverlay =
     isIdleVideo &&
     Boolean(resolvedVideoUrl) &&
