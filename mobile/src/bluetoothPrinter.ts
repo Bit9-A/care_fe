@@ -11,6 +11,7 @@ export interface BtTicketPayload {
   patientName: string;
   practitionerName: string;
   appointmentCode?: string;
+  qrPayload?: string;
 }
 
 const BT_PRINTER_STORAGE_KEY = "sigmed_kiosk_bt_printer_v1";
@@ -148,6 +149,26 @@ export function buildEscPosTicketBase64(ticket: BtTicketPayload): string {
 
   // Align center footer
   bytes.push(0x1b, 0x61, 0x01);
+
+  // Native ESC/POS QR code (GS ( k) when payload is provided
+  if (ticket.qrPayload) {
+    const qrBytes = Array.from(new TextEncoder().encode(ticket.qrPayload));
+    const storeLen = qrBytes.length + 3;
+    const pL = storeLen & 0xff;
+    const pH = (storeLen >> 8) & 0xff;
+    // Model 2
+    bytes.push(0x1d, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00);
+    // Module size (6)
+    bytes.push(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, 0x06);
+    // Error correction level M (49)
+    bytes.push(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31);
+    // Store data
+    bytes.push(0x1d, 0x28, 0x6b, pL, pH, 0x31, 0x50, 0x30, ...qrBytes);
+    // Print QR
+    bytes.push(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30);
+    bytes.push(0x0a);
+  }
+
   pushText("Espere su llamado en pantalla");
   bytes.push(0x0a, 0x0a, 0x0a, 0x0a);
 

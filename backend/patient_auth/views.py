@@ -587,6 +587,7 @@ class KioskConfirmView(APIView):
             TokenBooking.objects.select_related(
                 "patient",
                 "token",
+                "token__queue",
                 "token__category",
                 "token_slot",
                 "token_slot__resource",
@@ -707,6 +708,8 @@ class KioskConfirmView(APIView):
         return Response(
             {
                 "appointment_id": str(booking.external_id),
+                "token_id": str(token.external_id),
+                "queue_id": str(token.queue.external_id),
                 "token_number": token.number,
                 "token_code": token_code,
                 "delivery": delivery,

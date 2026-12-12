@@ -93,6 +93,8 @@ export interface KioskQrResult {
 
 export interface KioskConfirmResult {
   appointmentId: string;
+  tokenId: string;
+  queueId: string;
   tokenNumber: number;
   tokenCode: string;
   delivery: "print" | "digital";
@@ -553,6 +555,8 @@ const httpApi: ApiClient = {
   async kioskConfirm(appointmentId: string, delivery: "print" | "digital") {
     const res = await httpRequest<{
       appointment_id: string;
+      token_id?: string;
+      queue_id?: string;
       token_number: number;
       token_code: string;
       delivery: "print" | "digital";
@@ -568,6 +572,8 @@ const httpApi: ApiClient = {
     );
     return {
       appointmentId: res.appointment_id,
+      tokenId: res.token_id ?? "",
+      queueId: res.queue_id ?? "",
       tokenNumber: res.token_number,
       tokenCode: res.token_code,
       delivery: res.delivery,
@@ -1072,6 +1078,8 @@ const demoApi: ApiClient = {
   async kioskConfirm(appointmentId: string, delivery: "print" | "digital") {
     return {
       appointmentId,
+      tokenId: `demo-token-${appointmentId}`,
+      queueId: "demo-queue-1",
       tokenNumber: 1,
       tokenCode: "TUR-001",
       delivery,

@@ -4478,6 +4478,10 @@ function KioskCheckIn({
       if (!todayAppt) return;
       const savedBt = loadSavedBtPrinter();
       if (savedBt && isBtPrinterSupported()) {
+        const qrPayload =
+          res.tokenId && res.queueId
+            ? JSON.stringify({ tokenId: res.tokenId, queueId: res.queueId })
+            : todayAppt.id;
         await printEscPosViaBluetoothAsync(savedBt.address, {
           facility: todayAppt.facilityName ?? "Centro de Salud",
           date: longDate(todayAppt.startsAt),
@@ -4485,6 +4489,7 @@ function KioskCheckIn({
           patientName: patient.name,
           practitionerName: todayAppt.practitionerName ?? "Por asignar",
           appointmentCode: todayAppt.id,
+          qrPayload,
         });
         return;
       }
@@ -4602,7 +4607,14 @@ function KioskCheckIn({
                 </div>
                 <div className="ticket-qr">
                   <QRCodeSVG
-                    value={todayAppt.id}
+                    value={
+                      ticket.tokenId && ticket.queueId
+                        ? JSON.stringify({
+                            tokenId: ticket.tokenId,
+                            queueId: ticket.queueId,
+                          })
+                        : todayAppt.id
+                    }
                     size={120}
                     level="M"
                     bgColor="#ffffff"
