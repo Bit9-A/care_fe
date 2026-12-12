@@ -12,6 +12,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from care.emr.models.healthcare_service import HealthcareService
+from care.emr.models.organization import FacilityOrganizationUser
 from care.emr.models.scheduling.booking import TokenBooking
 from care.emr.models.scheduling.schedule import SchedulableResource, Schedule
 from care.emr.models.scheduling.token import Token, TokenCategory, TokenQueue, TokenSubQueue
@@ -77,14 +78,29 @@ def _resource_specialty_name(resource: SchedulableResource | None) -> str:
         qual = (getattr(resource.user, "qualification", "") or "").strip()
         if qual and not _is_generic_label(qual):
             return qual
-    sched_name = (
+    for sched_name in (
         Schedule.objects.filter(resource_id=resource.id, deleted=False)
+        .order_by("-id")
         .values_list("name", flat=True)
-        .first()
-        or ""
-    ).strip()
-    if sched_name and not _is_generic_label(sched_name):
-        return sched_name
+    ):
+        clean = (sched_name or "").strip()
+        if clean and not _is_generic_label(clean):
+            return clean
+    if resource.user_id and resource.facility_id:
+        facility_name = (resource.facility.name or "").strip().lower() if resource.facility else ""
+        org_users = (
+            FacilityOrganizationUser.objects.filter(
+                user_id=resource.user_id,
+                organization__facility_id=resource.facility_id,
+                deleted=False,
+            )
+            .select_related("organization")
+            .order_by("-organization__level_cache", "-id")
+        )
+        for ou in org_users:
+            org_name = (ou.organization.name or "").strip()
+            if org_name and org_name.lower() != facility_name and not _is_generic_label(org_name):
+                return org_name
     return ""
 
 
@@ -124,21 +140,37 @@ def resolve_category_for_resource(
     category = None
     if spec_name:
         shorthand = _specialty_shorthand(spec_name)
-        category = (
-            TokenCategory.objects.filter(
-                facility=facility,
-                resource_type=resource.resource_type,
-                name__iexact=spec_name,
-                deleted=False,
-            ).first()
-            or TokenCategory.objects.filter(
+        category = TokenCategory.objects.filter(
+            facility=facility,
+            resource_type=resource.resource_type,
+            name__iexact=spec_name,
+            deleted=False,
+        ).first()
+        if category is None:
+            # Avoid reusing another specialty's shorthand if it already belongs to a different name
+            shorthand_conflict = TokenCategory.objects.filter(
                 facility=facility,
                 resource_type=resource.resource_type,
                 shorthand__iexact=shorthand,
                 deleted=False,
-            ).first()
-        )
-        if category is None:
+            ).exists()
+            if shorthand_conflict:
+                normalized = unicodedata.normalize("NFKD", spec_name)
+                ascii_letters = "".join(
+                    ch
+                    for ch in "".join(c for c in normalized if not unicodedata.combining(c)).upper()
+                    if ch.isalpha()
+                )
+                for ch in ascii_letters[3:]:
+                    candidate = f"{shorthand[:2]}{ch}"
+                    if not TokenCategory.objects.filter(
+                        facility=facility,
+                        resource_type=resource.resource_type,
+                        shorthand__iexact=candidate,
+                        deleted=False,
+                    ).exists():
+                        shorthand = candidate
+                        break
             category = TokenCategory.objects.create(
                 facility=facility,
                 resource_type=resource.resource_type,
@@ -153,16 +185,21 @@ def resolve_category_for_resource(
                 resource_type=resource.resource_type,
                 deleted=False,
             )
-            .order_by("-default", "id")
+            .filter(
+                Q(shorthand__iexact=default_shorthand)
+                | Q(shorthand__in=["GEN", "CON", "TUR"])
+                | Q(name__iregex=r"^(general|consulta|consulta general)$")
+            )
+            .order_by("id")
             .first()
         )
     if category is None:
         category = TokenCategory.objects.create(
             facility=facility,
             resource_type=resource.resource_type,
-            name="General",
+            name="Consulta General",
             shorthand=default_shorthand,
-            default=True,
+            default=False,
         )
     return category
 
@@ -763,7 +800,7 @@ def _build_specialty_descriptors(screen: TvScreen, local_today) -> list[_Special
 
     grouped: dict[str, _SpecialtyDescriptor] = {}
     for res in resources_qs.order_by("id"):
-        key, name, room, hs_id = _resource_display_label(res)
+        key, name, room, hs_id = _resource_display_label(res, local_today=local_today)
         if key in grouped:
             grouped[key].resource_ids.append(res.id)
         else:
