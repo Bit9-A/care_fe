@@ -18,8 +18,12 @@ if [ ! -f "$DIST/index.html" ]; then
   exit 1
 fi
 
-mkdir -p "$UPDATES"
-rm -f "$UPDATES/bundle.zip"
+if ! mkdir -p "$UPDATES" 2>/dev/null || ! rm -f "$UPDATES/bundle.zip" 2>/dev/null; then
+  echo "  ✗ sin permiso para escribir en $UPDATES"
+  echo "    dueño actual: $(ls -ld "$UPDATES" 2>/dev/null | awk '{print $3":"$4}')"
+  echo "    corregí con: sudo chown -R \$(id -u):\$(id -g) \"\$(git rev-parse --show-toplevel)\""
+  exit 1
+fi
 
 if command -v zip >/dev/null 2>&1; then
   (cd "$DIST" && zip -qr "$UPDATES/bundle.zip" .)
