@@ -53,6 +53,14 @@ release_roles_lock() {
     2>/dev/null | tail -n 1 | tr -d '\r'
 }
 
+# celery corre `sync_permissions_roles` al arrancar (scripts/celery-dev.sh) y
+# toma el mismo lock que el seed: se lo detiene mientras se cargan los datos.
+start_celery() {
+  docker compose start celery >/dev/null 2>&1 || true
+}
+trap start_celery EXIT
+docker compose stop celery >/dev/null 2>&1 || true
+
 for intento in 1 2 3; do
   echo "  lock de roles: $(release_roles_lock)"
   if docker compose exec -T backend python manage.py load_fixtures --path care/fixtures/scripts/spns_seed.py; then
