@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 import ParticleField from "./components/ParticleField";
@@ -3391,14 +3398,31 @@ function Book({
     });
   }, [facilities, agendaIds, userCoords, sortNearest]);
 
+  // La consulta diferida evita que cada tecla bloquee el render de la lista
+  // mientras el usuario escribe (el valor llega igual, sin saltos).
+  const deferredFacilityQuery = useDeferredValue(facilityQuery);
+
+  // Texto normalizado por centro, calculado una vez por cambio de lista: el
+  // filtrado por tecla queda en un includes() plano.
+  const facilityIndex = useMemo(
+    () =>
+      facilitiesWithMeta.map((item) => ({
+        item,
+        haystack: normalizeText(`${item.name} ${item.address}`),
+      })),
+    [facilitiesWithMeta],
+  );
+
   const filteredFacilities = useMemo(() => {
-    const needle = normalizeText(facilityQuery.trim());
-    return facilitiesWithMeta.filter((item) => {
-      if (onlyAgenda && !agendaIds.has(item.id)) return false;
-      if (!needle) return true;
-      return normalizeText(`${item.name} ${item.address}`).includes(needle);
-    });
-  }, [facilitiesWithMeta, facilityQuery, onlyAgenda, agendaIds]);
+    const needle = normalizeText(deferredFacilityQuery.trim());
+    return facilityIndex
+      .filter((entry) => {
+        if (onlyAgenda && !agendaIds.has(entry.item.id)) return false;
+        if (!needle) return true;
+        return entry.haystack.includes(needle);
+      })
+      .map((entry) => entry.item);
+  }, [facilityIndex, deferredFacilityQuery, onlyAgenda, agendaIds]);
 
   useEffect(() => {
     let active = true;
