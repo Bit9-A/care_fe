@@ -1,6 +1,6 @@
+import { useUnsavedChangesPrompt } from "@/hooks/useUnsavedChangesPrompt";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { navigate, useQueryParams } from "raviger";
-import { useUnsavedChangesPrompt } from "@/hooks/useUnsavedChangesPrompt";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -704,6 +704,10 @@ export function QuestionnaireForm({
   };
 
   const hasErrors = questionnaireForms.some((form) => form.errors.length > 0);
+  const errorCount = questionnaireForms.reduce(
+    (total, form) => total + form.errors.length,
+    0,
+  );
 
   const handleSaveDraft = () => {
     const draftQuestionnaire = questionnaireForms[0];
@@ -1128,6 +1132,14 @@ export function QuestionnaireForm({
             {/* Submit and Cancel Buttons */}
             {questionnaireForms.length > 0 && (
               <div className="flex justify-end gap-4 mx-4 mt-4 max-w-4xl">
+                {hasErrors && (
+                  <p
+                    className="mr-auto self-center text-base font-medium text-red-600"
+                    role="status"
+                  >
+                    {t("fix_highlighted_fields", { count: errorCount })}
+                  </p>
+                )}
                 <BackButton variant="outline" disabled={isPending}>
                   {t("cancel")}
                 </BackButton>

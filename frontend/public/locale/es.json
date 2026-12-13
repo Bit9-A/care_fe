@@ -1985,7 +1985,7 @@
   "duplicate_patient_record_rejection": "Confirmo que el paciente que quiero crear no está en la lista.",
   "duration_input_placeholder": "Escriba, p. ej., 5 días, 2 semanas",
   "duration_period_title": "Fechas fijas",
-  "duration_placeholder": "p. ej., 5 días",
+  "duration_placeholder": "por ejemplo, 7 días",
   "duration_range_help": "Entre {{low}} y {{high}} {{unit}}",
   "duration_range_title": "Rango de días",
   "duration_set_period": "Establecer fechas fijas de inicio y fin",
@@ -2545,8 +2545,8 @@
   "forms": "Formularios",
   "found_patient_with_this_one": "Se encontró <strong>{{count}} paciente</strong> con este {{identifier}}.",
   "found_patient_with_this_other": "Se encontraron <strong>{{count}} pacientes</strong> con este {{identifier}}.",
-  "frequency_input_placeholder": "Escriba p. ej. 1-0-1, SOS, Q6H",
-  "frequency_placeholder": "p. ej. 1-0-1",
+  "frequency_input_placeholder": "Escriba la frecuencia: cada 8 horas, 2 veces al día…",
+  "frequency_placeholder": "por ejemplo, cada 8 horas",
   "from": "de",
   "from_package": "Del paquete",
   "from_user": "del usuario",
@@ -7295,5 +7295,7 @@
   "sigmed_app_movil_qr_title": "Escanea desde tu teléfono",
   "sigmed_app_movil_qr_desc": "Si estás en una computadora, apunta la cámara de tu Android al código QR para descargar el APK directamente.",
   "sigmed_app_movil_footer_left": "SPNS Táchira · Sistema Público Nacional de Salud",
-  "sigmed_app_movil_footer_right": "SIGMED APP MÓVIL · Versión Android"
+  "sigmed_app_movil_footer_right": "SIGMED APP MÓVIL · Versión Android",
+  "add_dosage": "Agregar otra dosis",
+  "fix_highlighted_fields": "Faltan {{count}} datos obligatorios. Revise los campos marcados en rojo."
 }

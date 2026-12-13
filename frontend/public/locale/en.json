@@ -2161,7 +2161,7 @@
   "duration": "Duration",
   "duration_input_placeholder": "Type eg. 5 days, 2 weeks",
   "duration_period_title": "Fixed dates",
-  "duration_placeholder": "eg. 5 days",
+  "duration_placeholder": "e.g. 7 days",
   "duration_range_help": "Between {{low}} and {{high}} {{unit}}",
   "duration_range_title": "Range of days",
   "duration_set_period": "Set fixed start & end dates",
@@ -2858,8 +2858,8 @@
   "found_patient_with_this_one": "Found <strong>{{count}} patient</strong> with this {{identifier}}.",
   "found_patient_with_this_other": "Found <strong>{{count}} patients</strong> with this {{identifier}}.",
   "frequency": "Frequency",
-  "frequency_input_placeholder": "Type eg. 1-0-1, SOS, Q6H",
-  "frequency_placeholder": "eg. 1-0-1",
+  "frequency_input_placeholder": "Type the frequency: every 8 hours, twice a day…",
+  "frequency_placeholder": "e.g. every 8 hours",
   "from": "from",
   "from_label": "From",
   "from_package": "From Package",
@@ -7311,5 +7311,7 @@
   "your_request_order_list": "Your Request Order List",
   "zoom_in": "Zoom In",
   "zoom_out": "Zoom Out",
-  "℞": "℞"
+  "℞": "℞",
+  "add_dosage": "Add another dose",
+  "fix_highlighted_fields": "{{count}} required fields are missing. Check the fields marked in red."
 }

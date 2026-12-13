@@ -237,7 +237,7 @@ export function DurationInput({
       onFocus={() => inputRef.current?.select()}
       contentClassName="w-72"
       className={cn(
-        "h-9 text-sm",
+        "h-11 text-base",
         BoundIcon && "pl-9",
         hasError && "border-red-500",
         className,
@@ -332,7 +332,7 @@ export function DurationInput({
                 aria-label={t("start")}
                 value={rLow}
                 onChange={(e) => setRLow(e.target.value.replace(/\D/g, ""))}
-                className="h-9 w-12 text-center text-sm"
+                className="h-11 w-14 text-center text-base"
               />
               <span className="text-muted-foreground">–</span>
               <Input
@@ -341,13 +341,13 @@ export function DurationInput({
                 aria-label={t("end")}
                 value={rHigh}
                 onChange={(e) => setRHigh(e.target.value.replace(/\D/g, ""))}
-                className="h-9 w-12 text-center text-sm"
+                className="h-11 w-14 text-center text-base"
               />
               <Select
                 value={rUnit}
                 onValueChange={(u: RangeUnit) => setRUnit(u)}
               >
-                <SelectTrigger className="h-9 flex-1 text-sm">
+                <SelectTrigger className="h-11 flex-1 text-base">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

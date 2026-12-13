@@ -112,7 +112,7 @@ export function ComboboxQuantityInput({
         disabled={disabled}
         autoFocus={autoFocus}
         onKeyDown={handleKeyDown}
-        className={cn("text-base sm:text-sm", selectedUnit && "pr-16")}
+        className={cn("h-11 text-base", selectedUnit && "pr-16")}
         contentClassName="w-auto min-w-0"
         endAdornment={
           selectedUnit && (

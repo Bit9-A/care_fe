@@ -416,6 +416,9 @@ export function MedicationRequestQuestion({
     null,
   );
   const [showAdvancedFields, setShowAdvancedFields] = useState(false);
+  // En el cajón (móvil/tablet) los campos avanzados arrancan ocultos: mostrar
+  // los 12 de una vez es un muro para quien recién empieza.
+  const [sheetAdvancedFields, setSheetAdvancedFields] = useState(false);
   const desktopLayout = useBreakpoints({ lg: true, default: false });
 
   // Derive prescription note from new medications (those without an ID)
@@ -605,6 +608,7 @@ export function MedicationRequestQuestion({
     if (desktopLayout) {
       addNewMedication(initialDetails);
     } else {
+      setSheetAdvancedFields(false);
       setNewMedicationInSheet(initialDetails);
     }
   };
@@ -638,6 +642,7 @@ export function MedicationRequestQuestion({
     if (desktopLayout) {
       addNewMedication(initialDetails);
     } else {
+      setSheetAdvancedFields(false);
       setNewMedicationInSheet(initialDetails);
     }
   };
@@ -870,6 +875,17 @@ export function MedicationRequestQuestion({
 
   const newMedicationSheetContent = (
     <div className="space-y-3">
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11 w-full justify-between text-base"
+        onClick={() => setSheetAdvancedFields((value) => !value)}
+      >
+        {sheetAdvancedFields
+          ? t("hide_advanced_fields")
+          : t("show_advanced_fields")}
+        <ChevronsUpDown className="size-4" />
+      </Button>
       {newMedicationInSheet && (
         <MedicationRequestGridRow
           medication={newMedicationInSheet}
@@ -887,7 +903,7 @@ export function MedicationRequestQuestion({
           questionId={questionnaireResponse.question_id}
           errors={errors}
           facilityId={facilityId}
-          showAdvancedFields={true}
+          showAdvancedFields={sheetAdvancedFields}
         />
       )}
     </div>
@@ -1169,7 +1185,7 @@ export function MedicationRequestQuestion({
               {/* Header - Only show on desktop */}
               <div
                 className={cn(
-                  "hidden lg:grid bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500",
+                  "hidden lg:grid bg-gray-50 border-b border-gray-200 text-sm font-semibold text-gray-700",
                   showAdvancedFields
                     ? "grid-cols-[280px_220px_180px_200px_40px_300px_180px_250px_180px_160px_220px_280px_180px_48px]"
                     : "grid-cols-[280px_220px_180px_200px_40px_180px_48px]",
@@ -1315,7 +1331,7 @@ export function MedicationRequestQuestion({
                                             handleRemoveMedication(index);
                                           }}
                                           disabled={isInactive || disabled}
-                                          className="size-10 p-4 border border-gray-400 bg-white shadow text-destructive"
+                                          className="size-11 p-3 border border-gray-400 bg-white shadow text-destructive"
                                           aria-label={t("remove_medication")}
                                         >
                                           <MinusCircledIcon className="size-5" />
@@ -1723,17 +1739,19 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
           {!isReadOnly && (
             <button
               type="button"
-              className="text-[10px] text-gray-400 hover:text-primary-600 transition-colors self-end mt-0.5"
+              className="flex size-11 items-center justify-center self-end rounded-md text-gray-600 transition-colors hover:bg-gray-200 hover:text-primary-700"
               onClick={handleAddDosageInstruction}
+              aria-label={t("add_dosage")}
+              title={t("add_dosage")}
             >
-              <PlusIcon className="size-3" />
+              <PlusIcon className="size-5" />
             </button>
           )}
         </div>
       )}
       {/* Dosage */}
       <div className="p-1 lg:py-1 lg:border-r border-gray-200 overflow-hidden">
-        <Label className="mb-1.5 block text-sm lg:hidden">
+        <Label className="mb-1.5 block text-base lg:hidden">
           {t("dosage")}
           <span className="text-red-500 ml-0.5">*</span>
         </Label>
@@ -1753,7 +1771,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                       value={formatDoseRange(di.dose_and_rate.dose_range)}
                       onClick={() => setShowDosageDialog(dIdx)}
                       className={cn(
-                        "h-9 text-sm cursor-pointer",
+                        "h-11 text-base cursor-pointer",
                         hasError(fieldKey) && "border-red-500",
                       )}
                       disabled={disabled || isReadOnly}
@@ -1794,21 +1812,24 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                   <div className="flex items-end">
                     <button
                       type="button"
-                      className="size-3 rounded-full hover:bg-transparent text-gray-500"
+                      className="flex size-11 items-center justify-center rounded-md text-gray-600 transition-colors hover:bg-gray-200 hover:text-primary-700"
                       onClick={() => handleDoseRangeClick(dIdx)}
                       disabled={disabled || isReadOnly}
+                      aria-label={t("taper_titrate_dosage")}
+                      title={t("taper_titrate_dosage")}
                     >
-                      <Pipette className="size-3" />
+                      <Pipette className="size-5" />
                     </button>
                   </div>
                   {isMultiple && !isReadOnly && (
                     <button
                       type="button"
-                      className="shrink-0 text-gray-500 hover:text-red-500 transition-colors ml-1"
+                      className="ml-1 flex size-11 shrink-0 items-center justify-center rounded-md text-gray-600 transition-colors hover:bg-red-50 hover:text-red-600"
                       onClick={() => handleRemoveDosageInstruction(dIdx)}
+                      aria-label={t("remove_dosage_step")}
                       title={t("remove_dosage_step")}
                     >
-                      <Trash2 className="size-3" />
+                      <Trash2 className="size-5" />
                     </button>
                   )}
                 </div>
@@ -1859,7 +1880,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
       </div>
       {/* Frequency */}
       <div className="lg:px-2 lg:py-1 p-1 lg:border-r border-gray-200 overflow-hidden">
-        <Label className="mb-1.5 block text-sm lg:hidden">
+        <Label className="mb-1.5 block text-base lg:hidden">
           {t("frequency")}
           <span className="text-red-500 ml-0.5">*</span>
         </Label>
@@ -1890,7 +1911,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
       </div>
       {/* Duration */}
       <div className="lg:px-2 p-1 lg:py-1 lg:border-r border-gray-200 overflow-hidden">
-        <Label className="mb-1.5 block text-sm lg:hidden">
+        <Label className="mb-1.5 block text-base lg:hidden">
           {t("duration")}
         </Label>
         {medication.dosage_instruction.map((di, dIdx) => {
@@ -2091,7 +2112,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
               }
               disabled={disabled || isReadOnly}
             >
-              <SelectTrigger className="h-9 text-sm capitalize">
+              <SelectTrigger className="h-11 text-base capitalize">
                 <SelectValue
                   className="capitalize"
                   placeholder={t("select_intent")}
@@ -2152,13 +2173,13 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
       )}
       {/* Notes - Always visible on desktop, at the end before remove button */}
       <div className="lg:px-2 lg:py-1 p-1 lg:border-r border-gray-200 overflow-hidden">
-        <Label className="mb-1.5 block text-sm lg:hidden">{t("note")}</Label>
+        <Label className="mb-1.5 block text-base lg:hidden">{t("note")}</Label>
         <Input
           value={medication.note || ""}
           onChange={(e) => onUpdate?.({ note: e.target.value })}
           placeholder={t("additional_notes")}
           disabled={disabled}
-          className="h-9 text-base sm:text-sm"
+          className="h-11 text-base"
         />
       </div>
 
@@ -2293,7 +2314,7 @@ const MedicationRequestGridRow: React.FC<MedicationRequestGridRowProps> = ({
                   }
                   disabled={disabled || isReadOnly}
                 >
-                  <SelectTrigger className="h-9 text-sm capitalize">
+                  <SelectTrigger className="h-11 text-base capitalize">
                     <SelectValue
                       className="capitalize"
                       placeholder={t("select_intent")}
