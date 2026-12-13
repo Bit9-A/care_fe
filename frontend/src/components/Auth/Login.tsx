@@ -820,7 +820,7 @@ const Login = (props: LoginProps) => {
                                       Correo electrónico
                                     </Label>
                                   </div>
-                                  <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-3 gap-2">
+                                  <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 transition-all h-10 px-3 gap-2 focus-within:border-[#3a9bd0] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(58,155,208,0.12)]">
                                     <Mail className="size-4 text-slate-400 shrink-0" />
                                     <input
                                       id="patient-email"
@@ -842,7 +842,7 @@ const Login = (props: LoginProps) => {
                                         setOtpError("");
                                         setOtpValidationError("");
                                       }}
-                                      className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+                                      className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 border-0 ring-0 shadow-none focus:ring-0 focus:border-0 focus:outline-none focus-visible:ring-0 focus-visible:outline-none disabled:opacity-60"
                                     />
                                   </div>
                                 </div>
@@ -860,7 +860,7 @@ const Login = (props: LoginProps) => {
                                     >
                                       Contraseña
                                     </Label>
-                                    <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#3a9bd0] focus-within:bg-white transition-colors h-10 px-3 gap-2">
+                                    <div className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 transition-all h-10 px-3 gap-2 focus-within:border-[#3a9bd0] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(58,155,208,0.12)]">
                                       <Lock className="size-4 text-slate-400 shrink-0" />
                                       <input
                                         id="patient-password"
@@ -882,7 +882,7 @@ const Login = (props: LoginProps) => {
                                           setPatientPassword(e.target.value);
                                           setOtpError("");
                                         }}
-                                        className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                                        className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 border-0 ring-0 shadow-none focus:ring-0 focus:border-0 focus:outline-none focus-visible:ring-0 focus-visible:outline-none"
                                       />
                                       <button
                                         type="button"
