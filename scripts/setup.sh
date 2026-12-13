@@ -82,7 +82,14 @@ if [ "$WITH_MOBILE" = true ]; then
   bash "$ROOT_DIR/scripts/ota-pack.sh" tv "$ROOT_DIR/tv/dist"
 
   echo "==> 8. Compilando el Frontend Web (publica los bundles OTA)..."
-  docker compose exec -T frontend npm run build
+  # Se compila en un contenedor efímero: el servicio de desarrollo puede estar
+  # reiniciándose (por ejemplo si el volumen de node_modules quedó viejo) y
+  # `exec` fallaría con "Container ... is restarting".
+  docker compose run --rm --no-deps frontend bash -lc '
+    if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+      npm install --ignore-scripts --no-audit --no-fund && npm run postinstall
+    fi
+    npm run build' 
 
   echo "==> 9. Reiniciando backend y celery para aplicar cambios..."
   docker compose restart backend celery
