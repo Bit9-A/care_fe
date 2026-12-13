@@ -224,6 +224,9 @@ interface MedicationRequestQuestionProps {
   question: Question;
 }
 
+/** El médico conserva entre sesiones si prefiere la tabla completa. */
+const ADVANCED_MODE_STORAGE_KEY = "spns_prescriptions_advanced_mode";
+
 const MEDICATION_REQUEST_FIELDS = {
   DOSAGE: {
     key: "dosage_instruction.dose",
@@ -435,7 +438,23 @@ export function MedicationRequestQuestion({
   );
   const [showAdvancedFields, setShowAdvancedFields] = useState(false);
   // Modo simple: tarjetas + asistente de 3 pasos. "Avanzado" devuelve la tabla.
-  const [advancedMode, setAdvancedMode] = useState(false);
+  const [advancedMode, setAdvancedMode] = useState(() => {
+    try {
+      return window.localStorage.getItem(ADVANCED_MODE_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        ADVANCED_MODE_STORAGE_KEY,
+        String(advancedMode),
+      );
+    } catch {
+      // Sin almacenamiento disponible: la preferencia dura la sesión.
+    }
+  }, [advancedMode]);
   const [wizard, setWizard] = useState<{
     open: boolean;
     index: number | null;

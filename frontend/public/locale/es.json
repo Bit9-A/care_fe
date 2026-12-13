@@ -7332,5 +7332,6 @@
   "prescription_recent": "Usados recientemente",
   "prescription_use_last_one": "Usar la última receta ({{count}} medicamento)",
   "prescription_use_last_other": "Usar la última receta ({{count}} medicamentos)",
-  "prescription_or_search": "o busque otro medicamento"
+  "prescription_or_search": "o busque otro medicamento",
+  "prescription_step_announce": "Paso {{step}} de 3: {{title}}"
 }

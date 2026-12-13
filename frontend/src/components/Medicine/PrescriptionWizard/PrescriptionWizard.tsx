@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, History } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
@@ -90,6 +90,7 @@ export function PrescriptionWizard({
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>(1);
   const [draft, setDraft] = useState<MedicationRequestCreate | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -101,6 +102,13 @@ export function PrescriptionWizard({
     setDraft(null);
     setStep(1);
   }, [open, initialMedication]);
+
+  // Al cambiar de paso el foco vuelve al título: el lector de pantalla anuncia
+  // el paso nuevo en vez de quedarse en el botón apretado.
+  useEffect(() => {
+    if (!open) return;
+    headingRef.current?.focus();
+  }, [step, open]);
 
   const instruction: MedicationRequestDosageInstruction = draft
     ?.dosage_instruction?.[0] ?? { as_needed_boolean: false };
@@ -164,7 +172,11 @@ export function PrescriptionWizard({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[92vh] flex-col gap-0 p-0 sm:max-w-2xl">
         <div className="space-y-3 border-b border-gray-200 px-6 py-4">
-          <DialogTitle className="pr-8 text-xl">
+          <DialogTitle
+            ref={headingRef}
+            tabIndex={-1}
+            className="pr-8 text-xl focus:outline-hidden"
+          >
             {initialMedication
               ? t("prescription_edit_medication")
               : t("prescription_add_medication")}
@@ -198,6 +210,13 @@ export function PrescriptionWizard({
 
           <p className="text-sm font-medium text-gray-700 sm:hidden">
             {t("prescription_step_counter", { step })} · {stepTitle[step]}
+          </p>
+
+          <p className="sr-only" aria-live="polite">
+            {t("prescription_step_announce", {
+              step,
+              title: stepTitle[step],
+            })}
           </p>
         </div>
 
@@ -280,8 +299,15 @@ export function PrescriptionWizard({
                 {displayMedicationName(draft)}
               </p>
 
-              <section className="space-y-2">
-                <Label className="text-base font-semibold">
+              <section
+                role="group"
+                aria-labelledby="wizard-dose-label"
+                className="space-y-2"
+              >
+                <Label
+                  id="wizard-dose-label"
+                  className="text-base font-semibold"
+                >
                   {t("prescription_how_much")}
                 </Label>
                 <div className="flex flex-wrap gap-2">
@@ -325,8 +351,15 @@ export function PrescriptionWizard({
                 </div>
               </section>
 
-              <section className="space-y-2">
-                <Label className="text-base font-semibold">
+              <section
+                role="group"
+                aria-labelledby="wizard-frequency-label"
+                className="space-y-2"
+              >
+                <Label
+                  id="wizard-frequency-label"
+                  className="text-base font-semibold"
+                >
                   {t("prescription_how_often")}
                 </Label>
                 <div className="flex flex-wrap gap-2">
@@ -344,8 +377,15 @@ export function PrescriptionWizard({
                 </div>
               </section>
 
-              <section className="space-y-2">
-                <Label className="text-base font-semibold">
+              <section
+                role="group"
+                aria-labelledby="wizard-duration-label"
+                className="space-y-2"
+              >
+                <Label
+                  id="wizard-duration-label"
+                  className="text-base font-semibold"
+                >
                   {t("prescription_for_how_long")}
                 </Label>
                 <div className="flex flex-wrap gap-2">
