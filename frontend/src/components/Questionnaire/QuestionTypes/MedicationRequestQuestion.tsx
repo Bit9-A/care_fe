@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useQueryParams } from "raviger";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -383,6 +383,21 @@ export function MedicationRequestQuestion({
     enabled: !isPreview && !!prescriptionId,
   });
 
+  // Historial reciente del paciente: alimenta "Usados recientemente" y
+  // "Usar la última receta" en el paso 1 del asistente.
+  const { data: recentMedicationsData } = useQuery({
+    queryKey: ["recent_medications", patientId, facilityId],
+    queryFn: query(medicationRequestApi.list, {
+      pathParams: { patientId },
+      queryParams: {
+        facility: facilityId,
+        ordering: "-modified_date",
+        limit: 40,
+      },
+    }),
+    enabled: !isPreview && !!facilityId && !!patientId,
+  });
+
   const { data: prescription } = useQuery({
     queryKey: ["prescription", patientId, prescriptionId],
     queryFn: query(prescriptionApi.get, {
@@ -745,6 +760,44 @@ export function MedicationRequestQuestion({
     setExpandedMedicationIndex(medications.length);
   };
 
+  const recentMedications = useMemo(() => {
+    const seen = new Set<string>();
+    const unique: MedicationRequestRead[] = [];
+    for (const item of recentMedicationsData?.results ?? []) {
+      if (item.status === "entered_in_error") continue;
+      const key =
+        item.requested_product?.id ??
+        item.medication?.code ??
+        item.medication?.display;
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      unique.push(item);
+      if (unique.length >= 6) break;
+    }
+    return unique;
+  }, [recentMedicationsData]);
+
+  const lastPrescription = useMemo(() => {
+    const results = recentMedicationsData?.results ?? [];
+    const prescriptionKey = results.find((item) => item.prescription)
+      ?.prescription?.id;
+    if (!prescriptionKey) return [];
+    const seen = new Set<string>();
+    const meds: MedicationRequestRead[] = [];
+    for (const item of results) {
+      if (item.prescription?.id !== prescriptionKey) continue;
+      if (item.status === "entered_in_error") continue;
+      const key =
+        item.requested_product?.id ??
+        item.medication?.code ??
+        item.medication?.display;
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      meds.push(item);
+    }
+    return meds.length > 1 ? meds : [];
+  }, [recentMedicationsData]);
+
   const handleRemoveMedication = (index: number) => {
     setMedicationToDelete(index);
   };
@@ -1024,6 +1077,14 @@ export function MedicationRequestQuestion({
             setWizard((current) => ({ ...current, open }))
           }
           currentUser={currentUser}
+          recentMedications={recentMedications}
+          lastPrescription={lastPrescription}
+          onUseRecent={(medication) =>
+            handleAddHistoricalMedications([medication])
+          }
+          onUseLastPrescription={() =>
+            handleAddHistoricalMedications(lastPrescription)
+          }
           initialMedication={
             wizard.index !== null ? (medications[wizard.index] ?? null) : null
           }

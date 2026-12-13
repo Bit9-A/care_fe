@@ -7344,5 +7344,9 @@
   "prescription_advanced_mode": "Advanced mode",
   "prescription_simple_mode": "Back to simple mode",
   "prescription_empty": "No medications in this prescription yet.",
-  "prescription_step_counter": "Step {{step}} of 3"
+  "prescription_step_counter": "Step {{step}} of 3",
+  "prescription_recent": "Recently used",
+  "prescription_use_last_one": "Use the last prescription ({{count}} medication)",
+  "prescription_use_last_other": "Use the last prescription ({{count}} medications)",
+  "prescription_or_search": "or search for another medication"
 }

@@ -1,4 +1,4 @@
-import { Check, ChevronLeft } from "lucide-react";
+import { Check, ChevronLeft, History } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,6 +17,7 @@ import { Code } from "@/types/base/code/code";
 import {
   MedicationRequestCreate,
   MedicationRequestDosageInstruction,
+  MedicationRequestRead,
   parseMedicationStringToRequest,
 } from "@/types/emr/medicationRequest/medicationRequest";
 import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
@@ -43,6 +44,11 @@ interface PrescriptionWizardProps {
   /** Medicamento a editar; sin él el asistente arranca en la búsqueda. */
   initialMedication?: MedicationRequestCreate | null;
   onConfirm: (medication: MedicationRequestCreate) => void;
+  /** Últimos medicamentos del paciente, para repetir en un toque. */
+  recentMedications?: MedicationRequestRead[];
+  lastPrescription?: MedicationRequestRead[];
+  onUseRecent?: (medication: MedicationRequestRead) => void;
+  onUseLastPrescription?: () => void;
 }
 
 function Chip({
@@ -76,6 +82,10 @@ export function PrescriptionWizard({
   currentUser,
   initialMedication,
   onConfirm,
+  recentMedications = [],
+  lastPrescription = [],
+  onUseRecent,
+  onUseLastPrescription,
 }: PrescriptionWizardProps) {
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>(1);
@@ -193,7 +203,60 @@ export function PrescriptionWizard({
 
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {step === 1 && (
-            <div className="space-y-3">
+            <div className="space-y-4">
+              {lastPrescription.length > 1 && onUseLastPrescription && (
+                <Button
+                  type="button"
+                  className="h-auto min-h-12 w-full justify-start gap-2 whitespace-normal py-3 text-left text-base"
+                  onClick={() => {
+                    onUseLastPrescription();
+                    onOpenChange(false);
+                  }}
+                >
+                  <History className="size-5" />
+                  {t("prescription_use_last", {
+                    count: lastPrescription.length,
+                  })}
+                </Button>
+              )}
+
+              {recentMedications.length > 0 && onUseRecent && (
+                <div className="space-y-2">
+                  <p className="text-base font-semibold text-gray-900">
+                    {t("prescription_recent")}
+                  </p>
+                  <ul className="space-y-2">
+                    {recentMedications.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className="w-full rounded-lg border border-gray-200 p-3 text-left transition-colors hover:border-primary-400 hover:bg-primary-50"
+                          onClick={() => {
+                            onUseRecent(item);
+                            onOpenChange(false);
+                          }}
+                        >
+                          <span className="block text-base font-medium text-gray-900">
+                            {displayMedicationName(item)}
+                          </span>
+                          <span className="block text-sm text-gray-600">
+                            {describeSchedule(item.dosage_instruction?.[0], t)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-gray-200" />
+                <span className="text-sm text-gray-500">
+                  {t("prescription_or_search")}
+                </span>
+                <span className="h-px flex-1 bg-gray-200" />
+              </div>
+
               <p className="text-base text-gray-700">
                 {t("prescription_search_hint")}
               </p>
