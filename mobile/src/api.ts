@@ -249,24 +249,63 @@ function getConfirmedMap(): Record<string, string> {
   }
 }
 
+function cleanUserMessage(raw: string): string | null {
+  const text = raw
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return null;
+  // Descarta volcados técnicos (HTML de Django, trazas, SQL) que no debe ver
+  // un paciente frente al tótem.
+  if (
+    /page not found|using the urlconf|request method|traceback|exception|django|sql|debug|status code|not found/i.test(
+      text,
+    )
+  ) {
+    return null;
+  }
+  if (/error de servidor|error \d{3}/i.test(text)) return null;
+  return text.length > 160 ? null : text;
+}
+
+function friendlyByStatus(status: number): string {
+  if (status === 400) return "Los datos ingresados no son válidos. Revíselos e intente de nuevo.";
+  if (status === 401) return "Su sesión expiró. Vuelva a iniciar sesión.";
+  if (status === 403) return "No tiene permiso para esta acción.";
+  if (status === 404) return "No encontramos la información solicitada. Consulte en recepción.";
+  if (status === 409) return "Esa acción ya fue realizada.";
+  if (status === 429) return "Demasiados intentos seguidos. Espere un momento e intente de nuevo.";
+  if (status >= 500) return "El sistema no está disponible en este momento. Intente de nuevo en unos minutos.";
+  return "No pudimos completar la solicitud. Intente de nuevo.";
+}
+
 function extractErrorMessage(payload: unknown, status: number): string {
-  if (!payload || typeof payload !== "object") {
-    return `Error de servidor (${status})`;
-  }
+  const fallback = friendlyByStatus(status);
+  if (!payload || typeof payload !== "object") return fallback;
+
   const data = payload as Record<string, unknown>;
-  if (typeof data.detail === "string") return data.detail;
-  if (typeof data.message === "string") return data.message;
-  if (typeof data.error === "string") return data.error;
-  if (Array.isArray(data.errors) && data.errors.length > 0) {
-    const first = data.errors[0] as Record<string, unknown>;
-    if (typeof first?.msg === "string") return first.msg;
-    if (typeof first?.detail === "string") return first.detail;
+  const candidates: unknown[] = [
+    data.detail,
+    data.message,
+    data.error,
+    Array.isArray(data.errors) ? (data.errors[0] as Record<string, unknown>)?.msg : null,
+    Array.isArray(data.errors) ? (data.errors[0] as Record<string, unknown>)?.detail : null,
+    ...Object.values(data),
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate === "string") {
+      const cleaned = cleanUserMessage(candidate);
+      if (cleaned) return cleaned;
+      continue;
+    }
+    if (Array.isArray(candidate) && typeof candidate[0] === "string") {
+      const cleaned = cleanUserMessage(candidate[0]);
+      if (cleaned) return cleaned;
+    }
   }
-  for (const value of Object.values(data)) {
-    if (typeof value === "string") return value;
-    if (Array.isArray(value) && typeof value[0] === "string") return value[0];
-  }
-  return `Error de servidor (${status})`;
+
+  return fallback;
 }
 
 async function httpRequest<T>(
@@ -294,7 +333,7 @@ async function httpRequest<T>(
     });
   } catch {
     throw new Error(
-      `No se pudo conectar con el servidor (${baseUrl}). Verifique la red o la configuración .env.`,
+      "No pudimos conectar con el servidor. Revise su conexión a internet e intente de nuevo.",
     );
   }
 
