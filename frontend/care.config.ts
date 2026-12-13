@@ -135,6 +135,16 @@ const careConfig = {
     .map((tab: string) => tab.trim())
     .filter(Boolean),
 
+  /**
+   * Receta guiada: asistente de 3 pasos (medicamento → pauta → confirmar) y
+   * tarjetas en vez de la tabla de columnas. Se puede volver a la tabla desde
+   * "Modo avanzado". REACT_SIMPLIFIED_PRESCRIPTIONS=false lo desactiva.
+   */
+  simplifiedPrescriptions: booleanFromString(
+    env.REACT_SIMPLIFIED_PRESCRIPTIONS,
+    true,
+  ),
+
   appointments: {
     /**
      * Relative number of days to show in the appointments page by default.

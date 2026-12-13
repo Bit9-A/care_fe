@@ -59,6 +59,8 @@ import { DosageFrequencyInput } from "@/components/Medicine/DosageFrequencyInput
 import { DosageInstructionList } from "@/components/Medicine/DosageInstructionList";
 import { DurationInput } from "@/components/Medicine/DurationInput";
 import InstructionsPopover from "@/components/Medicine/InstructionsPopover";
+import { MedicationSummaryCard } from "@/components/Medicine/PrescriptionWizard/MedicationSummaryCard";
+import { PrescriptionWizard } from "@/components/Medicine/PrescriptionWizard/PrescriptionWizard";
 import { formatDuration, formatFrequency } from "@/components/Medicine/utils";
 import { AddToTemplateDialog } from "@/components/Questionnaire/AddToTemplateDialog";
 import { EntitySelectionDrawer } from "@/components/Questionnaire/EntitySelectionDrawer";
@@ -68,6 +70,7 @@ import ValueSetSelect from "@/components/Questionnaire/ValueSetSelect";
 
 import useAuthUser from "@/hooks/useAuthUser";
 import useBreakpoints from "@/hooks/useBreakpoints";
+import careConfig from "@careConfig";
 
 import { Avatar } from "@/components/Common/Avatar";
 import { FormattedDosage } from "@/components/Medicine/FormattedDosage";
@@ -416,6 +419,12 @@ export function MedicationRequestQuestion({
     null,
   );
   const [showAdvancedFields, setShowAdvancedFields] = useState(false);
+  // Modo simple: tarjetas + asistente de 3 pasos. "Avanzado" devuelve la tabla.
+  const [advancedMode, setAdvancedMode] = useState(false);
+  const [wizard, setWizard] = useState<{
+    open: boolean;
+    index: number | null;
+  }>({ open: false, index: null });
   // En el cajón (móvil/tablet) los campos avanzados arrancan ocultos: mostrar
   // los 12 de una vez es un muro para quien recién empieza.
   const [sheetAdvancedFields, setSheetAdvancedFields] = useState(false);
@@ -909,9 +918,126 @@ export function MedicationRequestQuestion({
     </div>
   );
 
+  const prescriptionNoteField = (prescriptionId || medications.length > 0) && (
+    <div className="max-w-4xl space-y-2">
+      <Label htmlFor="prescription-note">{t("note")}</Label>
+      {prescriptionId ? (
+        <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700 whitespace-pre-wrap">
+          {prescription?.note || (
+            <span className="text-gray-400 italic">{t("no_notes")}</span>
+          )}
+        </div>
+      ) : (
+        <Textarea
+          id="prescription-note"
+          placeholder={t("prescription_note_placeholder")}
+          value={prescriptionNote}
+          onChange={(e) => updatePrescriptionNote(e.target.value)}
+          disabled={disabled}
+          className="min-h-[80px] text-base"
+        />
+      )}
+    </div>
+  );
+
   const addMedicationPlaceholder = t("add_medication", {
     count: medications.length + 1,
   });
+
+  // Los medicamentos quitados quedan como entered_in_error en los datos, pero
+  // no se muestran como tarjeta.
+  const visibleMedications = medications
+    .map((medication, index) => ({ medication, index }))
+    .filter(({ medication }) => medication.status !== "entered_in_error");
+
+  const simplifiedView = careConfig.simplifiedPrescriptions && !advancedMode;
+
+  if (simplifiedView) {
+    return (
+      <div className="max-w-4xl space-y-4">
+        <ConfirmActionDialog
+          open={medicationToDelete !== null}
+          onOpenChange={(open) => !open && setMedicationToDelete(null)}
+          onConfirm={confirmRemoveMedication}
+          title={t("remove_medication")}
+          description={t("remove_medication_confirmation", {
+            medication: displayMedicationName(medications[medicationToDelete!]),
+          })}
+          confirmText={t("remove")}
+          variant="destructive"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <QuestionLabel question={question} />
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 text-base"
+            onClick={() => setAdvancedMode(true)}
+          >
+            {t("prescription_advanced_mode")}
+          </Button>
+        </div>
+
+        {visibleMedications.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-base text-gray-600">
+            {t("prescription_empty")}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {visibleMedications.map(({ medication, index }) => (
+              <MedicationSummaryCard
+                key={medication.id || index}
+                medication={medication}
+                disabled={disabled}
+                onEdit={() => {
+                  // Un esquema con varios pasos (reducción) se edita en la tabla:
+                  // el asistente solo maneja la primera pauta.
+                  if (medication.dosage_instruction.length > 1) {
+                    setAdvancedMode(true);
+                    return;
+                  }
+                  setWizard({ open: true, index });
+                }}
+                onRemove={() => handleRemoveMedication(index)}
+              />
+            ))}
+          </div>
+        )}
+
+        {!prescriptionId && (
+          <Button
+            type="button"
+            className="h-12 w-full text-base sm:w-auto"
+            onClick={() => setWizard({ open: true, index: null })}
+            disabled={disabled}
+          >
+            {t("add_medication", { count: medications.length + 1 })}
+          </Button>
+        )}
+
+        {prescriptionNoteField}
+
+        <PrescriptionWizard
+          open={wizard.open}
+          onOpenChange={(open) =>
+            setWizard((current) => ({ ...current, open }))
+          }
+          currentUser={currentUser}
+          initialMedication={
+            wizard.index !== null ? (medications[wizard.index] ?? null) : null
+          }
+          onConfirm={(medication) => {
+            if (wizard.index !== null) {
+              handleUpdateMedication(wizard.index, medication);
+            } else {
+              addNewMedication(medication);
+            }
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -933,6 +1059,17 @@ export function MedicationRequestQuestion({
       />
       <div className="flex justify-between items-center flex-wrap">
         <QuestionLabel question={question} />
+
+        {careConfig.simplifiedPrescriptions && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 text-base"
+            onClick={() => setAdvancedMode(false)}
+          >
+            {t("prescription_simple_mode")}
+          </Button>
+        )}
 
         {/* Add to Template Dialog */}
         <AddToTemplateDialog
@@ -1479,28 +1616,7 @@ export function MedicationRequestQuestion({
           </div>
         ))}
 
-      {/* Prescription Note Field - show when editing, or when creating with at least one medication */}
-      {(prescriptionId || medications.length > 0) && (
-        <div className="max-w-4xl space-y-2">
-          <Label htmlFor="prescription-note">{t("note")}</Label>
-          {prescriptionId ? (
-            <div className="p-3 bg-gray-50 border border-gray-200 rounded-md min-h-[80px] text-sm text-gray-700 whitespace-pre-wrap">
-              {prescription?.note || (
-                <span className="text-gray-400 italic">{t("no_notes")}</span>
-              )}
-            </div>
-          ) : (
-            <Textarea
-              id="prescription-note"
-              placeholder={t("prescription_note_placeholder")}
-              value={prescriptionNote}
-              onChange={(e) => updatePrescriptionNote(e.target.value)}
-              disabled={disabled}
-              className="min-h-[80px]"
-            />
-          )}
-        </div>
-      )}
+      {prescriptionNoteField}
     </div>
   );
 }
