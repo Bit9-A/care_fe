@@ -11,6 +11,43 @@ if [ "${1:-}" = "--all" ]; then
   WITH_MOBILE=true
 fi
 
+# Comprueba que cada index.html solo referencie archivos que existen a su lado.
+# Sirve para detectar builds mezclados (index de un build + assets de otro), que
+# terminan en "Expected a JavaScript module script ... text/html".
+verify_build_assets() {
+  local label="$1" index="$2"
+  if [ ! -f "$index" ]; then
+    echo "  ✗ $label: falta $index"
+    return 1
+  fi
+  python3 - "$index" "$label" <<'PY'
+import os
+import re
+import sys
+
+index, label = sys.argv[1], sys.argv[2]
+base = os.path.dirname(index)
+with open(index, encoding="utf-8") as handle:
+    html = handle.read()
+
+refs = {
+    ref
+    for ref in re.findall(r'(?:src|href)="([^"]+\.(?:js|css))"', html)
+    if not ref.startswith(("http://", "https://", "//"))
+}
+missing = []
+for ref in sorted(refs):
+    rel = ref[2:] if ref.startswith("./") else ref.lstrip("/")
+    if not os.path.exists(os.path.join(base, rel)):
+        missing.append(ref)
+
+if missing:
+    print(f"  ✗ {label}: faltan {', '.join(missing)}")
+    sys.exit(1)
+print(f"  ✓ {label}: {len(refs)} assets presentes")
+PY
+}
+
 echo "==> 1. Verificando archivos de entorno..."
 if [ ! -f frontend/.env ] && [ -f frontend/.example.env ]; then
   cp frontend/.example.env frontend/.env
@@ -86,7 +123,7 @@ if [ "$WITH_MOBILE" = true ]; then
   bash "$ROOT_DIR/scripts/ota-pack.sh" totem "$ROOT_DIR/mobile/dist-kiosk"
 
   docker compose "${COMPOSE_PROFILES_ARGS[@]}" run --rm --no-deps tv bash -lc \
-    "([ -d node_modules/@capgo/capacitor-updater ] || npm install --workspaces=false --no-audit --no-fund); VITE_BASE_PATH=/ npm run build"
+    "([ -d node_modules/@capgo/capacitor-updater ] || npm install --workspaces=false --no-audit --no-fund); VITE_BASE_PATH=./ npm run build"
   bash "$ROOT_DIR/scripts/ota-pack.sh" tv "$ROOT_DIR/tv/dist"
 
   echo "==> 8. Compilando el Frontend Web (publica los bundles OTA)..."
@@ -97,7 +134,19 @@ if [ "$WITH_MOBILE" = true ]; then
     if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
       npm install --ignore-scripts --no-audit --no-fund && npm run postinstall
     fi
-    npm run build' 
+    npm run build'
+
+  echo "==> 8b. Verificando que cada index.html referencia assets que existen..."
+  # Un index.html que pide un chunk inexistente hace que el servidor devuelva
+  # su index.html (text/html) y el navegador rechaza el módulo con
+  # "Expected a JavaScript module script ... MIME type text/html".
+  for pair in \
+    "web:$ROOT_DIR/frontend/build/index.html" \
+    "mobile:$ROOT_DIR/mobile/dist/index.html" \
+    "totem:$ROOT_DIR/mobile/dist-kiosk/index.html" \
+    "tv:$ROOT_DIR/tv/dist/index.html"; do
+    verify_build_assets "${pair%%:*}" "${pair#*:}"
+  done
 
   echo "==> 9. Reiniciando backend y celery para aplicar cambios..."
   docker compose restart backend celery
