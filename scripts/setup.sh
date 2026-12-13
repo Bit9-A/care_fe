@@ -56,15 +56,15 @@ if [ "$WITH_MOBILE" = true ]; then
   echo "==> 7. Empaquetando bundles OTA (mobile, totem, tv)..."
 
   docker compose "${COMPOSE_PROFILES_ARGS[@]}" run --rm --no-deps mobile bash -lc \
-    "([ -f node_modules/.package-lock.json ] || npm install --no-audit --no-fund) && npm run build"
+    "([ -d node_modules/@capgo/capacitor-updater ] && [ -d node_modules/@capgo/capacitor-native-biometric ]) || npm install --no-audit --no-fund; npm run build"
   bash "$ROOT_DIR/scripts/ota-pack.sh" mobile "$ROOT_DIR/mobile/dist"
 
   docker compose "${COMPOSE_PROFILES_ARGS[@]}" run --rm --no-deps mobile bash -lc \
-    "([ -f node_modules/.package-lock.json ] || npm install --no-audit --no-fund) && npm run build:kiosk"
+    "([ -d node_modules/@capgo/capacitor-updater ] && [ -d node_modules/@capgo/capacitor-native-biometric ]) || npm install --no-audit --no-fund; npm run build:kiosk"
   bash "$ROOT_DIR/scripts/ota-pack.sh" totem "$ROOT_DIR/mobile/dist-kiosk"
 
   docker compose "${COMPOSE_PROFILES_ARGS[@]}" run --rm --no-deps tv bash -lc \
-    "([ -d node_modules/@capacitor/core ] || npm install --workspaces=false --no-audit --no-fund) && VITE_BASE_PATH=/ npm run build"
+    "([ -d node_modules/@capgo/capacitor-updater ] || npm install --workspaces=false --no-audit --no-fund); VITE_BASE_PATH=/ npm run build"
   bash "$ROOT_DIR/scripts/ota-pack.sh" tv "$ROOT_DIR/tv/dist"
 
   echo "==> 8. Compilando el Frontend Web (publica los bundles OTA)..."
