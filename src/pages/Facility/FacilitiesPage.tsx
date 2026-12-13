@@ -54,6 +54,7 @@ export function FacilitiesPage() {
         }),
         ...(qParams.features && { features: qParams.features }),
         ...(qParams.specialties && { specialties: qParams.specialties }),
+        has_specialties: "true",
         ...(qParams.open_now === "true" && { open_now: "true" }),
         ...(qParams.open_days && { open_days: qParams.open_days }),
         page: qParams.page || 1,
