@@ -44,13 +44,27 @@ if [ ! -f backend/jwks.b64.txt ]; then
 fi
 
 echo "==> 6. Cargando datos base del SPNS (roles, ASIC, sedes, personal, identificadores)..."
-# El seed sincroniza roles con un lock de Redis de 15 minutos. Si un despliegue
-# anterior se cortó, el lock queda tomado y el seed aborta con ObjectLocked.
-docker compose exec -T backend python manage.py shell -c \
-  "from django.core.cache import cache; cache.delete('lock:sync_permissions_roles')" >/dev/null 2>&1 || true
-# Un solo seed, idempotente: en una base nueva carga todo y en una ya
-# inicializada no duplica nada.
-docker compose exec -T backend python manage.py load_fixtures --path care/fixtures/scripts/spns_seed.py
+# El seed sincroniza roles con un lock de Redis de 15 minutos. Un despliegue
+# anterior interrumpido (o un segundo deploy en paralelo) lo deja tomado y el
+# seed aborta con ObjectLocked: se libera y se reintenta.
+release_roles_lock() {
+  docker compose exec -T backend python manage.py shell -c \
+    "from django.core.cache import cache; print('liberado' if cache.delete('lock:sync_permissions_roles') else 'sin lock')" \
+    2>/dev/null | tail -n 1 | tr -d '\r'
+}
+
+for intento in 1 2 3; do
+  echo "  lock de roles: $(release_roles_lock)"
+  if docker compose exec -T backend python manage.py load_fixtures --path care/fixtures/scripts/spns_seed.py; then
+    break
+  fi
+  if [ "$intento" = "3" ]; then
+    echo "  ✗ el seed sigue bloqueado tras 3 intentos"
+    exit 1
+  fi
+  echo "  reintentando en 20 s..."
+  sleep 20
+done
 
 if [ "$WITH_MOBILE" = true ]; then
   echo "==> 7. Empaquetando bundles OTA (mobile, totem, tv)..."
